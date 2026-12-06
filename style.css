@@ -63,41 +63,46 @@ input, select { font: inherit; }
 .mode { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font-size: 14px; opacity: .75; transition: all .2s; }
 .mode:hover { opacity: 1; }
 .mode { position: relative; z-index: 1; }
-.mode.active { color: var(--on-accent); opacity: 1; font-weight: 600; }
+.mode.active { background: var(--accent); color: var(--on-accent); opacity: 1; font-weight: 600; cursor: grab; }
 .modes { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
 
-/* Selected pill: solid normally, clear liquid glass while dragged */
+/* The pill only exists while you drag: clear liquid glass that follows your pointer,
+   then snaps to a mode and hands back to the normal solid highlight. */
 .mode-pill {
-  position: absolute; top: 5px; bottom: 5px; left: 0; z-index: 0;
-  width: var(--w, 0); translate: var(--x, 0) 0;
-  border-radius: 999px; background: var(--accent); cursor: grab;
-  transition: translate .5s cubic-bezier(.34,1.5,.5,1), width .5s cubic-bezier(.34,1.5,.5,1),
-              background .25s, box-shadow .25s, scale .25s cubic-bezier(.34,1.5,.5,1);
+  position: absolute; top: 5px; bottom: 5px; left: 0; z-index: 2; pointer-events: none;
+  width: var(--w, 0); transform: translateX(var(--x, 0)) scale(1);
+  border-radius: 999px; opacity: 0; visibility: hidden;
 }
-.mode.active { cursor: grab; }
+.modes.dragging .mode.active, .modes.snapping .mode.active { background: transparent; color: inherit; font-weight: 600; }
+.modes.dragging .mode-pill, .modes.snapping .mode-pill { opacity: 1; visibility: visible; }
 .modes.dragging, .modes.dragging * { cursor: grabbing !important; }
-.modes.dragging .mode.active { color: inherit; font-weight: 400; opacity: .75; }
 .modes.dragging .mode-pill {
-  z-index: 2; scale: 1.12 1.18;
-  transition: background .25s, box-shadow .25s, scale .25s cubic-bezier(.34,1.5,.5,1);
-  background: rgba(255,255,255,.04);
-  backdrop-filter: blur(.6px) brightness(1.08) saturate(1.4);
-  -webkit-backdrop-filter: blur(.6px) brightness(1.08) saturate(1.4);
+  transform: translateX(var(--x, 0)) scale(1.12, 1.2);
+  transition: transform .2s cubic-bezier(.34,1.5,.5,1);
+  background: rgba(255,255,255,.07);
+  backdrop-filter: blur(.5px) brightness(1.25) saturate(1.5);
+  -webkit-backdrop-filter: blur(.5px) brightness(1.25) saturate(1.5);
   box-shadow:
-    inset 0 1px 1px rgba(255,255,255,.9),
-    inset 0 -1px 1px rgba(255,255,255,.35),
-    inset 0 0 0 .5px rgba(255,255,255,.45),
-    inset 3px 3px 8px rgba(120,170,255,.28),
-    inset -3px -3px 8px rgba(255,120,210,.24),
-    inset 0 0 14px rgba(190,140,255,.18),
-    0 8px 22px -6px rgba(0,0,0,.45);
+    inset 0 1.5px 1px rgba(255,255,255,.95),
+    inset 0 -1.5px 1px rgba(255,255,255,.45),
+    inset 0 0 0 1px rgba(255,255,255,.35),
+    inset 4px 4px 10px rgba(120,170,255,.35),
+    inset -4px -4px 10px rgba(255,120,210,.3),
+    inset 0 0 18px rgba(255,255,255,.12),
+    0 10px 24px -6px rgba(0,0,0,.55);
 }
-html.lg .modes.dragging .mode-pill { backdrop-filter: url(#lens) brightness(1.08) saturate(1.3); }
+html.lg .modes.dragging .mode-pill { backdrop-filter: url(#lens) brightness(1.25) saturate(1.4); }
 .mode-pill::after {
-  content: ""; position: absolute; inset: 1px 10% auto; height: 42%; border-radius: 999px; pointer-events: none;
-  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0)); opacity: 0; transition: opacity .25s;
+  content: ""; position: absolute; inset: 1px 10% auto; height: 42%; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,0));
 }
-.modes.dragging .mode-pill::after { opacity: 1; }
+/* after release: glide to the mode as the solid color, then disappear behind the real highlight */
+.modes.snapping .mode-pill {
+  background: var(--accent);
+  transition: transform .45s cubic-bezier(.34,1.5,.5,1), width .45s cubic-bezier(.34,1.5,.5,1), background .2s, box-shadow .2s;
+}
+.modes.snapping .mode-pill::after { opacity: 0; }
+.modes.snapping .mode.active { position: relative; z-index: 3; color: var(--on-accent); }
 
 .task input {
   width: min(420px, 80vw); text-align: center; background: transparent; border: 0;
