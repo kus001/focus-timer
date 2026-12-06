@@ -208,9 +208,9 @@
     if (!$("#yt-player")) host.innerHTML = '<div id="yt-player"></div>';
     ytPlayer = new YT.Player("yt-player", {
       videoId: id,
-      playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: id, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, start },
+      playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: id, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, start, origin: location.origin },
       events: {
-        onReady: (e) => { e.target.mute(); e.target.setVolume(state.bg.volume); applyMute(); e.target.playVideo(); },
+        onReady: (e) => { e.target.mute(); e.target.setVolume(state.bg.volume); applyMute(); e.target.playVideo(); setTimeout(() => host.classList.add("on"), 2500); },
         onStateChange: (e) => {
           if (e.data === YT.PlayerState.PLAYING) host.classList.add("on");
           if (e.data === YT.PlayerState.ENDED) { e.target.seekTo(state.bg.start || 0); e.target.playVideo(); }
