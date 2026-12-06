@@ -14,6 +14,10 @@ A calm, customizable Pomodoro-style focus timer. Plain HTML/CSS/JS, no build ste
 - **Calendar**: month view with dots for days that have tasks or focus time, click a day to see and add its tasks, and how long you focused that day
 - Everything is saved in your browser (localStorage)
 
+## Look
+- Liquid glass controls: the mode switcher, buttons and side panels bend and blur what's behind them (full effect in Chrome/Edge/Brave/Arc; other browsers get frosted glass)
+- Line icons, film grain, soft lighting in the background
+
 ## Shortcuts
 `T` to-do & calendar · `Space` start/pause · `R` reset · `N` skip · `S` settings · `F` fullscreen · `M` video sound · `Esc` close settings
 
