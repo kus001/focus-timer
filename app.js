@@ -101,16 +101,30 @@
   }
 
   // ---------- Theme ----------
+  function lum(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  const isLight = (hex) => lum(hex) > 0.4;
+  function mixHex(a, b) {
+    const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+    const m = (sh) => Math.round((((x >> sh) & 255) + ((y >> sh) & 255)) / 2);
+    return "#" + [16, 8, 0].map((sh) => m(sh).toString(16).padStart(2, "0")).join("");
+  }
   const root = document.documentElement;
   function applyTheme() {
     const t = state.theme;
     root.style.setProperty("--accent", t.accent);
+    root.style.setProperty("--on-accent", isLight(t.accent) ? "#111" : "#fff");
+    root.style.setProperty("--on-text", isLight(t.text) ? "#111" : "#fff");
+    document.body.classList.toggle("light", isLight(t.text) === false && isLight(mixHex(t.bg1, t.bg2)));
     root.style.setProperty("--text", t.text);
     root.style.setProperty("--bg1", t.bg1);
     root.style.setProperty("--bg2", t.bg2);
     root.style.setProperty("--font", `"${t.font}"`);
     root.style.setProperty("--blur", t.blur + "px");
-    root.style.setProperty("--dim", state.bg.dim / 100);
+    root.style.setProperty("--dim", state.bg.type === "gradient" ? 0 : state.bg.dim / 100);
     root.style.setProperty("--clock-scale", state.clock.size / 100);
     $("#c-accent").value = t.accent; $("#c-text").value = t.text;
     $("#c-bg1").value = t.bg1; $("#c-bg2").value = t.bg2;
@@ -271,7 +285,7 @@
       if (bg.type === "image" && bg.url) { img.style.backgroundImage = `url("${bg.url.replace(/"/g, "%22")}")`; img.classList.add("on"); }
       else img.classList.remove("on");
     }
-    root.style.setProperty("--dim", bg.dim / 100);
+    root.style.setProperty("--dim", bg.type === "gradient" ? 0 : bg.dim / 100);
     $("#bg-dim-range").value = bg.dim; $("#yt-volume").value = bg.volume;
     renderScenes();
   }
@@ -523,7 +537,7 @@
       setImage(url); $("#img-input").value = "";
     };
     $("#bg-clear").onclick = () => { state.bg.type = "gradient"; save(); applyBackground(); };
-    $("#bg-dim-range").oninput = (e) => { state.bg.dim = +e.target.value; root.style.setProperty("--dim", state.bg.dim / 100); save(); };
+    $("#bg-dim-range").oninput = (e) => { state.bg.dim = +e.target.value; root.style.setProperty("--dim", state.bg.type === "gradient" ? 0 : state.bg.dim / 100); save(); };
     $("#yt-volume").oninput = (e) => { state.bg.volume = +e.target.value; save(); if (ytPlayer?.setVolume) ytPlayer.setVolume(state.bg.volume); };
 
     // Theme share / import
@@ -554,6 +568,23 @@
         else if (key === timer.mode && !isRunning()) reset();
       };
     }
+    const setDur = (key, v) => {
+      const el = $("#d-" + key);
+      el.value = v; el.onchange(); markPreset();
+    };
+    $$("[data-step]").forEach((b) => (b.onclick = () => {
+      const [key, d] = b.dataset.step.split(",");
+      setDur(key, state.durations[key] + +d);
+    }));
+    const markPreset = () => $$("[data-dur]").forEach((b) => b.classList.toggle("active", b.dataset.dur === [state.durations.focus, state.durations.short, state.durations.long].join(",")));
+    $$("[data-dur]").forEach((b) => (b.onclick = () => {
+      const [f, sh, l] = b.dataset.dur.split(",").map(Number);
+      setDur("focus", f); setDur("short", sh); setDur("long", l);
+      toast(`Timer set to ${f} / ${sh} / ${l} minutes`);
+    }));
+    $$("#d-focus, #d-short, #d-long").forEach((el) => { const f = el.onchange; el.onchange = () => { f(); markPreset(); }; });
+    markPreset();
+
     const behMap = { "auto-start": "autoStart", chime: "chime", notify: "notify" };
     for (const [id, key] of Object.entries(behMap)) {
       const el = $("#" + id);

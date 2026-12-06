@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@300;500;700&family=Playfair+Display:wght@400;700&family=Space+Grotesk:wght@300;500;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <!-- Background layers -->
@@ -23,7 +23,7 @@
     <header class="topbar">
       <div class="top-left">
         <button class="icon-btn" id="dock-btn" title="To-do & calendar (T)">☰</button>
-        <div class="brand">◐ focus</div>
+        <div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>focus</span></div>
       </div>
       <div class="top-actions">
         <button class="icon-btn" id="sound-btn" title="Video sound (M)" hidden>🔇</button>
@@ -103,13 +103,13 @@
       <button class="icon-btn" id="close-panel">✕</button>
     </div>
     <div class="tabs">
-      <button class="tab active" data-tab="theme">Theme</button>
+      <button class="tab active" data-tab="timer">Timer</button>
+      <button class="tab" data-tab="theme">Theme</button>
       <button class="tab" data-tab="clock">Clock</button>
       <button class="tab" data-tab="background">Background</button>
-      <button class="tab" data-tab="timer">Timer</button>
     </div>
 
-    <div class="tab-body" data-body="theme">
+    <div class="tab-body" data-body="theme" hidden>
       <h3>Presets</h3>
       <div id="theme-presets" class="preset-grid"></div>
 
@@ -170,12 +170,19 @@
       <label class="row">Video volume <input type="range" id="yt-volume" min="0" max="100" /></label>
     </div>
 
-    <div class="tab-body" data-body="timer" hidden>
+    <div class="tab-body" data-body="timer">
       <h3>Durations (minutes)</h3>
-      <label class="row">Focus <input type="number" id="d-focus" min="1" max="180" /></label>
-      <label class="row">Short break <input type="number" id="d-short" min="1" max="60" /></label>
-      <label class="row">Long break <input type="number" id="d-long" min="1" max="90" /></label>
-      <label class="row">Long break every <input type="number" id="d-interval" min="2" max="10" /></label>
+      <div class="dur-presets">
+        <button class="btn" data-dur="25,5,15">25 / 5 / 15</button>
+        <button class="btn" data-dur="50,10,20">50 / 10 / 20</button>
+        <button class="btn" data-dur="90,15,30">90 / 15 / 30</button>
+        <button class="btn" data-dur="15,3,10">15 / 3 / 10</button>
+      </div>
+      <div class="row">Focus <span class="stepper"><button data-step="focus,-1">−</button><input type="number" id="d-focus" min="1" max="240" /><button data-step="focus,1">+</button></span></div>
+      <div class="row">Short break <span class="stepper"><button data-step="short,-1">−</button><input type="number" id="d-short" min="1" max="120" /><button data-step="short,1">+</button></span></div>
+      <div class="row">Long break <span class="stepper"><button data-step="long,-1">−</button><input type="number" id="d-long" min="1" max="120" /><button data-step="long,1">+</button></span></div>
+      <div class="row">Long break every <span class="stepper"><button data-step="interval,-1">−</button><input type="number" id="d-interval" min="2" max="10" /><button data-step="interval,1">+</button></span></div>
+      <p class="hint">Focus sessions before a long break. Changes apply right away unless that timer is running.</p>
       <h3>Behavior</h3>
       <label class="row">Auto-start next session <input type="checkbox" id="auto-start" /></label>
       <label class="row">Chime when done <input type="checkbox" id="chime" /></label>
@@ -186,7 +193,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="app.js"></script>
-  <script src="widgets.js"></script>
+  <script src="app.js?v=4"></script>
+  <script src="widgets.js?v=4"></script>
 </body>
 </html>

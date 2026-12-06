@@ -44,7 +44,8 @@ input, select { font: inherit; }
 /* ---------- Layout ---------- */
 .app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
 .topbar { display: flex; justify-content: space-between; align-items: center; padding: 18px 24px; }
-.brand { font-weight: 600; letter-spacing: .04em; opacity: .85; }
+.brand { display: flex; align-items: center; gap: 7px; font-weight: 600; letter-spacing: .04em; opacity: .9; white-space: nowrap; }
+.brand .logo { width: 18px; height: 18px; color: var(--accent); flex-shrink: 0; }
 .top-actions { display: flex; gap: 8px; }
 .icon-btn {
   width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15);
@@ -61,7 +62,7 @@ input, select { font: inherit; }
 }
 .mode { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font-size: 14px; opacity: .75; transition: all .2s; }
 .mode:hover { opacity: 1; }
-.mode.active { background: var(--accent); color: #111; opacity: 1; font-weight: 600; }
+.mode.active { background: var(--accent); color: var(--on-accent); opacity: 1; font-weight: 600; }
 
 .task input {
   width: min(420px, 80vw); text-align: center; background: transparent; border: 0;
@@ -73,7 +74,7 @@ input, select { font: inherit; }
 .controls { display: flex; align-items: center; gap: 14px; }
 .ctrl { border: 0; border-radius: 999px; transition: transform .1s, background .2s; }
 .ctrl:active { transform: scale(.96); }
-.ctrl.primary { background: var(--text); color: #111; padding: 14px 44px; font-size: 18px; font-weight: 600; min-width: 150px; }
+.ctrl.primary { background: var(--text); color: var(--on-text); padding: 14px 44px; font-size: 18px; font-weight: 600; min-width: 150px; }
 .ctrl.primary.running { background: rgba(255,255,255,.15); color: var(--text); backdrop-filter: blur(var(--blur)); border: 1px solid rgba(255,255,255,.3); }
 .ctrl.secondary { width: 48px; height: 48px; background: rgba(255,255,255,.12); backdrop-filter: blur(var(--blur)); font-size: 18px; }
 
@@ -155,7 +156,7 @@ input, select { font: inherit; }
 .row-btns { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
 .btn { border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); border-radius: 10px; padding: 8px 14px; font-size: 13px; }
 .btn:hover { background: rgba(255,255,255,.16); }
-.btn.primary { background: var(--accent); color: #111; border-color: transparent; font-weight: 600; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
 .hint { font-size: 12px; opacity: .6; margin: 6px 0; line-height: 1.45; }
 .hint.err { color: #ff8a8a; opacity: 1; }
 .hint.ok { color: #8affb5; opacity: 1; }
@@ -219,7 +220,7 @@ body.zen .topbar:hover { opacity: 1; }
 .todo-form input:focus, .day-add input:focus { border-color: var(--accent); }
 .todo-form input::placeholder, .day-add input::placeholder { color: var(--text); opacity: .45; }
 .todo-form input[type=date] { width: 34px; padding: 6px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; color: var(--text); color-scheme: dark; cursor: pointer; }
-.add-btn { width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: var(--accent); color: #111; font-weight: 700; }
+.add-btn { width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
 
 .todo-filters { display: flex; gap: 4px; margin: 10px 0 6px; flex-wrap: wrap; }
 .todo-filters button { border: 0; background: rgba(255,255,255,.06); border-radius: 999px; padding: 4px 10px; font-size: 12px; opacity: .7; }
@@ -258,13 +259,13 @@ body.zen .topbar:hover { opacity: 1; }
 .day:hover { background: rgba(255,255,255,.1); }
 .day.other { opacity: .3; }
 .day.today { color: var(--accent); font-weight: 700; }
-.day.sel { background: var(--accent); color: #111; font-weight: 700; }
+.day.sel { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 .day .dots { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; justify-content: center; gap: 2px; }
 .day .dots b { width: 4px; height: 4px; border-radius: 50%; }
 .day .dots b.task { background: var(--text); }
 .day .dots b.task.done { opacity: .4; }
 .day .dots b.focus { background: #ff6b6b; }
-.day.sel .dots b.task { background: #111; }
+.day.sel .dots b.task { background: var(--on-accent); }
 .cal-day { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 10px; }
 .day-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-bottom: 6px; }
 .focus-stat { font-size: 12px; opacity: .7; }
@@ -272,3 +273,27 @@ body.zen .topbar:hover { opacity: 1; }
 .day-tasks li { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 2px; }
 .day-tasks li.done span { text-decoration: line-through; opacity: .5; }
 @media (max-width: 999px) { .dock .widget { background: rgba(15,15,22,.85); } }
+
+:root { --on-accent: #111; --on-text: #111; }
+.dur-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.dur-presets .btn.active { border-color: var(--accent); }
+.stepper { display: inline-flex; align-items: center; gap: 4px; }
+.stepper button { width: 28px; height: 28px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.08); border-radius: 8px; color: #fff; }
+.stepper button:hover { background: rgba(255,255,255,.18); }
+.stepper input { width: 56px !important; text-align: center; }
+
+/* Light themes: swap the white glass for dark glass so things stay readable */
+body.light .icon-btn, body.light .modes, body.light .ctrl.secondary { background: rgba(0,0,0,.07); border-color: rgba(0,0,0,.12); }
+body.light .task input { border-color: rgba(0,0,0,.2); }
+body.light .style-card .time .cell { background: rgba(255,255,255,.55); }
+body.light .style-card .time .cell::after { background: rgba(0,0,0,.12); }
+body.light .clock .bar, body.light .style-ring .track { background: rgba(0,0,0,.12); stroke: rgba(0,0,0,.12); }
+body.light .sessions span { background: rgba(0,0,0,.15); }
+body.light .style-analog .dial { background: rgba(255,255,255,.4); border-color: rgba(0,0,0,.2); }
+body.light .widget { background: rgba(255,255,255,.55); border-color: rgba(0,0,0,.1); }
+body.light .todo-form input, body.light .day-add input, body.light .todo-filters button, body.light .cal-nav button { background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.12); }
+body.light .todo-filters button.active { background: rgba(0,0,0,.14); }
+body.light .todo:hover, body.light .day:hover { background: rgba(0,0,0,.06); }
+body.light .chip { background: rgba(0,0,0,.08); }
+body.light .todo-form input[type=date] { color-scheme: light; }
+@media (max-width: 999px) { body.light .dock .widget { background: rgba(255,255,255,.9); } }
