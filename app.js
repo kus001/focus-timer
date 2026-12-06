@@ -1,0 +1,607 @@
+/* Focus Timer — vanilla JS, no build step. Everything is saved in localStorage. */
+(() => {
+  "use strict";
+
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const STORE_KEY = "focus-timer:v1";
+
+  // ---------- Presets ----------
+  const THEMES = {
+    dusk:     { name: "Dusk",     accent: "#f4a261", text: "#ffffff", bg1: "#1d2b53", bg2: "#7e2553", font: "Inter" },
+    forest:   { name: "Forest",   accent: "#a7c957", text: "#f2f7ee", bg1: "#0b2e1f", bg2: "#386641", font: "Space Grotesk" },
+    ocean:    { name: "Ocean",    accent: "#7ad3ff", text: "#ffffff", bg1: "#03045e", bg2: "#0096c7", font: "Inter" },
+    sakura:   { name: "Sakura",   accent: "#ff8fab", text: "#fff6f8", bg1: "#5c2a4a", bg2: "#e8a0bf", font: "Playfair Display" },
+    mono:     { name: "Mono",     accent: "#ffffff", text: "#ffffff", bg1: "#0d0d0d", bg2: "#3a3a3a", font: "JetBrains Mono" },
+    sunrise:  { name: "Sunrise",  accent: "#ffd166", text: "#2b2118", bg1: "#ffb4a2", bg2: "#ffe5b4", font: "Space Grotesk" },
+    synth:    { name: "Synth",    accent: "#ff4ecd", text: "#e8f7ff", bg1: "#12002b", bg2: "#2d00f7", font: "Bebas Neue" },
+    matcha:   { name: "Matcha",   accent: "#606c38", text: "#283618", bg1: "#dde5b6", bg2: "#fefae0", font: "Inter" },
+    midnight: { name: "Midnight", accent: "#9d8cff", text: "#e6e6ff", bg1: "#0a0a1a", bg2: "#1f1b4d", font: "Inter" },
+  };
+
+  const CLOCK_STYLES = [
+    { id: "digital", name: "Digital", pv: "25:00" },
+    { id: "minimal", name: "Minimal", pv: "<span style='font-weight:300'>25:00</span>" },
+    { id: "bold",    name: "Bold",    pv: "<b style='font-weight:800'>25:00</b>" },
+    { id: "outline", name: "Outline", pv: "<span style='color:transparent;-webkit-text-stroke:1px #fff;font-weight:800'>25</span>" },
+    { id: "mono",    name: "Mono",    pv: "<span style='font-family:JetBrains Mono'>25:00</span>" },
+    { id: "glow",    name: "Glow",    pv: "<span style='color:var(--accent);text-shadow:0 0 8px var(--accent)'>25:00</span>" },
+    { id: "card",    name: "Flip cards", pv: "▮▮:▮▮" },
+    { id: "ring",    name: "Ring",    pv: "◔" },
+    { id: "analog",  name: "Analog",  pv: "🕒" },
+    { id: "words",   name: "Words",   pv: "<i style='font-family:Playfair Display'>twenty-five</i>" },
+  ];
+
+  const DEFAULT_SCENES = [
+    // Guess: a long-running lofi live stream. Remove it if it ever stops working.
+    { type: "youtube", id: "jfKfPfyJRdk", title: "Lofi beats (live)" },
+  ];
+
+  const DEFAULTS = {
+    theme: { preset: "dusk", ...THEMES.dusk, blur: 14 },
+    clock: { style: "digital", size: 100, seconds: true, progress: true },
+    bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true },
+    scenes: DEFAULT_SCENES,
+    durations: { focus: 25, short: 5, long: 15, interval: 4 },
+    behavior: { autoStart: false, chime: true, notify: false },
+    timer: { mode: "focus", remaining: null, endAt: null, completed: 0 },
+    task: "",
+  };
+
+  // ---------- State ----------
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  function deepMerge(base, extra) {
+    const out = clone(base);
+    for (const k in extra || {}) {
+      if (extra[k] && typeof extra[k] === "object" && !Array.isArray(extra[k]) && typeof out[k] === "object" && !Array.isArray(out[k])) {
+        out[k] = deepMerge(out[k], extra[k]);
+      } else if (extra[k] !== undefined) out[k] = extra[k];
+    }
+    return out;
+  }
+  let state;
+  try { state = deepMerge(DEFAULTS, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); }
+  catch { state = clone(DEFAULTS); }
+  const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+
+  // ---------- Helpers ----------
+  const pad = (n) => String(n).padStart(2, "0");
+  let toastTimer;
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+  const b64encode = (obj) => btoa(unescape(encodeURIComponent(JSON.stringify(obj)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const b64decode = (str) => JSON.parse(decodeURIComponent(escape(atob(str.replace(/-/g, "+").replace(/_/g, "/")))));
+  const isHex = (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+
+  function parseYouTube(input) {
+    if (!input) return null;
+    const s = input.trim();
+    if (/^[\w-]{11}$/.test(s)) return { id: s, start: 0 };
+    let u;
+    try { u = new URL(s.startsWith("http") ? s : "https://" + s); } catch { return null; }
+    const host = u.hostname.replace(/^www\.|^m\.|^music\./, "");
+    let id = null;
+    if (host === "youtu.be") id = u.pathname.slice(1, 12);
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      if (u.searchParams.get("v")) id = u.searchParams.get("v");
+      else {
+        const m = u.pathname.match(/^\/(embed|shorts|live|v)\/([\w-]{11})/);
+        if (m) id = m[2];
+      }
+    }
+    if (!id || !/^[\w-]{11}$/.test(id)) return null;
+    const t = u.searchParams.get("t") || u.searchParams.get("start") || "0";
+    let start = 0;
+    const hms = t.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/);
+    if (hms) start = (+hms[1] || 0) * 3600 + (+hms[2] || 0) * 60 + (+hms[3] || 0);
+    return { id, start };
+  }
+
+  // ---------- Theme ----------
+  const root = document.documentElement;
+  function applyTheme() {
+    const t = state.theme;
+    root.style.setProperty("--accent", t.accent);
+    root.style.setProperty("--text", t.text);
+    root.style.setProperty("--bg1", t.bg1);
+    root.style.setProperty("--bg2", t.bg2);
+    root.style.setProperty("--font", `"${t.font}"`);
+    root.style.setProperty("--blur", t.blur + "px");
+    root.style.setProperty("--dim", state.bg.dim / 100);
+    root.style.setProperty("--clock-scale", state.clock.size / 100);
+    $("#c-accent").value = t.accent; $("#c-text").value = t.text;
+    $("#c-bg1").value = t.bg1; $("#c-bg2").value = t.bg2;
+    $("#c-font").value = t.font; $("#c-blur").value = t.blur;
+    $$(".preset").forEach((p) => p.classList.toggle("active", p.dataset.preset === t.preset));
+  }
+
+  function renderPresets() {
+    const grid = $("#theme-presets");
+    grid.innerHTML = "";
+    for (const [key, t] of Object.entries(THEMES)) {
+      const b = document.createElement("button");
+      b.className = "preset"; b.dataset.preset = key;
+      b.style.background = `linear-gradient(135deg, ${t.bg1}, ${t.bg2})`;
+      b.style.setProperty("--sw", t.accent);
+      b.style.color = t.text; b.style.fontFamily = t.font;
+      b.textContent = t.name;
+      b.onclick = () => { state.theme = { ...state.theme, ...THEMES[key], preset: key }; save(); applyTheme(); };
+      grid.appendChild(b);
+    }
+  }
+
+  function bindThemeInputs() {
+    const map = { "c-accent": "accent", "c-text": "text", "c-bg1": "bg1", "c-bg2": "bg2", "c-font": "font" };
+    for (const [id, key] of Object.entries(map)) {
+      $("#" + id).addEventListener("input", (e) => { state.theme[key] = e.target.value; state.theme.preset = "custom"; save(); applyTheme(); });
+    }
+    $("#c-blur").addEventListener("input", (e) => { state.theme.blur = +e.target.value; save(); applyTheme(); });
+  }
+
+  // ---------- Share / import ----------
+  function themeLink() {
+    const payload = {
+      v: 1,
+      theme: { accent: state.theme.accent, text: state.theme.text, bg1: state.theme.bg1, bg2: state.theme.bg2, font: state.theme.font, blur: state.theme.blur },
+      clock: { style: state.clock.style, size: state.clock.size },
+      bg: state.bg.type === "gradient" ? { type: "gradient" } : { type: state.bg.type, id: state.bg.id, url: state.bg.url, start: state.bg.start || 0, dim: state.bg.dim },
+    };
+    return location.origin + location.pathname + "#theme=" + b64encode(payload);
+  }
+
+  function importPayload(p) {
+    if (!p || typeof p !== "object") throw new Error("bad");
+    if (p.theme) {
+      const t = {};
+      for (const k of ["accent", "text", "bg1", "bg2"]) if (isHex(p.theme[k])) t[k] = p.theme[k];
+      if (typeof p.theme.font === "string" && $(`#c-font option[value="${CSS.escape(p.theme.font)}"]`)) t.font = p.theme.font;
+      if (Number.isFinite(p.theme.blur)) t.blur = Math.max(0, Math.min(30, p.theme.blur));
+      state.theme = { ...state.theme, ...t, preset: "custom" };
+    }
+    if (p.clock) {
+      if (CLOCK_STYLES.some((c) => c.id === p.clock.style)) state.clock.style = p.clock.style;
+      if (Number.isFinite(p.clock.size)) state.clock.size = Math.max(50, Math.min(160, p.clock.size));
+    }
+    if (p.bg) {
+      if (p.bg.type === "youtube" && /^[\w-]{11}$/.test(p.bg.id || "")) setYouTube(p.bg.id, p.bg.start || 0, null, false);
+      else if (p.bg.type === "image" && /^https?:\/\//.test(p.bg.url || "")) setImage(p.bg.url, false);
+      else if (p.bg.type === "gradient") { state.bg.type = "gradient"; }
+      if (Number.isFinite(p.bg.dim)) state.bg.dim = Math.max(0, Math.min(85, p.bg.dim));
+    }
+    save(); applyAll();
+  }
+
+  function importFromText(text) {
+    const s = (text || "").trim();
+    if (!s) return "Paste a link first.";
+    const m = s.match(/#theme=([\w-]+)/) || (/^[\w-]{20,}$/.test(s) ? [null, s] : null);
+    if (m) {
+      try { importPayload(b64decode(m[1])); return "ok:Theme imported."; }
+      catch { return "That theme link looks broken."; }
+    }
+    const yt = parseYouTube(s);
+    if (yt) { setYouTube(yt.id, yt.start); return "ok:YouTube scene added and set as background."; }
+    return "Couldn't read that. Paste a theme link from this app or a YouTube link.";
+  }
+
+  // ---------- Background ----------
+  let ytPlayer = null, ytApiReady = false, ytPending = null;
+  window.onYouTubeIframeAPIReady = () => { ytApiReady = true; if (ytPending) { const p = ytPending; ytPending = null; loadYT(p.id, p.start); } };
+  function ensureYTApi() {
+    if (document.getElementById("yt-api")) return;
+    const s = document.createElement("script");
+    s.id = "yt-api"; s.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(s);
+  }
+
+  function loadYT(id, start = 0) {
+    if (!ytApiReady) { ytPending = { id, start }; ensureYTApi(); return; }
+    const host = $("#bg-video");
+    if (ytPlayer && ytPlayer.loadVideoById) {
+      ytPlayer.loadVideoById({ videoId: id, startSeconds: start });
+      applyMute();
+      return;
+    }
+    if (!$("#yt-player")) host.innerHTML = '<div id="yt-player"></div>';
+    ytPlayer = new YT.Player("yt-player", {
+      videoId: id,
+      playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: id, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, start },
+      events: {
+        onReady: (e) => { e.target.mute(); e.target.setVolume(state.bg.volume); applyMute(); e.target.playVideo(); },
+        onStateChange: (e) => {
+          if (e.data === YT.PlayerState.PLAYING) host.classList.add("on");
+          if (e.data === YT.PlayerState.ENDED) { e.target.seekTo(state.bg.start || 0); e.target.playVideo(); }
+        },
+        onError: () => toast("That video can't be embedded. Try another one."),
+      },
+    });
+  }
+
+  function stopYT() {
+    $("#bg-video").classList.remove("on");
+    if (ytPlayer && ytPlayer.destroy) { ytPlayer.destroy(); }
+    ytPlayer = null;
+    $("#bg-video").innerHTML = '<div id="yt-player"></div>';
+  }
+
+  function applyMute() {
+    if (!ytPlayer || !ytPlayer.mute) return;
+    if (state.bg.muted) ytPlayer.mute(); else { ytPlayer.unMute(); ytPlayer.setVolume(state.bg.volume); }
+    $("#sound-btn").textContent = state.bg.muted ? "🔇" : "🔊";
+  }
+
+  function setYouTube(id, start = 0, title = null, apply = true) {
+    state.bg = { ...state.bg, type: "youtube", id, start, url: "" };
+    if (!state.scenes.some((s) => s.type === "youtube" && s.id === id)) {
+      const scene = { type: "youtube", id, start, title: title || "YouTube video" };
+      state.scenes.unshift(scene);
+      fetchTitle(scene);
+    }
+    save();
+    if (apply) applyBackground();
+  }
+  function setImage(url, apply = true) {
+    state.bg = { ...state.bg, type: "image", url, id: "" };
+    if (!state.scenes.some((s) => s.type === "image" && s.url === url)) state.scenes.unshift({ type: "image", url, title: "Image" });
+    save();
+    if (apply) applyBackground();
+  }
+
+  async function fetchTitle(scene) {
+    try {
+      const r = await fetch(`https://noembed.com/embed?url=${encodeURIComponent("https://www.youtube.com/watch?v=" + scene.id)}`);
+      const j = await r.json();
+      if (j.title) { scene.title = j.title; save(); renderScenes(); }
+    } catch { /* title is optional */ }
+  }
+
+  let currentVideo = null;
+  function applyBackground() {
+    const img = $("#bg-image");
+    const bg = state.bg;
+    $("#sound-btn").hidden = bg.type !== "youtube";
+    if (bg.type === "youtube" && bg.id) {
+      img.classList.remove("on");
+      if (currentVideo !== bg.id) { currentVideo = bg.id; loadYT(bg.id, bg.start || 0); }
+    } else {
+      if (currentVideo) { stopYT(); currentVideo = null; }
+      if (bg.type === "image" && bg.url) { img.style.backgroundImage = `url("${bg.url.replace(/"/g, "%22")}")`; img.classList.add("on"); }
+      else img.classList.remove("on");
+    }
+    root.style.setProperty("--dim", bg.dim / 100);
+    $("#bg-dim-range").value = bg.dim; $("#yt-volume").value = bg.volume;
+    renderScenes();
+  }
+
+  function renderScenes() {
+    const list = $("#scene-list");
+    list.innerHTML = "";
+    if (!state.scenes.length) { list.innerHTML = '<p class="hint">No scenes yet. Paste a YouTube link above.</p>'; return; }
+    state.scenes.forEach((s, i) => {
+      const b = document.createElement("button");
+      b.className = "scene";
+      const active = (s.type === "youtube" && state.bg.type === "youtube" && state.bg.id === s.id) || (s.type === "image" && state.bg.type === "image" && state.bg.url === s.url);
+      b.classList.toggle("active", active);
+      const thumb = s.type === "youtube" ? `https://i.ytimg.com/vi/${s.id}/hqdefault.jpg` : s.url;
+      b.style.backgroundImage = `url("${thumb.replace(/"/g, "%22")}")`;
+      const label = document.createElement("span"); label.textContent = s.title || ""; b.appendChild(label);
+      const del = document.createElement("i"); del.className = "del"; del.textContent = "✕"; del.title = "Remove";
+      del.onclick = (e) => {
+        e.stopPropagation();
+        state.scenes.splice(i, 1);
+        if (active) state.bg.type = "gradient";
+        save(); applyBackground();
+      };
+      b.appendChild(del);
+      b.onclick = () => { s.type === "youtube" ? setYouTube(s.id, s.start || 0) : setImage(s.url); };
+      list.appendChild(b);
+    });
+  }
+
+  // ---------- Clock rendering ----------
+  const NUM = ["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"];
+  const TENS = ["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
+  function words(n) {
+    if (n < 20) return NUM[n];
+    if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? "-" + NUM[n % 10] : "");
+    return Math.floor(n / 100) + " hundred" + (n % 100 ? " " + words(n % 100) : "");
+  }
+
+  function fmt(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    const mm = h ? `${h}:${pad(m)}` : pad(m);
+    return state.clock.seconds ? `${mm}:${pad(r)}` : (h ? `${h}:${pad(m + (r ? 1 : 0))}` : String(Math.ceil(s / 60)));
+  }
+
+  let builtStyle = null;
+  function buildClock() {
+    const c = $("#clock");
+    const st = state.clock.style;
+    c.className = "clock style-" + st;
+    builtStyle = st;
+    if (st === "ring") {
+      c.innerHTML = `<div class="ring-wrap"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="45" fill="none" stroke-width="3"/><circle class="prog" cx="50" cy="50" r="45" fill="none" stroke-width="3.5" stroke-dasharray="282.74" stroke-dashoffset="0"/></svg><div class="time"></div></div>`;
+    } else if (st === "analog") {
+      let ticks = "";
+      for (let i = 0; i < 12; i++) ticks += `<div class="tick" style="transform:rotate(${i * 30}deg)"></div>`;
+      c.innerHTML = `<div class="dial"><div class="wedge"></div>${ticks}<div class="hand"></div><div class="hub"></div></div><div class="time"></div>`;
+    } else {
+      c.innerHTML = `<div class="time"></div>`;
+    }
+    if (state.clock.progress && st !== "ring" && st !== "analog") c.insertAdjacentHTML("beforeend", `<div class="bar"><i></i></div>`);
+    renderClock();
+  }
+
+  function renderClock() {
+    if (builtStyle !== state.clock.style) return buildClock();
+    const total = state.durations[timer.mode] * 60;
+    const left = currentRemaining();
+    const frac = total ? Math.max(0, Math.min(1, left / total)) : 0;
+    const c = $("#clock"), t = $(".time", c);
+    const st = state.clock.style;
+    const text = fmt(left);
+
+    if (st === "card") {
+      t.innerHTML = text.split("").map((ch) => ch === ":" ? `<span class="sep">:</span>` : `<span class="cell">${ch}</span>`).join("");
+    } else if (st === "words") {
+      const mins = Math.ceil(left / 60);
+      t.innerHTML = left <= 60 && left > 0
+        ? `<b>${words(Math.ceil(left))}</b> second${Math.ceil(left) === 1 ? "" : "s"} left`
+        : `<b>${words(mins)}</b> minute${mins === 1 ? "" : "s"} left`;
+    } else {
+      t.textContent = text;
+    }
+    if (st === "ring") $(".prog", c).style.strokeDashoffset = 282.74 * (1 - frac);
+    if (st === "analog") {
+      $(".wedge", c).style.background = `conic-gradient(var(--accent) ${frac * 360}deg, transparent 0)`;
+      $(".wedge", c).style.opacity = .55;
+      $(".hand", c).style.transform = `rotate(${frac * 360}deg)`;
+    }
+    const bar = $(".bar i", c);
+    if (bar) bar.style.width = (1 - frac) * 100 + "%";
+
+    const label = { focus: "Focus", short: "Short break", long: "Long break" }[timer.mode];
+    document.title = `${fmt(left)} · ${label}`;
+  }
+
+  function renderClockStyles() {
+    const g = $("#clock-styles");
+    g.innerHTML = "";
+    for (const s of CLOCK_STYLES) {
+      const b = document.createElement("button");
+      b.className = "style-opt" + (state.clock.style === s.id ? " active" : "");
+      b.innerHTML = `<div class="pv">${s.pv}</div><div>${s.name}</div>`;
+      b.onclick = () => { state.clock.style = s.id; save(); renderClockStyles(); buildClock(); };
+      g.appendChild(b);
+    }
+    $("#clock-size").value = state.clock.size;
+    $("#clock-seconds").checked = state.clock.seconds;
+    $("#clock-progress").checked = state.clock.progress;
+  }
+
+  // ---------- Timer ----------
+  const timer = state.timer;
+  let tickHandle = null;
+  const isRunning = () => !!timer.endAt;
+  function currentRemaining() {
+    if (timer.endAt) return Math.max(0, (timer.endAt - Date.now()) / 1000);
+    if (timer.remaining == null) timer.remaining = state.durations[timer.mode] * 60;
+    return timer.remaining;
+  }
+
+  function start() {
+    if (isRunning()) return;
+    timer.endAt = Date.now() + currentRemaining() * 1000;
+    timer.remaining = null;
+    save(); loop(); renderControls();
+    if (state.behavior.notify && "Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  }
+  function pause() {
+    if (!isRunning()) return;
+    timer.remaining = currentRemaining();
+    timer.endAt = null;
+    save(); stopLoop(); renderControls(); renderClock();
+  }
+  function reset() {
+    timer.endAt = null; timer.remaining = state.durations[timer.mode] * 60;
+    save(); stopLoop(); renderControls(); renderClock();
+  }
+  function setMode(mode, autostart = false) {
+    timer.mode = mode; timer.endAt = null; timer.remaining = state.durations[mode] * 60;
+    stopLoop(); save();
+    $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    renderClock(); renderControls();
+    if (autostart) start();
+  }
+  function nextMode() {
+    if (timer.mode === "focus") {
+      timer.completed++;
+      return timer.completed % state.durations.interval === 0 ? "long" : "short";
+    }
+    return "focus";
+  }
+  function finish() {
+    const was = timer.mode;
+    if (state.behavior.chime) chime();
+    if (state.behavior.notify && "Notification" in window && Notification.permission === "granted") {
+      new Notification(was === "focus" ? "Focus session done. Take a break." : "Break's over. Back to focus.");
+    }
+    const next = nextMode();
+    renderSessions();
+    setMode(next, state.behavior.autoStart);
+    toast(was === "focus" ? "Nice work! Break time." : "Break over. Let's focus.");
+  }
+  function loop() {
+    stopLoop();
+    const tick = () => {
+      if (currentRemaining() <= 0) { finish(); return; }
+      renderClock();
+    };
+    tick();
+    tickHandle = setInterval(tick, 250);
+  }
+  function stopLoop() { clearInterval(tickHandle); tickHandle = null; }
+
+  function renderControls() {
+    const b = $("#start-btn");
+    b.textContent = isRunning() ? "Pause" : (currentRemaining() < state.durations[timer.mode] * 60 ? "Resume" : "Start");
+    b.classList.toggle("running", isRunning());
+    document.body.classList.toggle("zen", isRunning() && !$("#panel").classList.contains("open"));
+  }
+  function renderSessions() {
+    const n = state.durations.interval;
+    const done = timer.completed % n;
+    $("#sessions").innerHTML = Array.from({ length: n }, (_, i) => `<span class="${i < done ? "done" : ""}"></span>`).join("");
+  }
+
+  let audioCtx;
+  function chime() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.25, 0.5].forEach((d, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.value = [660, 880, 990][i];
+        g.gain.setValueAtTime(0.0001, audioCtx.currentTime + d);
+        g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + d + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + d + 0.8);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d + 0.85);
+      });
+    } catch { /* audio not available */ }
+  }
+
+  // ---------- Panel & inputs ----------
+  function openPanel(open) {
+    const p = $("#panel");
+    p.classList.toggle("open", open ?? !p.classList.contains("open"));
+    p.setAttribute("aria-hidden", !p.classList.contains("open"));
+    renderControls();
+  }
+
+  function bindUI() {
+    $("#start-btn").onclick = () => (isRunning() ? pause() : start());
+    $("#reset-btn").onclick = reset;
+    $("#skip-btn").onclick = () => { setMode(nextMode()); renderSessions(); };
+    $$(".mode").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+    $("#settings-btn").onclick = () => openPanel();
+    $("#close-panel").onclick = () => openPanel(false);
+    $("#fullscreen-btn").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+    $("#sound-btn").onclick = () => { state.bg.muted = !state.bg.muted; save(); applyMute(); };
+
+    $$(".tab").forEach((t) => (t.onclick = () => {
+      $$(".tab").forEach((x) => x.classList.toggle("active", x === t));
+      $$(".tab-body").forEach((b) => (b.hidden = b.dataset.body !== t.dataset.tab));
+    }));
+
+    const task = $("#task-input");
+    task.value = state.task;
+    task.oninput = () => { state.task = task.value; save(); };
+
+    // Clock tab
+    $("#clock-size").oninput = (e) => { state.clock.size = +e.target.value; root.style.setProperty("--clock-scale", state.clock.size / 100); save(); };
+    $("#clock-seconds").onchange = (e) => { state.clock.seconds = e.target.checked; save(); renderClock(); };
+    $("#clock-progress").onchange = (e) => { state.clock.progress = e.target.checked; save(); buildClock(); };
+
+    // Background tab
+    $("#yt-add").onclick = () => {
+      const yt = parseYouTube($("#yt-input").value);
+      const msg = $("#yt-msg");
+      if (!yt) { msg.textContent = "That doesn't look like a YouTube link."; msg.className = "hint err"; return; }
+      setYouTube(yt.id, yt.start);
+      msg.textContent = "Added. It may take a second to start."; msg.className = "hint ok";
+      $("#yt-input").value = "";
+    };
+    $("#yt-input").onkeydown = (e) => { if (e.key === "Enter") $("#yt-add").click(); };
+    $("#img-add").onclick = () => {
+      const url = $("#img-input").value.trim();
+      if (!/^https?:\/\//.test(url)) return toast("Paste an image URL starting with http.");
+      setImage(url); $("#img-input").value = "";
+    };
+    $("#bg-clear").onclick = () => { state.bg.type = "gradient"; save(); applyBackground(); };
+    $("#bg-dim-range").oninput = (e) => { state.bg.dim = +e.target.value; root.style.setProperty("--dim", state.bg.dim / 100); save(); };
+    $("#yt-volume").oninput = (e) => { state.bg.volume = +e.target.value; save(); if (ytPlayer?.setVolume) ytPlayer.setVolume(state.bg.volume); };
+
+    // Theme share / import
+    $("#copy-theme-link").onclick = async () => {
+      const link = themeLink();
+      try { await navigator.clipboard.writeText(link); toast("Theme link copied"); }
+      catch { $("#import-theme-input").value = link; toast("Copy the link from the box below"); }
+    };
+    const doImport = () => {
+      const r = importFromText($("#import-theme-input").value);
+      const msg = $("#import-msg");
+      const ok = r.startsWith("ok:");
+      msg.textContent = ok ? r.slice(3) : r; msg.className = "hint " + (ok ? "ok" : "err");
+      if (ok) $("#import-theme-input").value = "";
+    };
+    $("#import-theme-btn").onclick = doImport;
+    $("#import-theme-input").onkeydown = (e) => { if (e.key === "Enter") doImport(); };
+
+    // Timer tab
+    const durMap = { "d-focus": "focus", "d-short": "short", "d-long": "long", "d-interval": "interval" };
+    for (const [id, key] of Object.entries(durMap)) {
+      const el = $("#" + id);
+      el.value = state.durations[key];
+      el.onchange = () => {
+        const v = Math.max(+el.min, Math.min(+el.max, Math.round(+el.value) || DEFAULTS.durations[key]));
+        el.value = v; state.durations[key] = v; save();
+        if (key === "interval") renderSessions();
+        else if (key === timer.mode && !isRunning()) reset();
+      };
+    }
+    const behMap = { "auto-start": "autoStart", chime: "chime", notify: "notify" };
+    for (const [id, key] of Object.entries(behMap)) {
+      const el = $("#" + id);
+      el.checked = state.behavior[key];
+      el.onchange = () => {
+        state.behavior[key] = el.checked; save();
+        if (key === "notify" && el.checked && "Notification" in window) Notification.requestPermission();
+      };
+    }
+    $("#reset-all").onclick = () => { localStorage.removeItem(STORE_KEY); location.hash = ""; location.reload(); };
+
+    // Keyboard shortcuts
+    document.addEventListener("keydown", (e) => {
+      if (e.target.matches("input, select, textarea")) return;
+      if (e.code === "Space") { e.preventDefault(); isRunning() ? pause() : start(); }
+      else if (e.key === "r") reset();
+      else if (e.key === "n") $("#skip-btn").click();
+      else if (e.key === "s") openPanel();
+      else if (e.key === "f") $("#fullscreen-btn").click();
+      else if (e.key === "m" && state.bg.type === "youtube") $("#sound-btn").click();
+      else if (e.key === "Escape") openPanel(false);
+    });
+  }
+
+  function applyAll() {
+    applyTheme();
+    renderClockStyles();
+    buildClock();
+    applyBackground();
+  }
+
+  // ---------- Boot ----------
+  renderPresets();
+  bindThemeInputs();
+  bindUI();
+
+  // Theme link in the URL (#theme=...) or ?yt=<link>
+  const hashMatch = location.hash.match(/#theme=([\w-]+)/);
+  if (hashMatch) {
+    try { importPayload(b64decode(hashMatch[1])); setTimeout(() => toast("Theme imported from link"), 300); }
+    catch { toast("That theme link looks broken"); }
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  const ytParam = new URLSearchParams(location.search).get("yt");
+  if (ytParam) { const yt = parseYouTube(ytParam); if (yt) setYouTube(yt.id, yt.start, null, false); }
+
+  applyAll();
+  $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === timer.mode));
+  renderSessions();
+  renderControls();
+  if (isRunning()) loop();
+})();

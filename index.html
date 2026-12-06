@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Focus Timer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@300;500;700&family=Playfair+Display:wght@400;700&family=Space+Grotesk:wght@300;500;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Background layers -->
+  <div id="bg" class="bg">
+    <div id="bg-gradient" class="bg-gradient"></div>
+    <div id="bg-image" class="bg-image"></div>
+    <div id="bg-video" class="bg-video"><div id="yt-player"></div></div>
+    <div id="bg-dim" class="bg-dim"></div>
+  </div>
+
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">◐ focus</div>
+      <div class="top-actions">
+        <button class="icon-btn" id="sound-btn" title="Video sound (M)" hidden>🔇</button>
+        <button class="icon-btn" id="fullscreen-btn" title="Fullscreen (F)">⛶</button>
+        <button class="icon-btn" id="settings-btn" title="Settings (S)">⚙</button>
+      </div>
+    </header>
+
+    <section class="center">
+      <nav class="modes" id="modes">
+        <button data-mode="focus" class="mode active">Focus</button>
+        <button data-mode="short" class="mode">Short break</button>
+        <button data-mode="long" class="mode">Long break</button>
+      </nav>
+
+      <div id="clock" class="clock style-digital" aria-live="polite"></div>
+
+      <div class="task">
+        <input id="task-input" type="text" placeholder="What are you focusing on?" maxlength="80" />
+      </div>
+
+      <div class="controls">
+        <button class="ctrl secondary" id="reset-btn" title="Reset (R)">↺</button>
+        <button class="ctrl primary" id="start-btn">Start</button>
+        <button class="ctrl secondary" id="skip-btn" title="Skip (N)">⏭</button>
+      </div>
+
+      <div class="sessions" id="sessions"></div>
+    </section>
+  </main>
+
+  <!-- Settings panel -->
+  <aside id="panel" class="panel" aria-hidden="true">
+    <div class="panel-head">
+      <h2>Settings</h2>
+      <button class="icon-btn" id="close-panel">✕</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="theme">Theme</button>
+      <button class="tab" data-tab="clock">Clock</button>
+      <button class="tab" data-tab="background">Background</button>
+      <button class="tab" data-tab="timer">Timer</button>
+    </div>
+
+    <div class="tab-body" data-body="theme">
+      <h3>Presets</h3>
+      <div id="theme-presets" class="preset-grid"></div>
+
+      <h3>Customize</h3>
+      <label class="row">Accent <input type="color" id="c-accent" /></label>
+      <label class="row">Text <input type="color" id="c-text" /></label>
+      <label class="row">Gradient start <input type="color" id="c-bg1" /></label>
+      <label class="row">Gradient end <input type="color" id="c-bg2" /></label>
+      <label class="row">Font
+        <select id="c-font">
+          <option value="Inter">Inter</option>
+          <option value="Space Grotesk">Space Grotesk</option>
+          <option value="JetBrains Mono">JetBrains Mono</option>
+          <option value="Playfair Display">Playfair Display</option>
+          <option value="Bebas Neue">Bebas Neue</option>
+        </select>
+      </label>
+      <label class="row">Panel blur <input type="range" id="c-blur" min="0" max="30" /></label>
+
+      <h3>Share / import theme</h3>
+      <p class="hint">A theme link holds your colors, font, clock style and background. Send it to someone or save it.</p>
+      <div class="row-btns">
+        <button class="btn" id="copy-theme-link">Copy theme link</button>
+      </div>
+      <input id="import-theme-input" class="text" type="text" placeholder="Paste a theme link or a YouTube link" />
+      <div class="row-btns"><button class="btn primary" id="import-theme-btn">Import</button></div>
+      <p id="import-msg" class="hint"></p>
+    </div>
+
+    <div class="tab-body" data-body="clock" hidden>
+      <h3>Time style</h3>
+      <div id="clock-styles" class="style-grid"></div>
+      <label class="row">Size <input type="range" id="clock-size" min="50" max="160" /></label>
+      <label class="row">Show seconds <input type="checkbox" id="clock-seconds" /></label>
+      <label class="row">Show progress bar <input type="checkbox" id="clock-progress" /></label>
+    </div>
+
+    <div class="tab-body" data-body="background" hidden>
+      <h3>YouTube background</h3>
+      <p class="hint">Paste any YouTube link (video, live stream, Shorts). It plays muted and loops behind the timer.</p>
+      <input id="yt-input" class="text" type="text" placeholder="https://www.youtube.com/watch?v=..." />
+      <div class="row-btns">
+        <button class="btn primary" id="yt-add">Use this video</button>
+      </div>
+      <p id="yt-msg" class="hint"></p>
+
+      <h3>Your scenes</h3>
+      <div id="scene-list" class="scene-list"></div>
+
+      <h3>Image background</h3>
+      <input id="img-input" class="text" type="text" placeholder="https://.../image.jpg" />
+      <div class="row-btns">
+        <button class="btn" id="img-add">Use image</button>
+        <button class="btn" id="bg-clear">Gradient only</button>
+      </div>
+
+      <label class="row">Dim <input type="range" id="bg-dim-range" min="0" max="85" /></label>
+      <label class="row">Video volume <input type="range" id="yt-volume" min="0" max="100" /></label>
+    </div>
+
+    <div class="tab-body" data-body="timer" hidden>
+      <h3>Durations (minutes)</h3>
+      <label class="row">Focus <input type="number" id="d-focus" min="1" max="180" /></label>
+      <label class="row">Short break <input type="number" id="d-short" min="1" max="60" /></label>
+      <label class="row">Long break <input type="number" id="d-long" min="1" max="90" /></label>
+      <label class="row">Long break every <input type="number" id="d-interval" min="2" max="10" /></label>
+      <h3>Behavior</h3>
+      <label class="row">Auto-start next session <input type="checkbox" id="auto-start" /></label>
+      <label class="row">Chime when done <input type="checkbox" id="chime" /></label>
+      <label class="row">Browser notification <input type="checkbox" id="notify" /></label>
+      <div class="row-btns"><button class="btn" id="reset-all">Reset all settings</button></div>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
