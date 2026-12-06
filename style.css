@@ -82,45 +82,45 @@ input, select { font: inherit; }
   transform: translateX(var(--x, 0)) scale(1.06);
   transition: transform .18s cubic-bezier(.34,1.5,.5,1), width .18s ease-out;
   background:
-    radial-gradient(60% 90% at 8% 70%, rgba(255,150,90,.22), transparent 70%),
-    radial-gradient(60% 90% at 92% 30%, rgba(110,150,255,.22), transparent 70%),
-    linear-gradient(180deg, rgba(70,72,80,.55), rgba(40,40,46,.6));
-  backdrop-filter: blur(3px) saturate(1.4);
-  -webkit-backdrop-filter: blur(3px) saturate(1.4);
+    radial-gradient(70% 120% at 15% 110%, rgba(120,180,255,.35), transparent 70%),
+    radial-gradient(60% 100% at 90% -10%, rgba(200,225,255,.35), transparent 70%),
+    linear-gradient(180deg, rgba(255,255,255,.32), rgba(170,200,255,.18));
+  backdrop-filter: blur(12px) saturate(1.9) brightness(1.18);
+  -webkit-backdrop-filter: blur(12px) saturate(1.9) brightness(1.18);
   box-shadow:
-    inset 0 0 0 1.5px rgba(255,255,255,.92),      /* bright rim */
-    inset 0 0 0 3px rgba(255,255,255,.18),
-    inset 0 2px 6px rgba(255,255,255,.45),        /* rim glow top */
-    inset 0 -3px 8px rgba(0,0,0,.35),             /* thickness at bottom */
-    0 0 0 .5px rgba(255,255,255,.35),
-    0 12px 22px -6px rgba(0,0,0,.65),             /* drop shadow */
-    0 2px 4px rgba(0,0,0,.3);
+    inset 0 0 0 1.5px rgba(255,255,255,.95),      /* crisp outer rim */
+    inset 0 0 5px 2px rgba(255,255,255,.55),      /* thick glossy rim glow */
+    inset 0 1.5px 2px rgba(255,255,255,.9),
+    inset 0 -2px 6px rgba(140,190,255,.35),       /* soft blue at the bottom edge */
+    0 0 0 .5px rgba(255,255,255,.4),
+    0 8px 24px -8px rgba(40,90,200,.45),          /* soft, blue-tinted lift */
+    0 2px 8px rgba(0,0,0,.12);
 }
 /* magnified copy of the labels, seen through the glass */
 .mode-pill .lens {
   position: absolute; top: 3px; left: calc(var(--x, 0px) * -1); height: calc(100% - 6px);
   display: flex; align-items: center; gap: 4px; padding: 0; white-space: nowrap;
   transform-origin: calc(var(--x, 0px) + var(--w, 0px) / 2) 50%;
-  transform: scale(1.1);
-  color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); opacity: 0;
+  transform: scale(calc(1 / 1.06));
+  color: #fff; text-shadow: 0 1px 3px rgba(20,50,120,.35); opacity: 0;
 }
 .modes.dragging .mode-pill .lens { opacity: 1; }
-.mode-pill .lens span { padding: 8px 16px; font-size: 14px; font-weight: 600; }
+.mode-pill .lens span { padding: 8px 16px; font-size: 14px; }
 /* rainbow fringe hugging the rim, strongest on two opposite sides like real glass */
 .mode-pill .fringe {
   position: absolute; inset: 0; border-radius: inherit; padding: 2.5px; opacity: 0;
-  background: conic-gradient(from 200deg,
-    transparent 0deg, rgba(255,60,60,.9) 18deg, rgba(255,220,60,.9) 30deg, rgba(60,255,140,.9) 42deg, rgba(60,160,255,.9) 54deg, rgba(190,80,255,.9) 66deg, transparent 90deg,
-    transparent 180deg, rgba(255,60,60,.9) 198deg, rgba(255,220,60,.9) 210deg, rgba(60,255,140,.9) 222deg, rgba(60,160,255,.9) 234deg, rgba(190,80,255,.9) 246deg, transparent 270deg, transparent 360deg);
+  background: conic-gradient(from 210deg,
+    transparent 0deg, rgba(90,170,255,.9) 20deg, rgba(170,120,255,.85) 38deg, rgba(255,140,210,.8) 54deg, transparent 80deg,
+    transparent 180deg, rgba(90,170,255,.9) 200deg, rgba(170,120,255,.85) 218deg, rgba(255,140,210,.8) 234deg, transparent 260deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude;
   filter: blur(.6px); mix-blend-mode: screen;
 }
-.modes.dragging .mode-pill .fringe { opacity: .85; }
+.modes.dragging .mode-pill .fringe { opacity: .7; }
 /* glossy highlight across the top */
 .mode-pill .shine {
   position: absolute; left: 10%; right: 10%; top: 2px; height: 45%; border-radius: 999px 999px 40% 40%; opacity: 0;
-  background: linear-gradient(180deg, rgba(255,255,255,.32), rgba(255,255,255,.04) 70%, rgba(255,255,255,0));
+  background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.06) 75%, rgba(255,255,255,0));
   filter: blur(.5px);
 }
 .modes.dragging .mode-pill .shine { opacity: 1; }
