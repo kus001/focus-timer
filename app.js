@@ -403,7 +403,7 @@
   const pillEl = () => $("#mode-pill");
   function setPill(x, w, instant) {
     const pill = pillEl();
-    if (instant) { pill.style.transition = "none"; requestAnimationFrame(() => requestAnimationFrame(() => (pill.style.transition = ""))); }
+    if (instant) { pill.style.transition = "none"; void pill.offsetWidth; setTimeout(() => (pill.style.transition = ""), 60); }
     pill.style.setProperty("--x", x + "px");
     pill.style.setProperty("--w", w + "px");
   }
