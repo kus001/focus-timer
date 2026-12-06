@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@300;500;700&family=Playfair+Display:wght@400;700&family=Space+Grotesk:wght@300;500;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
 </head>
 <body>
   <!-- Background layers -->
@@ -34,6 +34,7 @@
 
     <section class="center">
       <nav class="modes" id="modes">
+        <span class="mode-pill" id="mode-pill" aria-hidden="true"></span>
         <button data-mode="focus" class="mode active">Focus</button>
         <button data-mode="short" class="mode">Short break</button>
         <button data-mode="long" class="mode">Long break</button>
@@ -193,7 +194,17 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="app.js?v=7"></script>
-  <script src="widgets.js?v=7"></script>
+  <!-- Liquid glass lens for the mode switcher (used while dragging; Chromium browsers) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="lens" x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage id="lens-map" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='0' x2='1' y1='0' y2='0'%3E%3Cstop offset='0' stop-color='%23f00'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3ClinearGradient id='g' x1='0' x2='0' y1='0' y2='1'%3E%3Cstop offset='0' stop-color='%230f0'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='7'/%3E%3C/filter%3E%3C/defs%3E%3Crect width='100' height='100' fill='%23000'/%3E%3Crect width='100' height='100' fill='url(%23r)'/%3E%3Crect width='100' height='100' fill='url(%23g)' style='mix-blend-mode:screen'/%3E%3Crect x='14' y='22' width='72' height='56' rx='26' fill='%23808080' filter='url(%23b)'/%3E%3C/svg%3E" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="0.12" xChannelSelector="R" yChannelSelector="G" result="bent" />
+      <feColorMatrix in="bent" type="saturate" values="1.6" />
+    </filter>
+  </svg>
+
+  <script src="app.js?v=8"></script>
+  <script src="widgets.js?v=8"></script>
 </body>
 </html>
