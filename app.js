@@ -8,6 +8,8 @@
 
   // ---------- Presets ----------
   const THEMES = {
+    ember:    { name: "Ember",    accent: "#e8a66b", text: "#f3ece4", bg1: "#151110", bg2: "#4a2f22", font: "Space Grotesk" },
+    slate:    { name: "Slate",    accent: "#b9c6d6", text: "#eef1f4", bg1: "#0f1215", bg2: "#2c3a48", font: "Inter" },
     dusk:     { name: "Dusk",     accent: "#f4a261", text: "#ffffff", bg1: "#1d2b53", bg2: "#7e2553", font: "Inter" },
     forest:   { name: "Forest",   accent: "#a7c957", text: "#f2f7ee", bg1: "#0b2e1f", bg2: "#386641", font: "Space Grotesk" },
     ocean:    { name: "Ocean",    accent: "#7ad3ff", text: "#ffffff", bg1: "#03045e", bg2: "#0096c7", font: "Inter" },
@@ -38,7 +40,7 @@
   ];
 
   const DEFAULTS = {
-    theme: { preset: "dusk", ...THEMES.dusk, blur: 14 },
+    theme: { preset: "ember", ...THEMES.ember, blur: 14 },
     clock: { style: "digital", size: 100, seconds: true, progress: true },
     bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true },
     scenes: DEFAULT_SCENES,
@@ -129,6 +131,7 @@
     $("#c-accent").value = t.accent; $("#c-text").value = t.text;
     $("#c-bg1").value = t.bg1; $("#c-bg2").value = t.bg2;
     $("#c-font").value = t.font; $("#c-blur").value = t.blur;
+    requestAnimationFrame(() => typeof movePill === "function" && movePill());
     $$(".preset").forEach((p) => p.classList.toggle("active", p.dataset.preset === t.preset));
   }
 
@@ -244,7 +247,7 @@
   function applyMute() {
     if (!ytPlayer || !ytPlayer.mute) return;
     if (state.bg.muted) ytPlayer.mute(); else { ytPlayer.unMute(); ytPlayer.setVolume(state.bg.volume); }
-    $("#sound-btn").textContent = state.bg.muted ? "🔇" : "🔊";
+    $("#sound-btn").innerHTML = icon(state.bg.muted ? "muted" : "sound");
   }
 
   function setYouTube(id, start = 0, title = null, apply = true) {
@@ -302,7 +305,7 @@
       const thumb = s.type === "youtube" ? `https://i.ytimg.com/vi/${s.id}/hqdefault.jpg` : s.url;
       b.style.backgroundImage = `url("${thumb.replace(/"/g, "%22")}")`;
       const label = document.createElement("span"); label.textContent = s.title || ""; b.appendChild(label);
-      const del = document.createElement("i"); del.className = "del"; del.textContent = "✕"; del.title = "Remove";
+      const del = document.createElement("i"); del.className = "del"; del.innerHTML = icon("close"); del.title = "Remove";
       del.onclick = (e) => {
         e.stopPropagation();
         state.scenes.splice(i, 1);
@@ -397,6 +400,23 @@
     $("#clock-progress").checked = state.clock.progress;
   }
 
+  // ---------- Liquid glass mode pill ----------
+  let pillReady = false;
+  function movePill() {
+    const pill = $(".mode-pill"), act = $(".mode.active");
+    if (!pill || !act) return;
+    const prev = parseFloat(pill.style.getPropertyValue("--x")) || 0;
+    const x = act.offsetLeft, wdt = act.offsetWidth;
+    pill.style.setProperty("--x", x + "px");
+    pill.style.setProperty("--w", wdt + "px");
+    if (pillReady && Math.abs(x - prev) > 2) {
+      pill.classList.remove("stretch"); void pill.offsetWidth; pill.classList.add("stretch");
+    }
+    pillReady = true;
+  }
+  window.addEventListener("resize", movePill);
+  document.fonts?.ready.then(movePill);
+
   // ---------- Timer ----------
   const timer = state.timer;
   let tickHandle = null;
@@ -428,6 +448,7 @@
     timer.mode = mode; timer.endAt = null; timer.remaining = state.durations[mode] * 60;
     stopLoop(); save();
     $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    movePill();
     renderClock(); renderControls();
     if (autostart) start();
   }
@@ -448,7 +469,7 @@
     const next = nextMode();
     renderSessions();
     setMode(next, state.behavior.autoStart);
-    toast(was === "focus" ? "Nice work! Break time." : "Break over. Let's focus.");
+    toast(was === "focus" ? "Session done. Take a breather." : "Break's over.");
   }
   function loop() {
     stopLoop();
@@ -634,6 +655,7 @@
 
   applyAll();
   $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === timer.mode));
+  movePill();
   renderSessions();
   renderControls();
   if (isRunning()) loop();
