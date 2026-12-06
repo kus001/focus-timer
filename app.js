@@ -129,6 +129,7 @@
     $("#c-accent").value = t.accent; $("#c-text").value = t.text;
     $("#c-bg1").value = t.bg1; $("#c-bg2").value = t.bg2;
     $("#c-font").value = t.font; $("#c-blur").value = t.blur;
+    requestAnimationFrame(() => placePill());
     $$(".preset").forEach((p) => p.classList.toggle("active", p.dataset.preset === t.preset));
   }
 
@@ -397,6 +398,73 @@
     $("#clock-progress").checked = state.clock.progress;
   }
 
+  // ---------- Draggable liquid glass pill ----------
+  let suppressClick = false, pillPlaced = false;
+  const pillEl = () => $("#mode-pill");
+  function setPill(x, w, instant) {
+    const pill = pillEl();
+    if (instant) { pill.style.transition = "none"; requestAnimationFrame(() => requestAnimationFrame(() => (pill.style.transition = ""))); }
+    pill.style.setProperty("--x", x + "px");
+    pill.style.setProperty("--w", w + "px");
+  }
+  function placePill() {
+    const act = $(".mode.active");
+    if (!act || !pillEl()) return;
+    setPill(act.offsetLeft, act.offsetWidth, !pillPlaced);
+    pillPlaced = true;
+  }
+  function bindPillDrag() {
+    const nav = $("#modes"), pill = pillEl();
+    let drag = null;
+    const btns = () => $$(".mode", nav);
+    nav.addEventListener("pointerdown", (e) => {
+      const onActive = e.target === pill || e.target.closest(".mode.active");
+      if (!onActive || e.button > 0) return;
+      const act = $(".mode.active", nav);
+      drag = { startX: e.clientX, x0: act.offsetLeft, moved: false, id: e.pointerId };
+      nav.setPointerCapture(e.pointerId);
+    });
+    nav.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.startX;
+      if (!drag.moved && Math.abs(dx) < 4) return;
+      if (!drag.moved) { drag.moved = true; nav.classList.add("dragging"); }
+      const b = btns();
+      const first = b[0], last = b[b.length - 1];
+      // pill width follows the button under its center
+      const center = drag.x0 + dx + $(".mode.active", nav).offsetWidth / 2;
+      let w = b[0].offsetWidth;
+      for (let i = 0; i < b.length - 1; i++) {
+        const c1 = b[i].offsetLeft + b[i].offsetWidth / 2, c2 = b[i + 1].offsetLeft + b[i + 1].offsetWidth / 2;
+        if (center <= c1) { w = b[i].offsetWidth; break; }
+        if (center <= c2) { const t = (center - c1) / (c2 - c1); w = b[i].offsetWidth + (b[i + 1].offsetWidth - b[i].offsetWidth) * t; break; }
+        w = b[i + 1].offsetWidth;
+      }
+      const x = Math.max(first.offsetLeft - 4, Math.min(last.offsetLeft + last.offsetWidth - w + 4, center - w / 2));
+      setPill(x, w);
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const moved = drag.moved;
+      drag = null;
+      nav.classList.remove("dragging");
+      if (!moved) return;
+      suppressClick = true; setTimeout(() => (suppressClick = false), 0);
+      const pill = pillEl();
+      const x = parseFloat(pill.style.getPropertyValue("--x")), w = parseFloat(pill.style.getPropertyValue("--w"));
+      const center = x + w / 2;
+      let best = null, bestD = Infinity;
+      for (const b of btns()) { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - center); if (d < bestD) { bestD = d; best = b; } }
+      if (best.dataset.mode !== timer.mode) setMode(best.dataset.mode); else placePill();
+    };
+    nav.addEventListener("pointerup", end);
+    nav.addEventListener("pointercancel", end);
+    window.addEventListener("resize", placePill);
+    if (window.ResizeObserver) new ResizeObserver(placePill).observe(nav);
+    document.fonts?.ready.then(placePill);
+    if (navigator.userAgentData?.brands?.some((b) => /Chromium/.test(b.brand))) document.documentElement.classList.add("lg");
+  }
+
   // ---------- Timer ----------
   const timer = state.timer;
   let tickHandle = null;
@@ -428,6 +496,7 @@
     timer.mode = mode; timer.endAt = null; timer.remaining = state.durations[mode] * 60;
     stopLoop(); save();
     $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    placePill();
     renderClock(); renderControls();
     if (autostart) start();
   }
@@ -501,7 +570,8 @@
     $("#start-btn").onclick = () => (isRunning() ? pause() : start());
     $("#reset-btn").onclick = reset;
     $("#skip-btn").onclick = () => { setMode(nextMode()); renderSessions(); };
-    $$(".mode").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+    $$(".mode").forEach((b) => (b.onclick = () => { if (!suppressClick) setMode(b.dataset.mode); }));
+    bindPillDrag();
     $("#settings-btn").onclick = () => openPanel();
     $("#close-panel").onclick = () => openPanel(false);
     $("#fullscreen-btn").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
@@ -634,6 +704,7 @@
 
   applyAll();
   $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === timer.mode));
+  placePill();
   renderSessions();
   renderControls();
   if (isRunning()) loop();
