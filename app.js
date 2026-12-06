@@ -426,6 +426,7 @@
   }
   function finish() {
     const was = timer.mode;
+    if (was === "focus") window.dispatchEvent(new CustomEvent("focus-complete", { detail: { minutes: state.durations.focus } }));
     if (state.behavior.chime) chime();
     if (state.behavior.notify && "Notification" in window && Notification.permission === "granted") {
       new Notification(was === "focus" ? "Focus session done. Take a break." : "Break's over. Back to focus.");
@@ -573,6 +574,7 @@
       else if (e.key === "s") openPanel();
       else if (e.key === "f") $("#fullscreen-btn").click();
       else if (e.key === "m" && state.bg.type === "youtube") $("#sound-btn").click();
+      else if (e.key === "t") window.dispatchEvent(new Event("toggle-dock"));
       else if (e.key === "Escape") openPanel(false);
     });
   }

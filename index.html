@@ -21,7 +21,10 @@
 
   <main class="app">
     <header class="topbar">
-      <div class="brand">◐ focus</div>
+      <div class="top-left">
+        <button class="icon-btn" id="dock-btn" title="To-do & calendar (T)">☰</button>
+        <div class="brand">◐ focus</div>
+      </div>
       <div class="top-actions">
         <button class="icon-btn" id="sound-btn" title="Video sound (M)" hidden>🔇</button>
         <button class="icon-btn" id="fullscreen-btn" title="Fullscreen (F)">⛶</button>
@@ -51,6 +54,47 @@
       <div class="sessions" id="sessions"></div>
     </section>
   </main>
+
+  <!-- Side dock: to-do list + calendar -->
+  <aside id="dock" class="dock">
+    <section class="widget" id="w-todo">
+      <header class="w-head">
+        <button class="w-toggle" data-w="todo">▾ To-do</button>
+        <span class="w-count" id="todo-count"></span>
+      </header>
+      <div class="w-body">
+        <form id="todo-form" class="todo-form" autocomplete="off">
+          <input id="todo-new" type="text" placeholder="Add a task…" maxlength="140" />
+          <input id="todo-date" type="date" title="Due date (optional)" />
+          <button type="submit" class="add-btn" title="Add">＋</button>
+        </form>
+        <div class="todo-filters">
+          <button data-f="all" class="active">All</button>
+          <button data-f="today">Today</button>
+          <button data-f="open">Open</button>
+          <button data-f="done">Done</button>
+          <button id="todo-clear" class="clear" title="Remove finished tasks">Clear done</button>
+        </div>
+        <ul id="todo-list" class="todo-list"></ul>
+      </div>
+    </section>
+
+    <section class="widget" id="w-cal">
+      <header class="w-head">
+        <button class="w-toggle" data-w="cal">▾ Calendar</button>
+        <div class="cal-nav">
+          <button id="cal-prev" title="Previous month">‹</button>
+          <button id="cal-today" title="Go to today">Today</button>
+          <button id="cal-next" title="Next month">›</button>
+        </div>
+      </header>
+      <div class="w-body">
+        <div class="cal-title" id="cal-title"></div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="cal-day" id="cal-day"></div>
+      </div>
+    </section>
+  </aside>
 
   <!-- Settings panel -->
   <aside id="panel" class="panel" aria-hidden="true">
@@ -143,5 +187,6 @@
   <div id="toast" class="toast"></div>
 
   <script src="app.js"></script>
+  <script src="widgets.js"></script>
 </body>
 </html>
