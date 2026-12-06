@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@300;500;700&family=Playfair+Display:wght@400;700&family=Space+Grotesk:wght@300;500;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <!-- Background layers -->
@@ -17,25 +17,23 @@
     <div id="bg-image" class="bg-image"></div>
     <div id="bg-video" class="bg-video"><div id="yt-player"></div></div>
     <div id="bg-dim" class="bg-dim"></div>
-    <div class="bg-grain"></div>
   </div>
 
   <main class="app">
     <header class="topbar">
       <div class="top-left">
-        <button class="icon-btn glass" id="dock-btn" title="To-do & calendar (T)" data-icon="menu"></button>
+        <button class="icon-btn" id="dock-btn" title="To-do & calendar (T)">☰</button>
         <div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>focus</span></div>
       </div>
       <div class="top-actions">
-        <button class="icon-btn glass" id="sound-btn" title="Video sound (M)" hidden></button>
-        <button class="icon-btn glass" id="fullscreen-btn" title="Fullscreen (F)" data-icon="expand"></button>
-        <button class="icon-btn glass" id="settings-btn" title="Settings (S)" data-icon="settings"></button>
+        <button class="icon-btn" id="sound-btn" title="Video sound (M)" hidden>🔇</button>
+        <button class="icon-btn" id="fullscreen-btn" title="Fullscreen (F)">⛶</button>
+        <button class="icon-btn" id="settings-btn" title="Settings (S)">⚙</button>
       </div>
     </header>
 
     <section class="center">
-      <nav class="modes glass" id="modes">
-        <span class="mode-pill" aria-hidden="true"></span>
+      <nav class="modes" id="modes">
         <button data-mode="focus" class="mode active">Focus</button>
         <button data-mode="short" class="mode">Short break</button>
         <button data-mode="long" class="mode">Long break</button>
@@ -48,9 +46,9 @@
       </div>
 
       <div class="controls">
-        <button class="ctrl secondary glass" id="reset-btn" title="Reset (R)" data-icon="reset"></button>
+        <button class="ctrl secondary" id="reset-btn" title="Reset (R)">↺</button>
         <button class="ctrl primary" id="start-btn">Start</button>
-        <button class="ctrl secondary glass" id="skip-btn" title="Skip (N)" data-icon="skip"></button>
+        <button class="ctrl secondary" id="skip-btn" title="Skip (N)">⏭</button>
       </div>
 
       <div class="sessions" id="sessions"></div>
@@ -59,16 +57,16 @@
 
   <!-- Side dock: to-do list + calendar -->
   <aside id="dock" class="dock">
-    <section class="widget glass" id="w-todo">
+    <section class="widget" id="w-todo">
       <header class="w-head">
-        <button class="w-toggle" data-w="todo"><span data-icon="chevron"></span>To-do</button>
+        <button class="w-toggle" data-w="todo">▾ To-do</button>
         <span class="w-count" id="todo-count"></span>
       </header>
       <div class="w-body">
         <form id="todo-form" class="todo-form" autocomplete="off">
           <input id="todo-new" type="text" placeholder="Add a task…" maxlength="140" />
           <input id="todo-date" type="date" title="Due date (optional)" />
-          <button type="submit" class="add-btn" title="Add" data-icon="plus"></button>
+          <button type="submit" class="add-btn" title="Add">＋</button>
         </form>
         <div class="todo-filters">
           <button data-f="all" class="active">All</button>
@@ -81,13 +79,13 @@
       </div>
     </section>
 
-    <section class="widget glass" id="w-cal">
+    <section class="widget" id="w-cal">
       <header class="w-head">
-        <button class="w-toggle" data-w="cal"><span data-icon="chevron"></span>Calendar</button>
+        <button class="w-toggle" data-w="cal">▾ Calendar</button>
         <div class="cal-nav">
-          <button id="cal-prev" title="Previous month" data-icon="left"></button>
+          <button id="cal-prev" title="Previous month">‹</button>
           <button id="cal-today" title="Go to today">Today</button>
-          <button id="cal-next" title="Next month" data-icon="right"></button>
+          <button id="cal-next" title="Next month">›</button>
         </div>
       </header>
       <div class="w-body">
@@ -102,7 +100,7 @@
   <aside id="panel" class="panel" aria-hidden="true">
     <div class="panel-head">
       <h2>Settings</h2>
-      <button class="icon-btn" id="close-panel" data-icon="close"></button>
+      <button class="icon-btn" id="close-panel">✕</button>
     </div>
     <div class="tabs">
       <button class="tab active" data-tab="timer">Timer</button>
@@ -195,17 +193,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <!-- Liquid glass: bends whatever is behind an element (Chromium browsers; others get a plain frosted blur) -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <filter id="liquid-glass" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency="0.006 0.011" numOctaves="2" seed="11" result="noise" />
-      <feGaussianBlur in="noise" stdDeviation="2.5" result="soft" />
-      <feDisplacementMap in="SourceGraphic" in2="soft" scale="38" xChannelSelector="R" yChannelSelector="G" />
-    </filter>
-  </svg>
-
-  <script src="icons.js?v=5"></script>
-  <script src="app.js?v=5"></script>
-  <script src="widgets.js?v=5"></script>
+  <script src="app.js?v=4"></script>
+  <script src="widgets.js?v=4"></script>
 </body>
 </html>
