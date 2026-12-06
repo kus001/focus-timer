@@ -407,7 +407,6 @@
     if (!pill || !act) return;
     const prev = parseFloat(pill.style.getPropertyValue("--x")) || 0;
     const x = act.offsetLeft, wdt = act.offsetWidth;
-    if (!pillReady) { pill.style.transition = "none"; requestAnimationFrame(() => requestAnimationFrame(() => (pill.style.transition = ""))); }
     pill.style.setProperty("--x", x + "px");
     pill.style.setProperty("--w", wdt + "px");
     if (pillReady && Math.abs(x - prev) > 2) {
@@ -416,7 +415,6 @@
     pillReady = true;
   }
   window.addEventListener("resize", movePill);
-  if (window.ResizeObserver) new ResizeObserver(() => movePill()).observe($("#modes"));
   document.fonts?.ready.then(movePill);
 
   // ---------- Timer ----------
