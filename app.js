@@ -399,40 +399,33 @@
   }
 
   // ---------- Draggable liquid glass pill ----------
-  let suppressClick = false, pillPlaced = false;
+  // The solid highlight is the active button's own background (always visible).
+  // A separate pill appears only while dragging (clear glass) and while snapping back.
+  let suppressClick = false, snapTimer = null;
   const pillEl = () => $("#mode-pill");
-  function setPill(x, w, instant) {
+  function setPill(x, w) {
     const pill = pillEl();
-    if (instant) { pill.style.transition = "none"; void pill.offsetWidth; setTimeout(() => (pill.style.transition = ""), 60); }
     pill.style.setProperty("--x", x + "px");
     pill.style.setProperty("--w", w + "px");
   }
-  function placePill() {
-    const act = $(".mode.active");
-    if (!act || !pillEl()) return;
-    setPill(act.offsetLeft, act.offsetWidth, !pillPlaced);
-    pillPlaced = true;
-  }
+  function placePill() { /* kept for callers; nothing to do when not dragging */ }
   function bindPillDrag() {
-    const nav = $("#modes"), pill = pillEl();
+    const nav = $("#modes");
     let drag = null;
     const btns = () => $$(".mode", nav);
     nav.addEventListener("pointerdown", (e) => {
-      const onActive = e.target === pill || e.target.closest(".mode.active");
-      if (!onActive || e.button > 0) return;
-      const act = $(".mode.active", nav);
-      drag = { startX: e.clientX, x0: act.offsetLeft, moved: false, id: e.pointerId };
+      const act = e.target.closest(".mode.active");
+      if (!act || e.button > 0) return;
+      clearTimeout(snapTimer); nav.classList.remove("snapping");
+      drag = { startX: e.clientX, x0: act.offsetLeft, w0: act.offsetWidth, moved: false, id: e.pointerId };
       nav.setPointerCapture(e.pointerId);
     });
     nav.addEventListener("pointermove", (e) => {
       if (!drag || e.pointerId !== drag.id) return;
       const dx = e.clientX - drag.startX;
       if (!drag.moved && Math.abs(dx) < 4) return;
-      if (!drag.moved) { drag.moved = true; nav.classList.add("dragging"); }
       const b = btns();
-      const first = b[0], last = b[b.length - 1];
-      // pill width follows the button under its center
-      const center = drag.x0 + dx + $(".mode.active", nav).offsetWidth / 2;
+      const center = drag.x0 + dx + drag.w0 / 2;
       let w = b[0].offsetWidth;
       for (let i = 0; i < b.length - 1; i++) {
         const c1 = b[i].offsetLeft + b[i].offsetWidth / 2, c2 = b[i + 1].offsetLeft + b[i + 1].offsetWidth / 2;
@@ -440,28 +433,29 @@
         if (center <= c2) { const t = (center - c1) / (c2 - c1); w = b[i].offsetWidth + (b[i + 1].offsetWidth - b[i].offsetWidth) * t; break; }
         w = b[i + 1].offsetWidth;
       }
+      const first = b[0], last = b[b.length - 1];
       const x = Math.max(first.offsetLeft - 4, Math.min(last.offsetLeft + last.offsetWidth - w + 4, center - w / 2));
       setPill(x, w);
+      if (!drag.moved) { drag.moved = true; nav.classList.add("dragging"); }
     });
     const end = (e) => {
       if (!drag || e.pointerId !== drag.id) return;
       const moved = drag.moved;
       drag = null;
-      nav.classList.remove("dragging");
       if (!moved) return;
       suppressClick = true; setTimeout(() => (suppressClick = false), 0);
       const pill = pillEl();
-      const x = parseFloat(pill.style.getPropertyValue("--x")), w = parseFloat(pill.style.getPropertyValue("--w"));
-      const center = x + w / 2;
+      const center = parseFloat(pill.style.getPropertyValue("--x")) + parseFloat(pill.style.getPropertyValue("--w")) / 2;
       let best = null, bestD = Infinity;
       for (const b of btns()) { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - center); if (d < bestD) { bestD = d; best = b; } }
-      if (best.dataset.mode !== timer.mode) setMode(best.dataset.mode); else placePill();
+      nav.classList.remove("dragging");
+      nav.classList.add("snapping");
+      if (best.dataset.mode !== timer.mode) setMode(best.dataset.mode);
+      setPill(best.offsetLeft, best.offsetWidth);
+      snapTimer = setTimeout(() => nav.classList.remove("snapping"), 480);
     };
     nav.addEventListener("pointerup", end);
     nav.addEventListener("pointercancel", end);
-    window.addEventListener("resize", placePill);
-    if (window.ResizeObserver) new ResizeObserver(placePill).observe(nav);
-    document.fonts?.ready.then(placePill);
     if (navigator.userAgentData?.brands?.some((b) => /Chromium/.test(b.brand))) document.documentElement.classList.add("lg");
   }
 
