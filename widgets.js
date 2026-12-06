@@ -33,6 +33,7 @@
     for (const k of ["todo", "cal"]) {
       const sec = k === "todo" ? $("#w-todo") : $("#w-cal");
       sec.classList.toggle("collapsed", w.collapsed[k]);
+      $(".w-toggle", sec).textContent = (w.collapsed[k] ? "▸ " : "▾ ") + (k === "todo" ? "To-do" : "Calendar");
     }
   }
   const toggleDock = () => { w.open = !w.open; save(); applyDock(); };
@@ -103,13 +104,13 @@
     const date = document.createElement("label");
     date.className = "chip" + (item.date && !item.done && item.date < t ? " late" : "") + (item.date ? "" : " empty");
     date.title = "Due date";
-    const dlabel = document.createElement("span"); if (item.date) dlabel.textContent = fmtDate(item.date); else dlabel.innerHTML = icon("calendar");
+    const dlabel = document.createElement("span"); dlabel.textContent = item.date ? fmtDate(item.date) : "📅";
     const dinput = document.createElement("input"); dinput.type = "date"; dinput.value = item.date || "";
     dinput.onchange = () => { item.date = dinput.value; save(); renderAll(); };
     date.append(dlabel, dinput);
 
     const focusBtn = document.createElement("button");
-    focusBtn.className = "mini"; focusBtn.innerHTML = icon("play"); focusBtn.title = "Focus on this";
+    focusBtn.className = "mini"; focusBtn.textContent = "▶"; focusBtn.title = "Focus on this";
     focusBtn.onclick = () => {
       const ti = $("#task-input");
       ti.value = item.text; ti.dispatchEvent(new Event("input"));
@@ -117,7 +118,7 @@
     };
 
     const del = document.createElement("button");
-    del.className = "mini del"; del.innerHTML = icon("close"); del.title = "Delete";
+    del.className = "mini del"; del.textContent = "✕"; del.title = "Delete";
     del.onclick = () => { w.todos = w.todos.filter((x) => x !== item); save(); renderAll(); };
 
     li.append(cb, txt, date, focusBtn, del);
@@ -215,7 +216,7 @@
     box.innerHTML = `
       <div class="day-head"><strong></strong><span class="focus-stat"></span></div>
       <ul class="day-tasks"></ul>
-      <form class="day-add" autocomplete="off"><input type="text" placeholder="Add a task for this day…" maxlength="140" /><button class="add-btn" title="Add">${icon("plus")}</button></form>`;
+      <form class="day-add" autocomplete="off"><input type="text" placeholder="Add a task for this day…" maxlength="140" /><button class="add-btn" title="Add">＋</button></form>`;
     $(".day-head strong", box).textContent = label;
     $(".focus-stat", box).textContent = mins ? `🍅 ${fmtMins(mins)} focused` : "";
     const ul = $(".day-tasks", box);
