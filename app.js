@@ -411,6 +411,7 @@
   function placePill() { /* kept for callers; nothing to do when not dragging */ }
   function bindPillDrag() {
     const nav = $("#modes");
+    $("#lens").innerHTML = $$(".mode", nav).map((b) => `<span>${b.textContent}</span>`).join("");
     let drag = null;
     const btns = () => $$(".mode", nav);
     nav.addEventListener("pointerdown", (e) => {
@@ -418,6 +419,9 @@
       if (!act || e.button > 0) return;
       clearTimeout(snapTimer); nav.classList.remove("snapping");
       drag = { startX: e.clientX, x0: act.offsetLeft, w0: act.offsetWidth, moved: false, id: e.pointerId };
+      const lensSpans = $$("#lens span");
+      $$(".mode", nav).forEach((b, i) => { if (lensSpans[i]) { lensSpans[i].style.width = b.offsetWidth + "px"; lensSpans[i].style.padding = "0"; lensSpans[i].style.textAlign = "center"; } });
+      $("#lens").style.paddingLeft = btns()[0].offsetLeft + "px";
       nav.setPointerCapture(e.pointerId);
     });
     nav.addEventListener("pointermove", (e) => {
@@ -456,7 +460,6 @@
     };
     nav.addEventListener("pointerup", end);
     nav.addEventListener("pointercancel", end);
-    if (navigator.userAgentData?.brands?.some((b) => /Chromium/.test(b.brand))) document.documentElement.classList.add("lg");
   }
 
   // ---------- Timer ----------
