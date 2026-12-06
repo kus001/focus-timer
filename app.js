@@ -420,7 +420,7 @@
       clearTimeout(snapTimer); nav.classList.remove("snapping");
       drag = { startX: e.clientX, x0: act.offsetLeft, w0: act.offsetWidth, moved: false, id: e.pointerId };
       const lensSpans = $$("#lens span");
-      $$(".mode", nav).forEach((b, i) => { if (lensSpans[i]) { lensSpans[i].style.width = b.offsetWidth + "px"; lensSpans[i].style.padding = "0"; lensSpans[i].style.textAlign = "center"; } });
+      $$(".mode", nav).forEach((b, i) => { if (lensSpans[i]) { lensSpans[i].style.width = b.offsetWidth + "px"; lensSpans[i].style.padding = "0"; lensSpans[i].style.textAlign = "center"; lensSpans[i].style.fontWeight = getComputedStyle(b).fontWeight; lensSpans[i].style.fontSize = getComputedStyle(b).fontSize; } });
       $("#lens").style.paddingLeft = btns()[0].offsetLeft + "px";
       nav.setPointerCapture(e.pointerId);
     });
