@@ -440,6 +440,12 @@
       const first = b[0], last = b[b.length - 1];
       const x = Math.max(first.offsetLeft - 4, Math.min(last.offsetLeft + last.offsetWidth - w + 4, center - w / 2));
       setPill(x, w);
+      const L = x - 10, R = x + w + 10;
+      b.forEach((btn) => {
+        const l = L - btn.offsetLeft, r = R - btn.offsetLeft;
+        btn.style.webkitMaskImage = btn.style.maskImage =
+          `linear-gradient(90deg, #000 ${l}px, transparent ${l}px, transparent ${r}px, #000 ${r}px)`;
+      });
       if (!drag.moved) { drag.moved = true; nav.classList.add("dragging"); }
     });
     const end = (e) => {
@@ -452,6 +458,7 @@
       const center = parseFloat(pill.style.getPropertyValue("--x")) + parseFloat(pill.style.getPropertyValue("--w")) / 2;
       let best = null, bestD = Infinity;
       for (const b of btns()) { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - center); if (d < bestD) { bestD = d; best = b; } }
+      btns().forEach((btn) => (btn.style.webkitMaskImage = btn.style.maskImage = ""));
       nav.classList.remove("dragging");
       nav.classList.add("snapping");
       if (best.dataset.mode !== timer.mode) setMode(best.dataset.mode);

@@ -78,57 +78,51 @@ input, select { font: inherit; }
 .modes.dragging, .modes.dragging * { cursor: grabbing !important; }
 
 .modes.dragging .mode-pill {
-  top: -3px; bottom: -3px;
-  transform: translateX(var(--x, 0)) scale(1.06);
-  transition: transform .18s cubic-bezier(.34,1.5,.5,1), width .18s ease-out;
+  /* a floating lens: wider and taller than the bar, sticking out above and below */
+  top: -13px; bottom: -13px; left: -10px; width: calc(var(--w, 0px) + 20px);
+  border-radius: 26px;
+  transition: transform .16s cubic-bezier(.34,1.4,.5,1), width .16s ease-out;
   background:
-    radial-gradient(70% 120% at 15% 110%, rgba(120,180,255,.35), transparent 70%),
-    radial-gradient(60% 100% at 90% -10%, rgba(200,225,255,.35), transparent 70%),
-    linear-gradient(180deg, rgba(255,255,255,.32), rgba(170,200,255,.18));
-  backdrop-filter: blur(12px) saturate(1.9) brightness(1.18);
-  -webkit-backdrop-filter: blur(12px) saturate(1.9) brightness(1.18);
+    linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,0) 30%, rgba(255,255,255,0) 70%, rgba(255,255,255,.08));
+  backdrop-filter: brightness(1.12) saturate(1.3);
+  -webkit-backdrop-filter: brightness(1.12) saturate(1.3);
   box-shadow:
-    inset 0 0 0 1.5px rgba(255,255,255,.95),      /* crisp outer rim */
-    inset 0 0 5px 2px rgba(255,255,255,.55),      /* thick glossy rim glow */
-    inset 0 1.5px 2px rgba(255,255,255,.9),
-    inset 0 -2px 6px rgba(140,190,255,.35),       /* soft blue at the bottom edge */
-    0 0 0 .5px rgba(255,255,255,.4),
-    0 8px 24px -8px rgba(40,90,200,.45),          /* soft, blue-tinted lift */
-    0 2px 8px rgba(0,0,0,.12);
+    inset 0 0 0 1px rgba(255,255,255,.75),        /* thin bright rim */
+    inset 0 1.5px 1px rgba(255,255,255,.95),       /* top highlight */
+    inset 0 -1.5px 1px rgba(255,255,255,.6),       /* bottom highlight */
+    inset 0 0 22px 2px rgba(0,0,0,.55),            /* dark falloff toward the edges */
+    0 0 0 .5px rgba(0,0,0,.35),
+    0 16px 30px -10px rgba(0,0,0,.7),              /* floating shadow */
+    0 4px 10px rgba(0,0,0,.25);
 }
-/* magnified copy of the labels, seen through the glass */
+/* label seen through the lens, slightly magnified (real labels under the lens are masked out) */
 .mode-pill .lens {
-  position: absolute; top: 3px; left: calc(var(--x, 0px) * -1); height: calc(100% - 6px);
+  position: absolute; top: 13px; left: calc(10px - var(--x, 0px)); height: calc(100% - 26px);
   display: flex; align-items: center; gap: 4px; padding: 0; white-space: nowrap;
   transform-origin: calc(var(--x, 0px) + var(--w, 0px) / 2) 50%;
-  transform: scale(calc(1 / 1.06));
-  color: #fff; text-shadow: 0 1px 3px rgba(20,50,120,.35); opacity: 0;
+  transform: scale(1.08);
+  color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.45); opacity: 0;
 }
 .modes.dragging .mode-pill .lens { opacity: 1; }
 .mode-pill .lens span { padding: 8px 16px; font-size: 14px; }
-/* rainbow fringe hugging the rim, strongest on two opposite sides like real glass */
-.mode-pill .fringe {
-  position: absolute; inset: 0; border-radius: inherit; padding: 2.5px; opacity: 0;
-  background: conic-gradient(from 210deg,
-    transparent 0deg, rgba(90,170,255,.9) 20deg, rgba(170,120,255,.85) 38deg, rgba(255,140,210,.8) 54deg, transparent 80deg,
-    transparent 180deg, rgba(90,170,255,.9) 200deg, rgba(170,120,255,.85) 218deg, rgba(255,140,210,.8) 234deg, transparent 260deg, transparent 360deg);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
-  filter: blur(.6px); mix-blend-mode: screen;
+/* bright refracted caps where the lens hangs over the page, top and bottom */
+.mode-pill .fringe, .mode-pill .shine {
+  position: absolute; left: 13%; right: 13%; height: 11px; border-radius: 999px; opacity: 0;
+  padding: 0; mask: none; -webkit-mask: none; mix-blend-mode: normal;
+  background: linear-gradient(180deg, rgba(225,238,255,.95), rgba(190,215,250,.75));
+  box-shadow: 0 0 6px rgba(200,225,255,.6), inset 0 0 3px rgba(255,255,255,.9);
+  filter: blur(.4px);
 }
-.modes.dragging .mode-pill .fringe { opacity: .7; }
-/* glossy highlight across the top */
-.mode-pill .shine {
-  position: absolute; left: 10%; right: 10%; top: 2px; height: 45%; border-radius: 999px 999px 40% 40%; opacity: 0;
-  background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.06) 75%, rgba(255,255,255,0));
-  filter: blur(.5px);
-}
-.modes.dragging .mode-pill .shine { opacity: 1; }
+.mode-pill .shine { top: 3px; border-radius: 999px 999px 8px 8px / 999px 999px 6px 6px; }
+.mode-pill .fringe { bottom: 3px; border-radius: 8px 8px 999px 999px / 6px 6px 999px 999px; }
+.modes.dragging .mode-pill .shine, .modes.dragging .mode-pill .fringe { opacity: 1; }
 
 /* after release: glide to the mode as the solid color, then disappear behind the real highlight */
 .modes.snapping .mode-pill {
   background: var(--accent);
-  transition: transform .45s cubic-bezier(.34,1.5,.5,1), width .45s cubic-bezier(.34,1.5,.5,1), background .2s, box-shadow .2s;
+  transition: transform .45s cubic-bezier(.34,1.5,.5,1), width .45s cubic-bezier(.34,1.5,.5,1),
+              top .35s cubic-bezier(.34,1.5,.5,1), bottom .35s cubic-bezier(.34,1.5,.5,1), left .35s cubic-bezier(.34,1.5,.5,1),
+              border-radius .3s, background .2s, box-shadow .2s;
 }
 .modes.snapping .mode.active { position: relative; z-index: 3; color: var(--on-accent); }
 @media (max-width: 600px) { .mode-pill .lens span { padding: 7px 10px; font-size: 13px; } }
