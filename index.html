@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@300;500;700&family=Playfair+Display:wght@400;700&family=Space+Grotesk:wght@300;500;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=22" />
+  <link rel="stylesheet" href="style.css?v=23" />
 </head>
 <body>
   <!-- Background layers -->
@@ -56,11 +56,32 @@
       <div class="sessions" id="sessions"></div>
     </section>
 
+
     <figure id="quote" class="quote" hidden>
       <blockquote id="quote-text"></blockquote>
       <figcaption id="quote-author"></figcaption>
     </figure>
   </main>
+  <section id="music" class="music" hidden>
+    <header class="music-bar" id="music-bar">
+      <span class="music-ic" data-icon="music"></span>
+      <span class="music-title" id="music-title">Paste a music link</span>
+      <button class="mbtn" id="music-change" title="Change link" data-icon="link"></button>
+      <button class="mbtn" id="music-collapse" title="Hide player"></button>
+      <button class="mbtn" id="music-close" title="Close" data-icon="close"></button>
+    </header>
+    <form id="music-form" class="music-form" autocomplete="off">
+      <input id="music-input" type="url" placeholder="Spotify, YouTube, SoundCloud or Apple Music link" />
+      <button type="submit" class="mbtn" title="Load" data-icon="play"></button>
+    </form>
+    <p id="music-msg" class="music-msg" hidden></p>
+    <div class="music-stage" id="music-stage"></div>
+    <div class="music-controls">
+      <button class="mbtn" id="music-prev" title="Previous" data-icon="prev" hidden></button>
+      <button class="mbtn big" id="music-play" title="Play" data-icon="play" hidden></button>
+      <button class="mbtn" id="music-next" title="Next" data-icon="skip" hidden></button>
+    </div>
+  </section>
 
   <!-- Side dock: to-do list + calendar -->
   <aside id="dock" class="dock">
@@ -302,6 +323,15 @@
         <button class="btn" id="q-reset">Move back beside timer</button>
       </div>
 
+      <h3>Music</h3>
+      <label class="row">Show music player <input type="checkbox" id="mu-show" /></label>
+      <p class="hint">Paste a Spotify, YouTube / YouTube Music, SoundCloud or Apple Music link (song, album or playlist). Drag the player by its top bar.</p>
+      <input id="mu-link" class="text" type="url" placeholder="https://open.spotify.com/playlist/..." />
+      <div class="row-btns">
+        <button class="btn primary" id="mu-load">Load</button>
+        <button class="btn" id="mu-reset">Move player back to corner</button>
+      </div>
+
       <h3>Interface</h3>
       <label class="row">Show logo <input type="checkbox" id="ui-brand" /></label>
       <label class="row">Show "focusing on" box <input type="checkbox" id="ui-task" /></label>
@@ -314,9 +344,10 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=22"></script>
-  <script src="app.js?v=22"></script>
-  <script src="widgets.js?v=22"></script>
-  <script src="extras.js?v=22"></script>
+  <script src="icons.js?v=23"></script>
+  <script src="app.js?v=23"></script>
+  <script src="widgets.js?v=23"></script>
+  <script src="extras.js?v=23"></script>
+  <script src="music.js?v=23"></script>
 </body>
 </html>
