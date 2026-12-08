@@ -56,9 +56,10 @@
     bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true },
     scenes: DEFAULT_SCENES,
     durations: { focus: 25, short: 5, long: 15, interval: 4 },
-    behavior: { autoStart: false, chime: true, notify: false },
+    behavior: { autoStart: false, chime: true, notify: false, strict: false, strictNudge: true },
     timer: { mode: "focus", remaining: null, endAt: null, completed: 0 },
     task: "",
+    taskTodo: "",   // id of the linked to-do, if the task came from the list
   };
 
   // ---------- State ----------
@@ -362,7 +363,7 @@
   }
 
   // ---------- Progress bar ----------
-  const BAR_STYLES = ["line", "rounded", "segments", "dots", "gradient"];
+  const BAR_STYLES = ["line", "rounded", "segments", "dots", "gradient", "glow", "striped", "knob", "outline", "center", "steps"];
   const BAR_POS = ["under", "top", "bottom"];
   function sanitizeBar(b) {
     const n = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d);
@@ -462,6 +463,16 @@
       $(".wedge", c).style.opacity = .55;
       $(".hand", c).style.transform = `rotate(${frac * 360}deg)`;
     }
+    const pb = $("#pbar");
+    if (pb && pb.classList.contains("pbar-steps")) {
+      // one block per minute (capped so long sessions stay readable)
+      const n = Math.max(2, Math.min(60, state.durations[timer.mode]));
+      if (pb.dataset.n != n) {
+        pb.dataset.n = n;
+        const g = `repeating-linear-gradient(90deg, #000 0 calc(${100 / n}% - 2px), transparent calc(${100 / n}% - 2px) ${100 / n}%)`;
+        pb.style.setProperty("--pb-steps", g);
+      }
+    }
     const fill = $("#pbar i");
     if (fill) fill.style.width = (state.clock.bar.direction === "drain" ? frac : 1 - frac) * 100 + "%";
 
@@ -547,7 +558,10 @@
       btns().forEach((btn) => (btn.style.webkitMaskImage = btn.style.maskImage = ""));
       nav.classList.remove("dragging");
       nav.classList.add("snapping");
-      if (best.dataset.mode !== timer.mode) setMode(best.dataset.mode);
+      if (best.dataset.mode !== timer.mode) {
+        if (strictBlocks("switch modes")) best = btns().find((b) => b.dataset.mode === timer.mode) || best;
+        else setMode(best.dataset.mode);
+      }
       setPill(best.offsetLeft, best.offsetWidth);
       snapTimer = setTimeout(() => nav.classList.remove("snapping"), 480);
     };
@@ -565,8 +579,48 @@
     return timer.remaining;
   }
 
+  // ---------- Strict mode ----------
+  // During a running focus session: no pausing, skipping, resetting or switching modes.
+  // Pressing pause twice within 4 seconds gives up the session (it is not counted).
+  const strictLocked = () => state.behavior.strict && isRunning() && timer.mode === "focus";
+  function strictBlocks(what) {
+    if (!strictLocked()) return false;
+    toast(`Strict mode is on. You can't ${what} until this focus session ends.`);
+    return true;
+  }
+  let giveUpArmed = 0;
+  function strictPause() {
+    if (Date.now() - giveUpArmed < 4000) {
+      giveUpArmed = 0;
+      window.dispatchEvent(new CustomEvent("focus-abandoned", { detail: { minutes: Math.round((state.durations.focus * 60 - currentRemaining()) / 60) } }));
+      timer.endAt = null; timer.remaining = state.durations.focus * 60;
+      save(); stopLoop(); renderControls(); renderClock();
+      toast("Session given up. It won't count toward your stats.");
+      return;
+    }
+    giveUpArmed = Date.now();
+    toast("Strict mode is on. Press pause again to give up this session.");
+  }
+  let awaySince = 0, awayNote = null, leaves = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (!strictLocked() || !state.behavior.strictNudge) return;
+    if (document.hidden) {
+      awaySince = Date.now(); leaves++;
+      clearTimeout(awayNote);
+      awayNote = setTimeout(() => {
+        if (document.hidden && "Notification" in window && Notification.permission === "granted")
+          new Notification("Your focus session is still running", { body: "Come back and finish it." });
+      }, 15000);
+    } else {
+      clearTimeout(awayNote);
+      const s = Math.round((Date.now() - awaySince) / 1000);
+      if (s >= 3) toast(`You were away for ${s < 60 ? s + "s" : Math.round(s / 60) + " min"}. Back to it.`);
+    }
+  });
+
   function start() {
     if (isRunning()) return;
+    if (timer.mode === "focus" && currentRemaining() >= state.durations.focus * 60 - 1) leaves = 0;
     timer.endAt = Date.now() + currentRemaining() * 1000;
     timer.remaining = null;
     save(); loop(); renderControls();
@@ -574,11 +628,13 @@
   }
   function pause() {
     if (!isRunning()) return;
+    if (strictLocked()) return strictPause();
     timer.remaining = currentRemaining();
     timer.endAt = null;
     save(); stopLoop(); renderControls(); renderClock();
   }
   function reset() {
+    if (strictBlocks("reset")) return;
     timer.endAt = null; timer.remaining = state.durations[timer.mode] * 60;
     save(); stopLoop(); renderControls(); renderClock();
   }
@@ -599,7 +655,7 @@
   }
   function finish() {
     const was = timer.mode;
-    if (was === "focus") window.dispatchEvent(new CustomEvent("focus-complete", { detail: { minutes: state.durations.focus } }));
+    if (was === "focus") window.dispatchEvent(new CustomEvent("focus-complete", { detail: { minutes: state.durations.focus, task: state.task.trim(), todoId: state.taskTodo || "", leaves, strict: !!state.behavior.strict } }));
     if (state.behavior.chime) chime();
     if (state.behavior.notify && "Notification" in window && Notification.permission === "granted") {
       new Notification(was === "focus" ? "Focus session done. Take a break." : "Break's over. Back to focus.");
@@ -625,6 +681,12 @@
     const b = $("#start-btn");
     b.textContent = isRunning() ? "Pause" : (currentRemaining() < state.durations[timer.mode] * 60 ? "Resume" : "Start");
     b.classList.toggle("running", isRunning());
+    const lock = strictLocked();
+    b.classList.toggle("locked", lock);
+    b.title = lock ? "Strict mode: press twice to give up" : "Start / pause (Space)";
+    $("#reset-btn").classList.toggle("locked", lock);
+    $("#skip-btn").classList.toggle("locked", lock);
+    $("#modes").classList.toggle("locked", lock);
     const zenOn = localStorage.getItem("focus-timer:zen") !== "off";
     document.body.classList.toggle("zen", zenOn && isRunning() && !$("#panel").classList.contains("open"));
   }
@@ -661,8 +723,8 @@
   function bindUI() {
     $("#start-btn").onclick = () => (isRunning() ? pause() : start());
     $("#reset-btn").onclick = reset;
-    $("#skip-btn").onclick = () => { setMode(nextMode()); renderSessions(); };
-    $$(".mode").forEach((b) => (b.onclick = () => { if (!suppressClick) setMode(b.dataset.mode); }));
+    $("#skip-btn").onclick = () => { if (strictBlocks("skip")) return; setMode(nextMode()); renderSessions(); };
+    $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; setMode(b.dataset.mode); }));
     bindPillDrag();
     $("#settings-btn").onclick = () => openPanel();
     $("#close-panel").onclick = () => openPanel(false);
@@ -676,7 +738,17 @@
 
     const task = $("#task-input");
     task.value = state.task;
-    task.oninput = () => { state.task = task.value; save(); };
+    task.oninput = () => {
+      state.task = task.value;
+      if (state.taskTodo && !task.dataset.linking) { state.taskTodo = ""; window.dispatchEvent(new Event("task-unlinked")); }
+      save();
+    };
+    // the to-do list links a task: { id, text }
+    window.addEventListener("link-todo", (e) => {
+      const { id = "", text = "" } = e.detail || {};
+      task.dataset.linking = "1"; task.value = text; state.task = text; delete task.dataset.linking;
+      state.taskTodo = id; save();
+    });
 
     // Clock tab
     $("#clock-size").oninput = (e) => { state.clock.size = +e.target.value; root.style.setProperty("--clock-scale", state.clock.size / 100); save(); };
@@ -762,28 +834,39 @@
     $$("#d-focus, #d-short, #d-long").forEach((el) => { const f = el.onchange; el.onchange = () => { f(); markPreset(); }; });
     markPreset();
 
-    const behMap = { "auto-start": "autoStart", chime: "chime", notify: "notify" };
+    const behMap = { "auto-start": "autoStart", chime: "chime", notify: "notify", strict: "strict", "strict-nudge": "strictNudge" };
     for (const [id, key] of Object.entries(behMap)) {
       const el = $("#" + id);
       el.checked = state.behavior[key];
       el.onchange = () => {
         state.behavior[key] = el.checked; save();
         if (key === "notify" && el.checked && "Notification" in window) Notification.requestPermission();
+        if (key === "strict") { $("#strict-nudge-row").classList.toggle("off", !el.checked); renderControls(); }
       };
     }
+    $("#strict-nudge-row").classList.toggle("off", !state.behavior.strict);
     $("#reset-all").onclick = () => { localStorage.removeItem(STORE_KEY); location.hash = ""; location.reload(); };
 
-    // Keyboard shortcuts
+    // Keyboard shortcuts (the list is shown in the help overlay, key "?")
     document.addEventListener("keydown", (e) => {
-      if (e.target.matches("input, select, textarea")) return;
+      if (e.key === "Escape") { openPanel(false); window.dispatchEvent(new Event("close-overlays")); if (e.target.matches("input, select, textarea")) e.target.blur(); return; }
+      if (e.target.matches("input, select, textarea, [contenteditable]") || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const fire = (name) => window.dispatchEvent(new Event(name));
       if (e.code === "Space") { e.preventDefault(); isRunning() ? pause() : start(); }
-      else if (e.key === "r") reset();
-      else if (e.key === "n") $("#skip-btn").click();
-      else if (e.key === "s") openPanel();
-      else if (e.key === "f") $("#fullscreen-btn").click();
-      else if (e.key === "m" && state.bg.type === "youtube") $("#sound-btn").click();
-      else if (e.key === "t") window.dispatchEvent(new Event("toggle-dock"));
-      else if (e.key === "Escape") openPanel(false);
+      else if (k === "r") reset();
+      else if (k === "s" || k === "n") $("#skip-btn").click();
+      else if (k === "f") $("#fullscreen-btn").click();
+      else if (k === "m" && state.bg.type === "youtube") $("#sound-btn").click();
+      else if (k === "t") fire("toggle-dock");
+      else if (k === "," ) openPanel();
+      else if (k === "1" || k === "2" || k === "3") { const m = ["focus", "short", "long"][+k - 1]; if (m !== timer.mode && !strictBlocks("switch modes")) setMode(m); }
+      else if (k === "q") fire("next-quote");
+      else if (k === "p") fire("music-toggle");
+      else if (k === "h") fire("toggle-stats");
+      else if (k === "?" || k === "/") fire("toggle-help");
+      else if (k === "Escape") { openPanel(false); fire("close-overlays"); }
+      else return;
     });
   }
 

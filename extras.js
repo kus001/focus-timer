@@ -118,22 +118,36 @@
     }
     if (x.pos) shrinkToText();
     const w = box.offsetWidth, h = box.offsetHeight;
+    if (!x.pos) {
+      // don't sit under the music player: move left of it, or above it
+      const mu = document.querySelector("#music");
+      if (mu && !mu.hidden) {
+        const m = mu.getBoundingClientRect();
+        const qx = (p.x / 100) * innerWidth, qy = (p.y / 100) * innerHeight;
+        const hit = qx + w / 2 > m.left - 12 && qx - w / 2 < m.right + 12 && qy + h / 2 > m.top - 12 && qy - h / 2 < m.bottom + 12;
+        if (hit) {
+          if (m.left - 24 - w > 8) p = { x: ((m.left - 24 - w / 2) / innerWidth) * 100, y: p.y };
+          else p = { x: p.x, y: ((m.top - 24 - h / 2) / innerHeight) * 100 };
+        }
+      }
+    }
     const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
     const cy = Math.max(h / 2 + 8, Math.min(innerHeight - h / 2 - 8, (p.y / 100) * innerHeight));
     box.style.left = cx - w / 2 + "px";
     box.style.top = cy - h / 2 + "px";
   }
+  let drag = null;
   // keep the default spot right when the dock opens/closes or the clock changes size
-  if (window.ResizeObserver) new ResizeObserver(() => { if (!x.pos) placeQuote(); }).observe(document.querySelector("#clock"));
-  document.querySelector("#dock-btn")?.addEventListener("click", () => setTimeout(() => { if (!x.pos) placeQuote(); }, 350));
+  if (window.ResizeObserver) new ResizeObserver(() => { if (!x.pos && !drag) placeQuote(); }).observe(document.querySelector("#clock"));
+  document.querySelector("#dock-btn")?.addEventListener("click", () => setTimeout(() => { if (!x.pos && !drag) placeQuote(); }, 350));
   // the clock font can finish loading after the first placement, widening the digits
-  document.fonts?.ready.then(() => { if (!x.pos) placeQuote(); });
-  addEventListener("load", () => { if (!x.pos) placeQuote(); });
+  document.fonts?.ready.then(() => { if (!x.pos && !drag) placeQuote(); });
+  addEventListener("load", () => { if (!x.pos && !drag) placeQuote(); });
   // the clock slides over when the dock opens; follow it once layout transitions settle
   document.addEventListener("transitionend", (e) => { if (!x.pos && !drag && e.target.contains?.(document.querySelector("#clock"))) placeQuote(); });
-  let drag = null;
   box.addEventListener("pointerdown", (e) => {
     if (e.button > 0) return;
+    e.preventDefault(); // stop the browser from starting a text selection or native drag
     const r = box.getBoundingClientRect();
     drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, sx: e.clientX, sy: e.clientY };
     box.setPointerCapture(e.pointerId);
@@ -162,7 +176,8 @@
   box.addEventListener("pointerup", endDrag);
   box.addEventListener("pointercancel", endDrag);
   box.addEventListener("dblclick", nextQuote);
-  addEventListener("resize", placeQuote);
+  window.addEventListener("next-quote", () => { if (x.show) nextQuote(); });
+  addEventListener("resize", () => { if (!drag) placeQuote(); });
 
   let timer = null;
   function schedule() {
@@ -213,5 +228,5 @@
   { const n = pool().length; if (n > 1) { let i; do { i = Math.floor(Math.random() * n); } while (i === x.index % n); x.index = i; save(); } }
   renderQuote();
   schedule();
-  document.fonts?.ready.then(placeQuote);
+  document.fonts?.ready.then(() => { if (!drag) placeQuote(); });
 })();

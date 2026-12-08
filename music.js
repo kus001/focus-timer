@@ -144,6 +144,7 @@
 
   // ---------- Controls ----------
   playBtn.onclick = () => player && player.toggle && player.toggle();
+  window.addEventListener("music-toggle", () => player && player.toggle && player.toggle());
   nextBtn.onclick = () => player && player.next && player.next();
   prevBtn.onclick = () => player && player.prev && player.prev();
   $("#music-collapse").onclick = () => { m.collapsed = !m.collapsed; save(); applyShell(); };
