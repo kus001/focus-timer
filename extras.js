@@ -169,6 +169,8 @@
   }
 
   applyUI();
+  // New random quote on every page load (never the same as last time)
+  { const n = pool().length; if (n > 1) { let i; do { i = Math.floor(Math.random() * n); } while (i === x.index % n); x.index = i; save(); } }
   renderQuote();
   schedule();
   document.fonts?.ready.then(placeQuote);
