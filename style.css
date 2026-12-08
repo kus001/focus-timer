@@ -394,3 +394,33 @@ body.light .todo-form input[type=date] { color-scheme: light; }
 .stepper button .ic { width: 14px; height: 14px; stroke-width: 2.2; }
 .stepper input[type=number] { width: 52px !important; height: 28px; padding: 0 !important; text-align: center; line-height: 28px; -moz-appearance: textfield; appearance: textfield; }
 .stepper input[type=number]::-webkit-inner-spin-button, .stepper input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ---------- Refinement pass: calmer, more deliberate surfaces ---------- */
+/* no soft glow behind the numbers */
+.style-digital .time, .style-bold .time { text-shadow: none; }
+/* neutral (not blue-purple) dark surfaces */
+.panel { background: rgba(18,18,20,.86); border-color: rgba(255,255,255,.07); border-radius: 14px;
+  box-shadow: 0 24px 48px -16px rgba(0,0,0,.55); }
+.widget { background: rgba(16,16,18,.55); border-color: rgba(255,255,255,.07); border-radius: 14px;
+  box-shadow: 0 16px 32px -18px rgba(0,0,0,.5); }
+@media (max-width: 999px) { .dock .widget { background: rgba(16,16,18,.9); } }
+.toast { background: rgba(18,18,20,.94); border-radius: 8px; box-shadow: 0 8px 24px -8px rgba(0,0,0,.5); }
+.row select { background: #222224; }
+/* tighter, consistent corner radii and hairline borders */
+.icon-btn { border-radius: 10px; border-color: rgba(255,255,255,.08); background: rgba(255,255,255,.06); }
+.btn, .text, .row input[type=number], .row select, .stepper button { border-color: rgba(255,255,255,.1); }
+.btn { border-radius: 8px; }
+.text { border-radius: 8px; }
+.tab { border-radius: 7px; }
+.preset, .style-opt { border-radius: 10px; }
+.style-opt { border-width: 1px; }
+.style-opt.active { box-shadow: inset 0 0 0 1px var(--accent); }
+.todo-form input[type=text], .day-add input, .todo-form input[type=date], .add-btn { border-radius: 8px; border-color: rgba(255,255,255,.1); }
+.todo-filters { gap: 2px; }
+.todo-filters button { border-radius: 6px; }
+.day { border-radius: 7px; }
+.cal-nav button { border-radius: 6px; }
+.chip { border-radius: 5px; }
+.modes { border-color: rgba(255,255,255,.08); }
+/* light themes keep the same refinements */
+body.light .widget { background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.06); }

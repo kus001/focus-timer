@@ -8,6 +8,7 @@
 
   // ---------- Presets ----------
   const THEMES = {
+    graphite: { name: "Graphite", accent: "#e6e2da", text: "#f2f0ec", bg1: "#141414", bg2: "#2b2a28", font: "Inter" },
     dusk:     { name: "Dusk",     accent: "#f4a261", text: "#ffffff", bg1: "#1d2b53", bg2: "#7e2553", font: "Inter" },
     forest:   { name: "Forest",   accent: "#a7c957", text: "#f2f7ee", bg1: "#0b2e1f", bg2: "#386641", font: "Space Grotesk" },
     ocean:    { name: "Ocean",    accent: "#7ad3ff", text: "#ffffff", bg1: "#03045e", bg2: "#0096c7", font: "Inter" },
@@ -38,7 +39,7 @@
   ];
 
   const DEFAULTS = {
-    theme: { preset: "dusk", ...THEMES.dusk, blur: 14 },
+    theme: { preset: "graphite", ...THEMES.graphite, blur: 14 },
     clock: { style: "digital", size: 100, seconds: true, progress: true },
     bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true },
     scenes: DEFAULT_SCENES,
