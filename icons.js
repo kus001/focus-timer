@@ -39,6 +39,8 @@
     right: '<path d="M9 6l6 6-6 6"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     ring: '<circle cx="12" cy="12" r="8.5" opacity=".35"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/>',
+    edit: '<path d="M14.5 5.5l4 4L9 19H5v-4z"/><path d="M12.5 7.5l4 4"/>',
+    trash: '<path d="M4.5 7h15M10 7V4.5h4V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/>',
     timer: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2 1.5M10 3h4"/>',
   };
   window.icon = (name, cls = "") =>

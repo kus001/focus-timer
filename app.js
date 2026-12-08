@@ -209,6 +209,7 @@
     $("#c-font").value = t.font; $("#c-blur").value = t.blur;
     requestAnimationFrame(() => placePill());
     $$(".preset").forEach((p) => p.classList.toggle("active", p.dataset.preset === t.preset));
+    markLib();
     if (builtStyle) drawFavicon(isRunning() ? currentRemaining() / (state.durations[timer.mode] * 60) : null, isRunning());
     const lightNow = nativeMode(t) === "light";
     const mb = $("#mode-btn");
@@ -250,14 +251,20 @@
   }
 
   // ---------- Share / import ----------
-  function themeLink() {
-    const payload = {
+  function themePayload() {
+    return {
       v: 1,
       theme: { accent: state.theme.accent, text: state.theme.text, bg1: state.theme.bg1, bg2: state.theme.bg2, font: state.theme.font, blur: state.theme.blur },
       clock: { style: state.clock.style, size: state.clock.size, progress: state.clock.progress, bar: state.clock.bar, font: state.clock.font, weight: state.clock.weight, color: state.clock.color, colorCustom: state.clock.colorCustom, spacing: state.clock.spacing },
       bg: state.bg.type === "gradient" ? { type: "gradient" } : { type: state.bg.type, id: state.bg.id, url: state.bg.url, start: state.bg.start || 0, dim: state.bg.dim },
     };
-    return location.origin + location.pathname + "#theme=" + b64encode(payload);
+  }
+  const linkFor = (payload) => location.origin + location.pathname + "#theme=" + b64encode(payload);
+  function themeLink() {
+    const p = themePayload();
+    const mine = lib.find((x) => samePayload(x.p, p));
+    if (mine) p.name = mine.name;
+    return linkFor(p);
   }
 
   function importPayload(p) {
@@ -294,12 +301,138 @@
     if (!s) return "Paste a link first.";
     const m = s.match(/#theme=([\w-]+)/) || (/^[\w-]{20,}$/.test(s) ? [null, s] : null);
     if (m) {
-      try { importPayload(b64decode(m[1])); return "ok:Theme imported."; }
+      try {
+        const p = b64decode(m[1]); importPayload(p);
+        const n = lib.length, e = addToLibrary(p);
+        return lib.length > n ? `ok:Theme imported and saved to My themes as "${e.name}".` : `ok:Theme applied. It's already in My themes as "${e.name}".`;
+      }
       catch { return "That theme link looks broken."; }
     }
     const yt = parseYouTube(s);
     if (yt) { setYouTube(yt.id, yt.start); return "ok:YouTube scene added and set as background."; }
     return "Couldn't read that. Paste a theme link from this app or a YouTube link.";
+  }
+
+
+  // ---------- My themes (saved library) ----------
+  // Saved looks live in their own key so they survive "reset all" of the main state
+  // and ride along in the full backup (every focus-timer:* key).
+  const LIB_KEY = "focus-timer:themes:v1";
+  let lib;
+  try { lib = JSON.parse(localStorage.getItem(LIB_KEY) || "[]"); if (!Array.isArray(lib)) lib = []; }
+  catch { lib = []; }
+  lib = lib.filter((x) => x && typeof x.id === "string" && x.p && typeof x.p === "object");
+  const saveLib = () => localStorage.setItem(LIB_KEY, JSON.stringify(lib));
+  function stripName(p) { const { name, ...rest } = p || {}; return rest; }
+  function samePayload(a, b) { return JSON.stringify(stripName(a)) === JSON.stringify(stripName(b)); }
+  // Highlight the saved theme that matches what's on screen (DOM only, safe to call any time).
+  function markLib() {
+    const key = JSON.stringify(stripName(themePayload()));
+    $$(".my-theme").forEach((el) => el.classList.toggle("active", el.dataset.key === key));
+  }
+  const cleanName = (n) => String(n || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  function nextName(base) {
+    let i = 1;
+    while (lib.some((x) => x.name === `${base} ${i}`)) i++;
+    return `${base} ${i}`;
+  }
+  // Add a payload (as stored in links); returns the existing entry if the same look is already saved.
+  function addToLibrary(p, fallbackBase = "Imported theme") {
+    // store what the app actually applied, so the tile matches what you see
+    const applied = themePayload();
+    const existing = lib.find((x) => samePayload(x.p, applied));
+    if (existing) { renderLibrary(); return existing; }
+    const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: cleanName(p && p.name) || nextName(fallbackBase), p: applied, at: Date.now() };
+    lib.unshift(entry); saveLib(); renderLibrary();
+    return entry;
+  }
+
+  let renamingId = null;
+  function renderLibrary() {
+    const grid = $("#my-themes");
+    if (!grid) return;
+    const cur = themePayload();
+    grid.innerHTML = "";
+    $("#my-themes-empty").hidden = lib.length > 0;
+    for (const entry of lib) {
+      const t = entry.p.theme || {};
+      const tile = document.createElement("div");
+      tile.className = "my-theme";
+      tile.dataset.key = JSON.stringify(stripName(entry.p));
+      tile.classList.toggle("active", samePayload(entry.p, cur));
+      const b = document.createElement("button");
+      b.className = "preset";
+      b.style.background = `linear-gradient(135deg, ${isHex(t.bg1) ? t.bg1 : "#222"}, ${isHex(t.bg2) ? t.bg2 : "#444"})`;
+      b.style.setProperty("--sw", isHex(t.accent) ? t.accent : "#fff");
+      b.style.color = isHex(t.text) ? t.text : "#fff";
+      if (typeof t.font === "string") b.style.fontFamily = t.font;
+      b.title = "Use this theme";
+      if (renamingId === entry.id) {
+        const inp = document.createElement("input");
+        inp.className = "my-theme-name-input"; inp.value = entry.name; inp.maxLength = 40;
+        inp.setAttribute("aria-label", "Theme name");
+        const done = (keep) => {
+          if (renamingId !== entry.id) return;
+          renamingId = null;
+          if (keep) { const n = cleanName(inp.value); if (n) { entry.name = n; saveLib(); } }
+          renderLibrary();
+        };
+        inp.onkeydown = (e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") done(true);
+          else if (e.key === "Escape") done(false);
+        };
+        inp.onblur = () => done(true);
+        inp.onclick = (e) => e.stopPropagation();
+        b.appendChild(inp);
+        requestAnimationFrame(() => { inp.focus(); inp.select(); });
+      } else {
+        const span = document.createElement("span"); span.className = "my-theme-name"; span.textContent = entry.name;
+        b.appendChild(span);
+      }
+      b.onclick = () => {
+        if (renamingId === entry.id) return;
+        try { importPayload(entry.p); renderPresets(); renderLibrary(); }
+        catch { toast("This saved theme couldn't be loaded"); }
+      };
+      const acts = document.createElement("div");
+      acts.className = "my-theme-actions";
+      const act = (ic, label, fn) => {
+        const a = document.createElement("button");
+        a.type = "button"; a.className = "my-theme-act"; a.title = label; a.setAttribute("aria-label", label);
+        a.innerHTML = icon(ic);
+        a.onclick = (e) => { e.stopPropagation(); fn(a); };
+        acts.appendChild(a);
+        return a;
+      };
+      act("edit", "Rename", () => { renamingId = entry.id; renderLibrary(); });
+      act("link", "Copy theme link", async () => {
+        const link = linkFor({ ...entry.p, name: entry.name });
+        try { await navigator.clipboard.writeText(link); toast("Theme link copied"); }
+        catch { $("#import-theme-input").value = link; toast("Copy the link from the box below"); }
+      });
+      act("trash", "Delete", (a) => {
+        if (!a.classList.contains("confirm")) {
+          a.classList.add("confirm"); a.title = "Click again to delete";
+          tile.classList.add("confirming");
+          setTimeout(() => { a.classList.remove("confirm"); tile.classList.remove("confirming"); a.title = "Delete"; }, 2500);
+          return;
+        }
+        lib = lib.filter((x) => x.id !== entry.id); saveLib(); renderLibrary();
+        toast(`Deleted "${entry.name}"`);
+      });
+      tile.append(b, acts);
+      grid.appendChild(tile);
+    }
+  }
+  function saveCurrentTheme() {
+    const cur = themePayload();
+    const existing = lib.find((x) => samePayload(x.p, cur));
+    if (existing) { toast(`Already saved as "${existing.name}"`); return; }
+    const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: nextName("My theme"), p: cur, at: Date.now() };
+    lib.unshift(entry); saveLib();
+    renamingId = entry.id; // let them name it straight away
+    renderLibrary();
   }
 
   // ---------- Background ----------
@@ -925,6 +1058,9 @@
       if (ok) $("#import-theme-input").value = "";
     };
     $("#import-theme-btn").onclick = doImport;
+    $("#save-theme-btn").onclick = saveCurrentTheme;
+    // any change in settings (colors, clock, background) may match or unmatch a saved theme
+    ["input", "change", "click"].forEach((ev) => $("#panel").addEventListener(ev, () => setTimeout(markLib, 0)));
     $("#import-theme-input").onkeydown = (e) => { if (e.key === "Enter") doImport(); };
 
     // Timer tab
@@ -1017,6 +1153,7 @@
     renderClockStyles();
     buildClock();
     applyBackground();
+    renderLibrary();
   }
 
   // ---------- Boot ----------
@@ -1027,7 +1164,7 @@
   // Theme link in the URL (#theme=...) or ?yt=<link>
   const hashMatch = location.hash.match(/#theme=([\w-]+)/);
   if (hashMatch) {
-    try { importPayload(b64decode(hashMatch[1])); setTimeout(() => toast("Theme imported from link"), 300); }
+    try { const p = b64decode(hashMatch[1]); importPayload(p); const e = addToLibrary(p); setTimeout(() => toast(`Theme saved to My themes: ${e.name}`), 300); }
     catch { toast("That theme link looks broken"); }
     history.replaceState(null, "", location.pathname + location.search);
   }

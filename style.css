@@ -743,3 +743,21 @@ body.zen .goal { opacity: .25; }
 /* light themes: music widget surface */
 body.light .music { background: rgba(255,255,255,.78); border-color: rgba(0,0,0,.08); color: var(--text); }
 body.light .music-form input { background: rgba(0,0,0,.04); border-color: rgba(0,0,0,.12); color: var(--text); }
+
+/* ---------- My themes (saved library) ---------- */
+.my-theme { position: relative; }
+.my-theme .preset { width: 100%; }
+.my-theme.active .preset { border-color: #fff; }
+body.light .my-theme.active .preset { border-color: var(--text); }
+.my-theme-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.my-theme-name-input { width: 100%; min-width: 0; font: inherit; font-size: 11px; color: inherit; background: rgba(0,0,0,.35);
+  border: 1px solid rgba(255,255,255,.35); border-radius: 5px; padding: 2px 5px; outline: none; text-shadow: none; }
+.my-theme-actions { position: absolute; top: 5px; left: 5px; display: flex; gap: 3px; opacity: 0; transition: opacity .15s; }
+.my-theme:hover .my-theme-actions, .my-theme:focus-within .my-theme-actions, .my-theme.confirming .my-theme-actions { opacity: 1; }
+@media (hover: none) { .my-theme-actions { opacity: 1; } }
+.my-theme-act { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  border: 0; border-radius: 6px; background: rgba(0,0,0,.45); color: #fff; cursor: pointer; }
+.my-theme-act:hover { background: rgba(0,0,0,.7); }
+.my-theme-act svg { width: 13px; height: 13px; display: block; }
+.my-theme-act.confirm { background: #d94c4c; }
+#my-themes:empty { display: none; }
