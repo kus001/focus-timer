@@ -36,10 +36,11 @@
   try { x = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { x = {}; }
   x = {
     show: true, every: "session", style: "plain", size: 16, width: 520, opacity: 80, align: "center",
-    author: true, builtin: true, custom: "", pos: null, index: 0,
+    author: true, builtin: true, custom: "", pos: null, index: 0, side: "right",
     ui: { brand: true, task: true, dots: true, zen: true, opacity: 100 },
     ...x,
   };
+  if (!x.sideMigrated) { x.pos = null; x.sideMigrated = true; } // move existing users to the new beside-the-timer spot once
   x.ui = { brand: true, task: true, dots: true, zen: true, opacity: 100, ...(x.ui || {}) };
   const save = () => localStorage.setItem(KEY, JSON.stringify(x));
 
@@ -82,10 +83,25 @@
 
   // Position is stored as the card's center in % of the window, so it survives resizing.
   function placeQuote() {
+    box.style.maxWidth = "";
     let p = x.pos;
-    if (!p) { // default: centered under the timer controls
-      const r = document.querySelector(".sessions").getBoundingClientRect();
-      p = { x: ((r.left + r.width / 2) / innerWidth) * 100, y: ((r.bottom + 70) / innerHeight) * 100 };
+    if (!p) {
+      // default: beside the timer (left or right), vertically centered on the clock
+      const clock = document.querySelector("#clock").getBoundingClientRect();
+      const dock = document.querySelector("#dock");
+      const dockRight = dock && dock.classList.contains("open") && innerWidth > 999 ? dock.getBoundingClientRect().right : 0;
+      const gapR = innerWidth - clock.right, gapL = clock.left - dockRight;
+      const gap = x.side === "left" ? gapL : gapR;
+      if (gap >= 220) {
+        const maxW = Math.min(x.width, gap - 48);
+        box.style.maxWidth = maxW + "px";
+        const qw = box.offsetWidth, offset = Math.min(72, Math.max(32, gap * 0.12));
+        const cx = x.side === "left" ? clock.left - offset - qw / 2 : clock.right + offset + qw / 2;
+        p = { x: (cx / innerWidth) * 100, y: ((clock.top + clock.height / 2) / innerHeight) * 100 };
+      } else { // narrow screen: no room beside the timer, sit under it instead
+        const r = document.querySelector(".sessions").getBoundingClientRect();
+        p = { x: ((r.left + r.width / 2) / innerWidth) * 100, y: ((r.bottom + 70) / innerHeight) * 100 };
+      }
     }
     const w = box.offsetWidth, h = box.offsetHeight;
     const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
@@ -93,6 +109,9 @@
     box.style.left = cx - w / 2 + "px";
     box.style.top = cy - h / 2 + "px";
   }
+  // keep the default spot right when the dock opens/closes or the clock changes size
+  if (window.ResizeObserver) new ResizeObserver(() => { if (!x.pos) placeQuote(); }).observe(document.querySelector("#clock"));
+  document.querySelector("#dock-btn")?.addEventListener("click", () => setTimeout(() => { if (!x.pos) placeQuote(); }, 350));
   let drag = null;
   box.addEventListener("pointerdown", (e) => {
     if (e.button > 0) return;
@@ -158,6 +177,8 @@
   bind("q-size", "size", "num"); bind("q-width", "width", "num"); bind("q-opacity", "opacity", "num");
   bind("q-align", "align"); bind("q-author", "author", "check"); bind("q-builtin", "builtin", "check");
   bind("q-custom", "custom");
+  $("#q-side").value = x.side;
+  $("#q-side").addEventListener("input", (e) => { x.side = e.target.value; x.pos = null; save(); renderQuote(); });
   $("#q-next").onclick = nextQuote;
   $("#q-reset").onclick = () => { x.pos = null; save(); placeQuote(); };
 

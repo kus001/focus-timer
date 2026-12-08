@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@300;500;700&family=Playfair+Display:wght@400;700&family=Space+Grotesk:wght@300;500;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=19" />
+  <link rel="stylesheet" href="style.css?v=20" />
 </head>
 <body>
   <!-- Background layers -->
@@ -264,6 +264,9 @@
       <h3>Study quotes</h3>
       <label class="row">Show quotes <input type="checkbox" id="q-show" /></label>
       <p class="hint">Drag the quote anywhere on the screen. It stays where you drop it.</p>
+      <label class="row">Default spot
+        <select id="q-side"><option value="right">Right of the timer</option><option value="left">Left of the timer</option></select>
+      </label>
       <label class="row">New quote
         <select id="q-every">
           <option value="session">After each session</option>
@@ -295,7 +298,7 @@
       <textarea id="q-custom" class="text" rows="5" placeholder="Done is better than perfect. - Sheryl Sandberg"></textarea>
       <div class="row-btns">
         <button class="btn" id="q-next">Show next quote</button>
-        <button class="btn" id="q-reset">Reset position</button>
+        <button class="btn" id="q-reset">Move back beside timer</button>
       </div>
 
       <h3>Interface</h3>
@@ -310,9 +313,9 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=19"></script>
-  <script src="app.js?v=19"></script>
-  <script src="widgets.js?v=19"></script>
-  <script src="extras.js?v=19"></script>
+  <script src="icons.js?v=20"></script>
+  <script src="app.js?v=20"></script>
+  <script src="widgets.js?v=20"></script>
+  <script src="extras.js?v=20"></script>
 </body>
 </html>
