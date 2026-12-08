@@ -9,6 +9,7 @@ A calm, customizable Pomodoro-style focus timer. Plain HTML/CSS/JS, no build ste
 - **YouTube backgrounds:** paste any YouTube link (video, live stream, Shorts). It plays muted and looping behind the timer. Toggle sound with 🔇 or `M`
 - **Image backgrounds** from any image URL
 - **Theme links:** "Copy theme link" bundles colors, font, clock style and background into a URL. Open it or paste it into Import to load it
+- **My themes:** save the current look, and imported theme links are saved automatically. Switch between saved themes, rename, copy a link or delete them (Settings > Theme)
 - You can also open the app with `?yt=<youtube link>` to start with that video
 - **To-do list** in a side dock: add, edit inline, check off, set due dates, drag to reorder, filter (All / Today / Open / Done), and ▶ to make a task your current focus
 - **Calendar**: month view with dots for days that have tasks or focus time, click a day to see and add its tasks, and how long you focused that day
