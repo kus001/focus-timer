@@ -387,3 +387,10 @@ body.light .todo-form input[type=date] { color-scheme: light; }
 [hidden] { display: none !important; }
 .cal-nav #cal-prev, .cal-nav #cal-next { width: 26px; height: 24px; }
 .style-opt .pv { white-space: nowrap; overflow: hidden; }
+
+/* Duration steppers: centered icons and numbers */
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.stepper button { display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 0; width: 28px; height: 28px; }
+.stepper button .ic { width: 14px; height: 14px; stroke-width: 2.2; }
+.stepper input[type=number] { width: 52px !important; height: 28px; padding: 0 !important; text-align: center; line-height: 28px; -moz-appearance: textfield; appearance: textfield; }
+.stepper input[type=number]::-webkit-inner-spin-button, .stepper input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
