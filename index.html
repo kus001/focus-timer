@@ -7,8 +7,8 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>◐</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@300;500;700&family=Playfair+Display:wght@400;700&family=Space+Grotesk:wght@300;500;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=23" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..800&family=Playfair+Display:wght@400..900&family=Space+Grotesk:wght@300..700&family=Bebas+Neue&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=24" />
 </head>
 <body>
   <!-- Background layers -->
@@ -27,9 +27,11 @@
         <div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>focus</span></div>
       </div>
       <div class="top-actions">
+        <button class="icon-btn streak-btn" id="stats-btn" title="Stats (H)" data-icon="chart"><span id="streak-badge" class="streak-badge" hidden></span></button>
+        <button class="icon-btn" id="help-btn" title="Keyboard shortcuts (?)" data-icon="keyboard"></button>
         <button class="icon-btn" id="sound-btn" title="Video sound (M)" hidden data-icon="muted"></button>
         <button class="icon-btn" id="fullscreen-btn" title="Fullscreen (F)" data-icon="expand"></button>
-        <button class="icon-btn" id="settings-btn" title="Settings (S)" data-icon="settings"></button>
+        <button class="icon-btn" id="settings-btn" title="Settings (,)" data-icon="settings"></button>
       </div>
     </header>
 
@@ -45,12 +47,15 @@
 
       <div class="task">
         <input id="task-input" type="text" placeholder="What are you focusing on?" maxlength="80" />
+        <button class="task-pick" id="task-pick" type="button" title="Pick from your to-do list" data-icon="list"></button>
+        <div class="task-menu" id="task-menu" hidden></div>
+        <div class="task-link" id="task-link" hidden></div>
       </div>
 
       <div class="controls">
         <button class="ctrl secondary" id="reset-btn" title="Reset (R)" data-icon="reset"></button>
         <button class="ctrl primary" id="start-btn">Start</button>
-        <button class="ctrl secondary" id="skip-btn" title="Skip (N)" data-icon="skip"></button>
+        <button class="ctrl secondary" id="skip-btn" title="Skip (S)" data-icon="skip"></button>
       </div>
 
       <div class="sessions" id="sessions"></div>
@@ -209,6 +214,12 @@
             <option value="segments">Segments</option>
             <option value="dots">Dots</option>
             <option value="gradient">Fade</option>
+            <option value="glow">Glow</option>
+            <option value="striped">Striped</option>
+            <option value="knob">Slider knob</option>
+            <option value="outline">Outlined capsule</option>
+            <option value="center">From center</option>
+            <option value="steps">Minute steps</option>
           </select>
         </label>
         <label class="row">Position
@@ -278,6 +289,10 @@
       <label class="row">Auto-start next session <input type="checkbox" id="auto-start" /></label>
       <label class="row">Chime when done <input type="checkbox" id="chime" /></label>
       <label class="row">Browser notification <input type="checkbox" id="notify" /></label>
+      <h3>Strict mode</h3>
+      <label class="row">Lock focus sessions <input type="checkbox" id="strict" /></label>
+      <label class="row" id="strict-nudge-row">Nudge me when I switch tabs <input type="checkbox" id="strict-nudge" /></label>
+      <p class="hint">While a focus session runs you can't pause, skip, reset or switch modes. Press pause twice to give up; given-up sessions don't count.</p>
       <div class="row-btns"><button class="btn" id="reset-all">Reset all settings</button></div>
     </div>
 
@@ -344,10 +359,11 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=23"></script>
-  <script src="app.js?v=23"></script>
-  <script src="widgets.js?v=23"></script>
-  <script src="extras.js?v=23"></script>
-  <script src="music.js?v=23"></script>
+  <script src="icons.js?v=24"></script>
+  <script src="app.js?v=24"></script>
+  <script src="widgets.js?v=24"></script>
+  <script src="extras.js?v=24"></script>
+  <script src="music.js?v=24"></script>
+  <script src="stats.js?v=24"></script>
 </body>
 </html>

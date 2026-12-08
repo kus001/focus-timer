@@ -110,17 +110,19 @@
 
     const focusBtn = document.createElement("button");
     focusBtn.className = "mini"; focusBtn.innerHTML = icon("play"); focusBtn.title = "Focus on this";
-    focusBtn.onclick = () => {
-      const ti = $("#task-input");
-      ti.value = item.text; ti.dispatchEvent(new Event("input"));
-      flash(ti);
-    };
+    focusBtn.onclick = () => { linkTodo(item); flash($("#task-input")); };
+    if (item.id === linkedId()) focusBtn.classList.add("on");
 
     const del = document.createElement("button");
     del.className = "mini del"; del.innerHTML = icon("close"); del.title = "Delete";
     del.onclick = () => { w.todos = w.todos.filter((x) => x !== item); save(); renderAll(); };
 
-    li.append(cb, txt, date, focusBtn, del);
+    const meta = document.createElement("span");
+    meta.className = "todo-meta";
+    if (item.sessions) { meta.textContent = `${item.sessions}\u00d7 \u00b7 ${fmtMins(item.mins || 0)}`; meta.title = `${item.sessions} focus session${item.sessions > 1 ? "s" : ""}, ${fmtMins(item.mins || 0)} total`; }
+    else meta.hidden = true;
+
+    li.append(cb, txt, meta, date, focusBtn, del);
 
     // Drag to reorder
     li.addEventListener("dragstart", (e) => { if (e.target.matches("input")) return e.preventDefault(); li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
@@ -238,12 +240,75 @@
   const fmtMins = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + "m" : ""}`.trim() : `${m}m`);
 
   window.addEventListener("focus-complete", (e) => {
-    const s = todayStr();
-    w.focusLog[s] = (w.focusLog[s] || 0) + (e.detail?.minutes || 0);
-    save(); renderCalendar();
+    const s = todayStr(), mins = e.detail?.minutes || 0;
+    w.focusLog[s] = (w.focusLog[s] || 0) + mins;
+    const t = e.detail?.todoId && w.todos.find((x) => x.id === e.detail.todoId);
+    if (t) { t.sessions = (t.sessions || 0) + 1; t.mins = (t.mins || 0) + mins; }
+    save(); renderAll();
   });
 
-  function renderAll() { renderTodos(); renderCalendar(); }
+  // ---------- To-do sessions: link the timer's task to a to-do ----------
+  const linkedId = () => { try { return JSON.parse(localStorage.getItem("focus-timer:v1"))?.taskTodo || ""; } catch { return ""; } };
+  function linkTodo(item) {
+    window.dispatchEvent(new CustomEvent("link-todo", { detail: { id: item.id, text: item.text } }));
+    closeMenu(); renderAll();
+  }
+  const menu = $("#task-menu"), pick = $("#task-pick");
+  function closeMenu() { menu.hidden = true; pick.classList.remove("open"); }
+  function openMenu() {
+    const t = todayStr();
+    const open = w.todos.filter((x) => !x.done)
+      .sort((a, b) => (a.date && a.date <= t ? 0 : 1) - (b.date && b.date <= t ? 0 : 1));
+    const typed = $("#task-input").value.trim();
+    const id = linkedId();
+    menu.innerHTML = "";
+    const head = document.createElement("div");
+    head.className = "task-menu-head"; head.textContent = open.length ? "Focus on a to-do" : "Your to-do list is empty";
+    menu.append(head);
+    for (const item of open.slice(0, 8)) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "task-opt" + (item.id === id ? " on" : "");
+      const name = document.createElement("span"); name.className = "name"; name.textContent = item.text;
+      const info = document.createElement("span"); info.className = "info";
+      info.textContent = item.sessions ? `${item.sessions}\u00d7` : item.date ? fmtDate(item.date) : "";
+      b.append(name, info);
+      b.onclick = () => linkTodo(item);
+      menu.append(b);
+    }
+    if (typed && !open.some((x) => x.text === typed)) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "task-opt add";
+      b.innerHTML = icon("plus");
+      const name = document.createElement("span"); name.className = "name"; name.textContent = `Add \u201c${typed}\u201d to the list`;
+      b.append(name);
+      b.onclick = () => { addTodo(typed); linkTodo(w.todos[w.todos.length - 1]); };
+      menu.append(b);
+    }
+    if (id) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "task-opt unlink";
+      b.textContent = "Unlink from the list";
+      b.onclick = () => { window.dispatchEvent(new CustomEvent("link-todo", { detail: { id: "", text: $("#task-input").value } })); closeMenu(); renderAll(); };
+      menu.append(b);
+    }
+    menu.hidden = false; pick.classList.add("open");
+  }
+  pick.onclick = (e) => { e.stopPropagation(); menu.hidden ? openMenu() : closeMenu(); };
+  document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== pick && !pick.contains(e.target)) closeMenu(); });
+  window.addEventListener("close-overlays", closeMenu);
+  function renderLink() {
+    const id = linkedId(), t = id && w.todos.find((x) => x.id === id);
+    const el = $("#task-link");
+    pick.classList.toggle("on", !!t);
+    pick.title = !t ? "Pick from your to-do list" : t.sessions ? `Linked to your to-do list: ${t.sessions} session${t.sessions > 1 ? "s" : ""}, ${fmtMins(t.mins || 0)}` : "Linked to your to-do list";
+    if (!t) { el.hidden = true; return; }
+    el.hidden = false;
+    el.textContent = t.sessions ? `From your list \u00b7 ${t.sessions} session${t.sessions > 1 ? "s" : ""}, ${fmtMins(t.mins || 0)}` : "From your list \u00b7 no sessions yet";
+  }
+  window.addEventListener("task-unlinked", () => renderAll());
+  window.todoStore = { get todos() { return w.todos; } };
+
+  function renderAll() { renderTodos(); renderCalendar(); renderLink(); }
 
   // Refresh "today" if the page stays open past midnight
   let lastDay = todayStr();
