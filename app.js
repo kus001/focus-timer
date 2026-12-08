@@ -51,7 +51,7 @@
 
   const DEFAULTS = {
     theme: { preset: "graphite", accent: THEMES.graphite.accent, text: THEMES.graphite.text, bg1: THEMES.graphite.bg1, bg2: THEMES.graphite.bg2, font: THEMES.graphite.font, blur: 14 },
-    clock: { style: "digital", size: 100, seconds: true, progress: true,
+    clock: { style: "digital", size: 100, seconds: true, progress: true, font: "", weight: "", color: "", colorCustom: "#ffffff", spacing: 0,
       bar: { style: "line", position: "under", thickness: 4, width: 100, color: "accent", custom: "#ffffff", track: 20, direction: "fill" } },
     bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true },
     scenes: DEFAULT_SCENES,
@@ -183,7 +183,7 @@
     const payload = {
       v: 1,
       theme: { accent: state.theme.accent, text: state.theme.text, bg1: state.theme.bg1, bg2: state.theme.bg2, font: state.theme.font, blur: state.theme.blur },
-      clock: { style: state.clock.style, size: state.clock.size, progress: state.clock.progress, bar: state.clock.bar },
+      clock: { style: state.clock.style, size: state.clock.size, progress: state.clock.progress, bar: state.clock.bar, font: state.clock.font, weight: state.clock.weight, color: state.clock.color, colorCustom: state.clock.colorCustom, spacing: state.clock.spacing },
       bg: state.bg.type === "gradient" ? { type: "gradient" } : { type: state.bg.type, id: state.bg.id, url: state.bg.url, start: state.bg.start || 0, dim: state.bg.dim },
     };
     return location.origin + location.pathname + "#theme=" + b64encode(payload);
@@ -202,6 +202,11 @@
       if (CLOCK_STYLES.some((c) => c.id === p.clock.style)) state.clock.style = p.clock.style;
       if (Number.isFinite(p.clock.size)) state.clock.size = Math.max(50, Math.min(160, p.clock.size));
       if (typeof p.clock.progress === "boolean") state.clock.progress = p.clock.progress;
+      if (p.clock.font === "" || $(`#clock-font option[value="${CSS.escape(String(p.clock.font || ""))}"]`)) state.clock.font = p.clock.font || "";
+      if (["", "300", "400", "600", "800"].includes(String(p.clock.weight ?? ""))) state.clock.weight = String(p.clock.weight ?? "");
+      if (["", "accent", "custom"].includes(p.clock.color ?? "")) state.clock.color = p.clock.color ?? "";
+      if (isHex(p.clock.colorCustom)) state.clock.colorCustom = p.clock.colorCustom;
+      if (Number.isFinite(p.clock.spacing)) state.clock.spacing = Math.max(-8, Math.min(20, p.clock.spacing));
       if (p.clock.bar && typeof p.clock.bar === "object") state.clock.bar = sanitizeBar({ ...state.clock.bar, ...p.clock.bar });
     }
     if (p.bg) {
@@ -399,11 +404,25 @@
     $("#pb-w").disabled = b.position !== "under";
   }
 
+  function applyClockLook() {
+    const c = $("#clock"), k = state.clock;
+    const set = (n, v) => (v === "" || v == null ? c.style.removeProperty(n) : c.style.setProperty(n, v));
+    set("--clock-font", k.font ? `"${k.font}"` : "");
+    set("--clock-weight", k.weight);
+    set("--clock-color", k.color === "accent" ? "var(--accent)" : k.color === "custom" ? k.colorCustom : "");
+    set("--clock-spacing", k.spacing ? k.spacing / 100 + "em" : "");
+    c.classList.toggle("has-font", !!k.font);
+    c.classList.toggle("has-weight", !!k.weight);
+    c.classList.toggle("has-color", !!k.color);
+    c.classList.toggle("has-spacing", !!k.spacing);
+  }
+
   let builtStyle = null;
   function buildClock() {
     const c = $("#clock");
     const st = state.clock.style;
     c.className = "clock style-" + st;
+    applyClockLook();
     builtStyle = st;
     if (st === "ring") {
       c.innerHTML = `<div class="ring-wrap"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="45" fill="none" stroke-width="3"/><circle class="prog" cx="50" cy="50" r="45" fill="none" stroke-width="3.5" stroke-dasharray="282.74" stroke-dashoffset="0"/></svg><div class="time"></div></div>`;
@@ -585,6 +604,7 @@
     if (state.behavior.notify && "Notification" in window && Notification.permission === "granted") {
       new Notification(was === "focus" ? "Focus session done. Take a break." : "Break's over. Back to focus.");
     }
+    window.dispatchEvent(new Event("session-end"));
     const next = nextMode();
     renderSessions();
     setMode(next, state.behavior.autoStart);
@@ -605,7 +625,8 @@
     const b = $("#start-btn");
     b.textContent = isRunning() ? "Pause" : (currentRemaining() < state.durations[timer.mode] * 60 ? "Resume" : "Start");
     b.classList.toggle("running", isRunning());
-    document.body.classList.toggle("zen", isRunning() && !$("#panel").classList.contains("open"));
+    const zenOn = localStorage.getItem("focus-timer:zen") !== "off";
+    document.body.classList.toggle("zen", zenOn && isRunning() && !$("#panel").classList.contains("open"));
   }
   function renderSessions() {
     const n = state.durations.interval;
@@ -661,6 +682,14 @@
     $("#clock-size").oninput = (e) => { state.clock.size = +e.target.value; root.style.setProperty("--clock-scale", state.clock.size / 100); save(); };
     $("#clock-seconds").onchange = (e) => { state.clock.seconds = e.target.checked; save(); renderClock(); };
     $("#clock-progress").onchange = (e) => { state.clock.progress = e.target.checked; save(); renderBarSettings(); buildClock(); };
+    const lookInputs = { "clock-font": "font", "clock-weight": "weight", "clock-color": "color", "clock-color-custom": "colorCustom", "clock-spacing": "spacing" };
+    for (const [id, key] of Object.entries(lookInputs)) {
+      $("#" + id).addEventListener("input", (e) => {
+        state.clock[key] = e.target.type === "range" ? +e.target.value : e.target.value;
+        $("#clock-color-custom").disabled = state.clock.color !== "custom";
+        save(); applyClockLook();
+      });
+    }
     const barInputs = { "pb-style": "style", "pb-pos": "position", "pb-h": "thickness", "pb-w": "width", "pb-color": "color", "pb-custom": "custom", "pb-track": "track", "pb-dir": "direction" };
     for (const [id, key] of Object.entries(barInputs)) {
       $("#" + id).addEventListener("input", (e) => {
@@ -786,4 +815,5 @@
   renderSessions();
   renderControls();
   if (isRunning()) loop();
+  window.refreshControls = renderControls;
 })();

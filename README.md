@@ -12,6 +12,8 @@ A calm, customizable Pomodoro-style focus timer. Plain HTML/CSS/JS, no build ste
 - You can also open the app with `?yt=<youtube link>` to start with that video
 - **To-do list** in a side dock: add, edit inline, check off, set due dates, drag to reorder, filter (All / Today / Open / Done), and ▶ to make a task your current focus
 - **Calendar**: month view with dots for days that have tasks or focus time, click a day to see and add its tasks, and how long you focused that day
+- **Study quotes**: a motivational quote you can drag anywhere; choose how often it changes, its style, size, width, opacity and alignment, or add your own quotes
+- **Extra options**: clock font, weight, color and letter spacing; customizable progress bar; show/hide logo, task box and session dots; button opacity
 - Everything is saved in your browser (localStorage)
 
 ## Shortcuts

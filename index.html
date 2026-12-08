@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@300;500;700&family=Playfair+Display:wght@400;700&family=Space+Grotesk:wght@300;500;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="style.css?v=18" />
 </head>
 <body>
   <!-- Background layers -->
@@ -55,6 +55,11 @@
 
       <div class="sessions" id="sessions"></div>
     </section>
+
+    <figure id="quote" class="quote" hidden>
+      <blockquote id="quote-text"></blockquote>
+      <figcaption id="quote-author"></figcaption>
+    </figure>
   </main>
 
   <!-- Side dock: to-do list + calendar -->
@@ -109,6 +114,7 @@
       <button class="tab" data-tab="theme">Theme</button>
       <button class="tab" data-tab="clock">Clock</button>
       <button class="tab" data-tab="background">Background</button>
+      <button class="tab" data-tab="extras">Extras</button>
     </div>
 
     <div class="tab-body" data-body="theme" hidden>
@@ -146,6 +152,31 @@
       <div id="clock-styles" class="style-grid"></div>
       <label class="row">Size <input type="range" id="clock-size" min="50" max="160" /></label>
       <label class="row">Show seconds <input type="checkbox" id="clock-seconds" /></label>
+      <h3>Numbers</h3>
+      <label class="row">Font
+        <select id="clock-font">
+          <option value="">Same as theme</option>
+          <option value="Inter">Inter</option>
+          <option value="Space Grotesk">Space Grotesk</option>
+          <option value="JetBrains Mono">JetBrains Mono</option>
+          <option value="Playfair Display">Playfair Display</option>
+          <option value="Bebas Neue">Bebas Neue</option>
+        </select>
+      </label>
+      <label class="row">Weight
+        <select id="clock-weight">
+          <option value="">Style default</option>
+          <option value="300">Light</option>
+          <option value="400">Regular</option>
+          <option value="600">Semibold</option>
+          <option value="800">Heavy</option>
+        </select>
+      </label>
+      <label class="row">Color
+        <select id="clock-color"><option value="">Text color</option><option value="accent">Theme accent</option><option value="custom">Custom</option></select>
+      </label>
+      <label class="row">Custom color <input type="color" id="clock-color-custom" /></label>
+      <label class="row">Letter spacing <input type="range" id="clock-spacing" min="-8" max="20" /></label>
 
       <h3>Progress bar</h3>
       <label class="row">Show progress bar <input type="checkbox" id="clock-progress" /></label>
@@ -228,13 +259,60 @@
       <label class="row">Browser notification <input type="checkbox" id="notify" /></label>
       <div class="row-btns"><button class="btn" id="reset-all">Reset all settings</button></div>
     </div>
+
+    <div class="tab-body" data-body="extras" hidden>
+      <h3>Study quotes</h3>
+      <label class="row">Show quotes <input type="checkbox" id="q-show" /></label>
+      <p class="hint">Drag the quote anywhere on the screen. It stays where you drop it.</p>
+      <label class="row">New quote
+        <select id="q-every">
+          <option value="session">After each session</option>
+          <option value="1">Every minute</option>
+          <option value="5">Every 5 minutes</option>
+          <option value="15">Every 15 minutes</option>
+          <option value="30">Every 30 minutes</option>
+          <option value="never">Never (click to change)</option>
+        </select>
+      </label>
+      <label class="row">Style
+        <select id="q-style">
+          <option value="plain">Plain text</option>
+          <option value="card">Card</option>
+          <option value="serif">Serif italic</option>
+          <option value="mono">Typewriter</option>
+        </select>
+      </label>
+      <label class="row">Size <input type="range" id="q-size" min="11" max="32" /></label>
+      <label class="row">Max width <input type="range" id="q-width" min="200" max="900" step="10" /></label>
+      <label class="row">Opacity <input type="range" id="q-opacity" min="20" max="100" /></label>
+      <label class="row">Align
+        <select id="q-align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
+      </label>
+      <label class="row">Show author <input type="checkbox" id="q-author" /></label>
+      <label class="row">Use built-in quotes <input type="checkbox" id="q-builtin" /></label>
+      <h3>Your own quotes</h3>
+      <p class="hint">One per line. Add the author after a dash, like: Small steps count. - Me</p>
+      <textarea id="q-custom" class="text" rows="5" placeholder="Done is better than perfect. - Sheryl Sandberg"></textarea>
+      <div class="row-btns">
+        <button class="btn" id="q-next">Show next quote</button>
+        <button class="btn" id="q-reset">Reset position</button>
+      </div>
+
+      <h3>Interface</h3>
+      <label class="row">Show logo <input type="checkbox" id="ui-brand" /></label>
+      <label class="row">Show "focusing on" box <input type="checkbox" id="ui-task" /></label>
+      <label class="row">Show session dots <input type="checkbox" id="ui-dots" /></label>
+      <label class="row">Hide extras while timer runs <input type="checkbox" id="ui-zen" /></label>
+      <label class="row">Buttons opacity <input type="range" id="ui-opacity" min="30" max="100" /></label>
+    </div>
   </aside>
 
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=17"></script>
-  <script src="app.js?v=17"></script>
-  <script src="widgets.js?v=17"></script>
+  <script src="icons.js?v=18"></script>
+  <script src="app.js?v=18"></script>
+  <script src="widgets.js?v=18"></script>
+  <script src="extras.js?v=18"></script>
 </body>
 </html>

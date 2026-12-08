@@ -448,3 +448,44 @@ body.light .widget { background: rgba(255,255,255,.6); border-color: rgba(0,0,0,
 #pb-options.off { opacity: .4; pointer-events: none; }
 .row select:disabled, .row input:disabled { opacity: .4; }
 body.light .ctrl.primary.running { background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.18); }
+
+/* ---------- Clock numbers: optional overrides ---------- */
+.clock.has-font .time { font-family: var(--clock-font), system-ui, sans-serif !important; }
+.clock.has-weight .time { font-weight: var(--clock-weight) !important; }
+.clock.has-color .time { color: var(--clock-color); }
+.clock.has-color.style-outline .time { color: transparent; -webkit-text-stroke-color: var(--clock-color); }
+.clock.has-spacing .time { letter-spacing: var(--clock-spacing) !important; }
+#clock-color-custom:disabled { opacity: .35; }
+
+/* ---------- Study quote (draggable) ---------- */
+.quote {
+  --q-size: 16px; --q-width: 520px;
+  position: fixed; z-index: 3; left: 50%; top: 80%; margin: 0; max-width: min(var(--q-width), calc(100vw - 32px));
+  font-size: var(--q-size); line-height: 1.45; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none;
+  transition: opacity .25s, box-shadow .2s, transform .2s;
+}
+.quote blockquote { margin: 0; }
+.quote figcaption { margin-top: .45em; font-size: .72em; opacity: .65; letter-spacing: .02em; }
+.quote figcaption::before { content: "— "; }
+.quote.dragging { cursor: grabbing; transform: scale(1.02); transition: none; }
+.quote.swap { opacity: 0 !important; }
+.quote-plain { text-shadow: 0 1px 12px rgba(0,0,0,.35); padding: 6px 10px; border-radius: 10px; }
+.quote-plain:hover { background: rgba(255,255,255,.04); }
+.quote-card { padding: 14px 18px; border-radius: 12px; background: rgba(16,16,18,.55); border: 1px solid rgba(255,255,255,.08);
+  backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur)); box-shadow: 0 16px 32px -18px rgba(0,0,0,.6); }
+.quote-serif { font-family: "Playfair Display", Georgia, serif; font-style: italic; padding: 6px 10px; text-shadow: 0 1px 12px rgba(0,0,0,.3); }
+.quote-serif figcaption { font-family: Inter, sans-serif; font-style: normal; }
+.quote-mono { font-family: "JetBrains Mono", monospace; font-size: calc(var(--q-size) * .88); padding: 6px 10px; }
+body.light .quote-plain, body.light .quote-serif { text-shadow: none; }
+body.light .quote-card { background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.06); }
+body.zen .quote { opacity: .35 !important; }
+
+/* ---------- Interface options ---------- */
+body.no-brand .brand { display: none; }
+body.no-task .task { display: none; }
+body.no-dots .sessions { display: none; }
+.topbar .icon-btn, .controls .ctrl.secondary { opacity: var(--ui-opacity, 1); transition: opacity .2s, background .2s; }
+.topbar .icon-btn:hover, .controls .ctrl.secondary:hover { opacity: 1; }
+textarea.text { resize: vertical; font-family: inherit; line-height: 1.4; }
+.tabs { gap: 2px; }
+.tab { font-size: 12.5px; padding: 8px 2px; }
