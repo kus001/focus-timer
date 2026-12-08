@@ -133,10 +133,36 @@
     }
     const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
     const cy = Math.max(h / 2 + 8, Math.min(innerHeight - h / 2 - 8, (p.y / 100) * innerHeight));
-    box.style.left = cx - w / 2 + "px";
-    box.style.top = cy - h / 2 + "px";
+    const [l, t] = keepOut(cx - w / 2, cy - h / 2, w, h);
+    box.style.left = l + "px";
+    box.style.top = t + "px";
   }
   let drag = null;
+  // Invisible keep-out zone around the timer: the quote can't be dropped inside it.
+  // If it would overlap, it's pushed to the closest edge (left, right, above or below).
+  const ZONE_PAD = 24;
+  function timerZone() {
+    let z = null;
+    for (const sel of [".modes", "#clock", ".task", ".controls", "#sessions", "#goal"]) {
+      const el = document.querySelector(sel);
+      if (!el || el.hidden || !el.offsetParent) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      z = z ? { l: Math.min(z.l, r.left), t: Math.min(z.t, r.top), r: Math.max(z.r, r.right), b: Math.max(z.b, r.bottom) } : { l: r.left, t: r.top, r: r.right, b: r.bottom };
+    }
+    return z && { l: z.l - ZONE_PAD, t: z.t - ZONE_PAD, r: z.r + ZONE_PAD, b: z.b + ZONE_PAD };
+  }
+  function keepOut(left, top, w, h) {
+    const z = timerZone();
+    if (!z || left + w <= z.l || left >= z.r || top + h <= z.t || top >= z.b) return [left, top];
+    const fitsX = (x) => x >= 8 && x + w <= innerWidth - 8, fitsY = (y) => y >= 8 && y + h <= innerHeight - 8;
+    const options = [
+      [z.l - w, top], [z.r, top], [left, z.t - h], [left, z.b],
+    ].filter(([x, y]) => fitsX(x) && fitsY(y));
+    if (!options.length) return [left, top]; // window too small to keep them apart
+    options.sort((a, b) => Math.hypot(a[0] - left, a[1] - top) - Math.hypot(b[0] - left, b[1] - top));
+    return options[0];
+  }
   // keep the default spot right when the dock opens/closes or the clock changes size
   if (window.ResizeObserver) new ResizeObserver(() => { if (!x.pos && !drag) placeQuote(); }).observe(document.querySelector("#clock"));
   document.querySelector("#dock-btn")?.addEventListener("click", () => setTimeout(() => { if (!x.pos && !drag) placeQuote(); }, 350));
@@ -158,8 +184,9 @@
     drag.moved = true;
     box.classList.add("dragging");
     const w = box.offsetWidth, h = box.offsetHeight;
-    const left = Math.max(8, Math.min(innerWidth - w - 8, e.clientX - drag.dx));
-    const top = Math.max(8, Math.min(innerHeight - h - 8, e.clientY - drag.dy));
+    let left = Math.max(8, Math.min(innerWidth - w - 8, e.clientX - drag.dx));
+    let top = Math.max(8, Math.min(innerHeight - h - 8, e.clientY - drag.dy));
+    [left, top] = keepOut(left, top, w, h);
     box.style.left = left + "px"; box.style.top = top + "px";
   });
   const endDrag = () => {
