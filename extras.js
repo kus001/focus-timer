@@ -126,6 +126,11 @@
   // keep the default spot right when the dock opens/closes or the clock changes size
   if (window.ResizeObserver) new ResizeObserver(() => { if (!x.pos) placeQuote(); }).observe(document.querySelector("#clock"));
   document.querySelector("#dock-btn")?.addEventListener("click", () => setTimeout(() => { if (!x.pos) placeQuote(); }, 350));
+  // the clock font can finish loading after the first placement, widening the digits
+  document.fonts?.ready.then(() => { if (!x.pos) placeQuote(); });
+  addEventListener("load", () => { if (!x.pos) placeQuote(); });
+  // the clock slides over when the dock opens; follow it once layout transitions settle
+  document.addEventListener("transitionend", (e) => { if (!x.pos && !drag && e.target.contains?.(document.querySelector("#clock"))) placeQuote(); });
   let drag = null;
   box.addEventListener("pointerdown", (e) => {
     if (e.button > 0) return;
