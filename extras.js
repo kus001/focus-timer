@@ -1,0 +1,175 @@
+/* Extras: draggable study quotes + interface options. Saved in localStorage. */
+(() => {
+  "use strict";
+  const $ = (s, el = document) => el.querySelector(s);
+  const KEY = "focus-timer:extras:v1";
+
+  const BUILT_IN = [
+    ["The secret of getting ahead is getting started.", "Mark Twain"],
+    ["It always seems impossible until it's done.", "Nelson Mandela"],
+    ["Well begun is half done.", "Aristotle"],
+    ["Don't watch the clock; do what it does. Keep going.", "Sam Levenson"],
+    ["Quality is not an act, it is a habit.", "Will Durant"],
+    ["Little by little, one travels far.", "Proverb"],
+    ["The expert in anything was once a beginner.", "Helen Hayes"],
+    ["Success is the sum of small efforts, repeated day in and day out.", "Robert Collier"],
+    ["You don't have to see the whole staircase, just take the first step.", "Martin Luther King Jr."],
+    ["Concentrate all your thoughts upon the work at hand.", "Alexander Graham Bell"],
+    ["The beautiful thing about learning is that nobody can take it away from you.", "B.B. King"],
+    ["What we learn with pleasure we never forget.", "Alfred Mercier"],
+    ["Learning never exhausts the mind.", "Leonardo da Vinci"],
+    ["Start where you are. Use what you have. Do what you can.", "Arthur Ashe"],
+    ["Discipline is choosing between what you want now and what you want most.", "Abraham Lincoln (attributed)"],
+    ["Energy and persistence conquer all things.", "Benjamin Franklin"],
+    ["It does not matter how slowly you go as long as you do not stop.", "Confucius"],
+    ["One hour of focus beats a day of distraction.", ""],
+    ["Close the other tabs. This is the one that matters.", ""],
+    ["Future you is counting on the next 25 minutes.", ""],
+    ["You don't need more time. You need fewer distractions.", ""],
+    ["Read it once more. Then explain it to yourself.", ""],
+    ["Progress, not perfection.", ""],
+    ["The pain of studying is temporary. Not knowing lasts longer.", ""],
+    ["Do the hard chapter first.", ""],
+  ];
+
+  let x;
+  try { x = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { x = {}; }
+  x = {
+    show: true, every: "session", style: "plain", size: 16, width: 520, opacity: 80, align: "center",
+    author: true, builtin: true, custom: "", pos: null, index: 0,
+    ui: { brand: true, task: true, dots: true, zen: true, opacity: 100 },
+    ...x,
+  };
+  x.ui = { brand: true, task: true, dots: true, zen: true, opacity: 100, ...(x.ui || {}) };
+  const save = () => localStorage.setItem(KEY, JSON.stringify(x));
+
+  // ---------- Quotes ----------
+  const box = $("#quote");
+  function pool() {
+    const mine = x.custom.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+      const m = l.match(/^(.*?)\s+[-–—]\s+([^-–—]+)$/);
+      return m ? [m[1].trim(), m[2].trim()] : [l, ""];
+    });
+    const all = (x.builtin ? BUILT_IN : []).concat(mine);
+    return all.length ? all : BUILT_IN;
+  }
+  function renderQuote() {
+    box.hidden = !x.show;
+    if (!x.show) return;
+    const list = pool();
+    const [text, who] = list[((x.index % list.length) + list.length) % list.length];
+    $("#quote-text").textContent = text;
+    const cap = $("#quote-author");
+    cap.textContent = who ? who : "";
+    cap.hidden = !x.author || !who;
+    box.className = "quote quote-" + x.style;
+    box.style.setProperty("--q-size", x.size + "px");
+    box.style.setProperty("--q-width", x.width + "px");
+    box.style.opacity = x.opacity / 100;
+    box.style.textAlign = x.align;
+    placeQuote();
+  }
+  function nextQuote() {
+    const n = pool().length;
+    if (n > 1) {
+      let i; do { i = Math.floor(Math.random() * n); } while (i === x.index % n);
+      x.index = i;
+    }
+    save();
+    box.classList.add("swap");
+    setTimeout(() => { renderQuote(); box.classList.remove("swap"); }, 250);
+  }
+
+  // Position is stored as the card's center in % of the window, so it survives resizing.
+  function placeQuote() {
+    let p = x.pos;
+    if (!p) { // default: centered under the timer controls
+      const r = document.querySelector(".sessions").getBoundingClientRect();
+      p = { x: ((r.left + r.width / 2) / innerWidth) * 100, y: ((r.bottom + 70) / innerHeight) * 100 };
+    }
+    const w = box.offsetWidth, h = box.offsetHeight;
+    const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
+    const cy = Math.max(h / 2 + 8, Math.min(innerHeight - h / 2 - 8, (p.y / 100) * innerHeight));
+    box.style.left = cx - w / 2 + "px";
+    box.style.top = cy - h / 2 + "px";
+  }
+  let drag = null;
+  box.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    const r = box.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, sx: e.clientX, sy: e.clientY };
+    box.setPointerCapture(e.pointerId);
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
+    drag.moved = true;
+    box.classList.add("dragging");
+    const w = box.offsetWidth, h = box.offsetHeight;
+    const left = Math.max(8, Math.min(innerWidth - w - 8, e.clientX - drag.dx));
+    const top = Math.max(8, Math.min(innerHeight - h - 8, e.clientY - drag.dy));
+    box.style.left = left + "px"; box.style.top = top + "px";
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag = null;
+    box.classList.remove("dragging");
+    if (moved) {
+      const r = box.getBoundingClientRect();
+      x.pos = { x: ((r.left + r.width / 2) / innerWidth) * 100, y: ((r.top + r.height / 2) / innerHeight) * 100 };
+      save();
+    } else if (x.every === "never") nextQuote();
+  };
+  box.addEventListener("pointerup", endDrag);
+  box.addEventListener("pointercancel", endDrag);
+  box.addEventListener("dblclick", nextQuote);
+  addEventListener("resize", placeQuote);
+
+  let timer = null;
+  function schedule() {
+    clearInterval(timer);
+    const m = parseInt(x.every, 10);
+    if (m > 0) timer = setInterval(nextQuote, m * 60000);
+  }
+  addEventListener("session-end", () => { if (x.every === "session") nextQuote(); });
+
+  // ---------- Interface ----------
+  function applyUI() {
+    document.body.classList.toggle("no-brand", !x.ui.brand);
+    document.body.classList.toggle("no-task", !x.ui.task);
+    document.body.classList.toggle("no-dots", !x.ui.dots);
+    document.documentElement.style.setProperty("--ui-opacity", x.ui.opacity / 100);
+    localStorage.setItem("focus-timer:zen", x.ui.zen ? "on" : "off");
+    window.refreshControls?.();
+  }
+
+  // ---------- Settings bindings ----------
+  const bind = (id, key, kind) => {
+    const el = $("#" + id);
+    if (kind === "check") el.checked = x[key]; else el.value = x[key];
+    el.addEventListener("input", () => {
+      x[key] = kind === "check" ? el.checked : kind === "num" ? +el.value : el.value;
+      save(); renderQuote();
+      if (key === "every") schedule();
+    });
+  };
+  bind("q-show", "show", "check"); bind("q-every", "every"); bind("q-style", "style");
+  bind("q-size", "size", "num"); bind("q-width", "width", "num"); bind("q-opacity", "opacity", "num");
+  bind("q-align", "align"); bind("q-author", "author", "check"); bind("q-builtin", "builtin", "check");
+  bind("q-custom", "custom");
+  $("#q-next").onclick = nextQuote;
+  $("#q-reset").onclick = () => { x.pos = null; save(); placeQuote(); };
+
+  const ui = { "ui-brand": "brand", "ui-task": "task", "ui-dots": "dots", "ui-zen": "zen", "ui-opacity": "opacity" };
+  for (const [id, key] of Object.entries(ui)) {
+    const el = $("#" + id);
+    if (el.type === "checkbox") el.checked = x.ui[key]; else el.value = x.ui[key];
+    el.addEventListener("input", () => { x.ui[key] = el.type === "checkbox" ? el.checked : +el.value; save(); applyUI(); });
+  }
+
+  applyUI();
+  renderQuote();
+  schedule();
+  document.fonts?.ready.then(placeQuote);
+})();
