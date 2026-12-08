@@ -761,3 +761,128 @@ body.light .my-theme.active .preset { border-color: var(--text); }
 .my-theme-act svg { width: 13px; height: 13px; display: block; }
 .my-theme-act.confirm { background: #d94c4c; }
 #my-themes:empty { display: none; }
+
+
+/* =====================================================================
+   Any screen size: phones, tablets, short landscape screens, big monitors
+   ===================================================================== */
+
+/* Big monitors: scale the whole interface up a step instead of leaving it tiny */
+:root { --ui: 1; }
+@media (min-width: 1800px) and (min-height: 1000px) { :root { --ui: 1.22; } }
+@media (min-width: 2300px) and (min-height: 1250px) { :root { --ui: 1.45; } }
+@media (min-width: 3200px) and (min-height: 1700px) { :root { --ui: 1.9; } }
+.topbar, .center, .dock { zoom: var(--ui); }
+.quote { font-size: calc(var(--q-size) * var(--ui)); }
+.music, .mixer, .task-menu { zoom: 1; }
+
+/* Touch screens: buttons that only appear on hover are always visible */
+@media (hover: none) {
+  .mini { opacity: .6; }
+  .scene .del { display: grid; }
+}
+
+/* Tablets and small laptops */
+@media (max-width: 999px) {
+  .dock { z-index: 9; box-shadow: 0 30px 80px -10px rgba(0,0,0,.6); }
+  body.dock-open .music { visibility: hidden; }
+}
+
+/* Phones */
+@media (max-width: 600px) {
+  .topbar { padding: calc(10px + env(safe-area-inset-top)) 12px 10px; gap: 8px; }
+  .top-actions { gap: 6px; }
+  .top-left { gap: 8px; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 10px; }
+  #help-btn, #fullscreen-btn { display: none; }       /* no keyboard or fullscreen on most phones */
+  .brand span { display: none; }
+  .center { gap: 20px; padding: 0 14px 96px; }
+  .modes .mode { padding: 7px 12px; font-size: 13.5px; }
+  .task input { width: min(420px, calc(100vw - 40px)); }
+  .controls { gap: 14px; }
+  .goal { margin-top: -8px; }
+  .quote { font-size: min(calc(var(--q-size) * var(--ui)), 5.4vw); }
+  .quote.nofit { visibility: hidden; }
+  /* inputs at 16px so iPhone Safari doesn't zoom in when you tap them */
+  input[type=text], input[type=url], input[type=number], input[type=date], select, textarea, .todo-text { font-size: 16px !important; }
+  .dock { left: 8px; right: 8px; width: auto; top: calc(62px + env(safe-area-inset-top)); bottom: 8px; }
+  .panel { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; border: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .overlay { padding: 0; place-items: end stretch; }
+  .sheet { width: 100% !important; max-height: 92vh; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .sheet-body { padding: 0 14px 18px; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .tiles .tile:last-child { grid-column: 1 / -1; }
+  .tile b { font-size: 19px; }
+  .bars { height: 120px; }
+  .bars.daily.r7 { gap: 6px; }
+  .bars.hours .col span { font-size: 10px; }
+  .tasks li { grid-template-columns: minmax(70px, 38%) 1fr auto; gap: 8px; }
+  .mixer { max-height: calc(100vh - 80px); overflow-y: auto; }
+  .mix-row { grid-template-columns: 1fr 120px; }
+  .toast { bottom: calc(80px + env(safe-area-inset-bottom)); max-width: calc(100vw - 32px); text-align: center; white-space: normal; }
+}
+
+/* Very narrow phones */
+@media (max-width: 360px) {
+  .icon-btn { width: 34px; height: 34px; }
+  .top-actions { gap: 4px; }
+  .modes .mode { padding: 6px 9px; font-size: 12.5px; }
+}
+
+/* Short screens (phones in landscape, small laptop windows): let the page scroll instead of overlapping */
+@media (max-height: 560px) {
+  html, body { overflow-y: auto; }
+  .app { height: auto; min-height: 100%; }
+  .topbar { padding-top: 8px; padding-bottom: 6px; }
+  .center { gap: 12px; padding-bottom: 20px; justify-content: flex-start; }
+  .sessions { display: none; }
+  .goal { margin-top: 0; }
+  .dock { top: 56px; }
+}
+
+/* music on phones (portrait or landscape): a bar docked along the bottom instead of a floating card */
+.music.docked { left: 8px !important; right: 8px; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-width: 560px; margin-inline: auto; }
+.music.docked .music-bar { cursor: pointer; }
+.music.docked.empty:not(.editing) .music-form { display: none; }
+@media (max-height: 560px) { .center { padding-bottom: 90px; } }
+/* big monitors: scale the music player like the rest */
+.music { width: calc(300px * var(--ui)); }
+.music > * { zoom: var(--ui); }
+
+/* =====================================================================
+   Frosted glass for everything that floats over something else
+   (settings, stats, shortcuts, mixer, task picker, toast, dock, music)
+   ===================================================================== */
+:root {
+  --glass-bg: rgba(22,22,26,.52);
+  --glass-border: rgba(255,255,255,.1);
+  --glass-blur: blur(24px) saturate(165%);
+  --glass-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 24px 60px -18px rgba(0,0,0,.6);
+}
+.panel, .sheet, .mixer, .task-menu, .toast, .widget, .music, .icon-btn {
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.panel, .sheet, .mixer, .task-menu {
+  background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+}
+.sheet { background: rgba(22,22,26,.6); }
+.sheet-head { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.toast { background: rgba(22,22,26,.6); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); }
+.widget { background: rgba(20,20,24,.42); border-color: var(--glass-border); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 16px 36px -20px rgba(0,0,0,.5); }
+.music { background: rgba(20,20,24,.5); border-color: var(--glass-border); box-shadow: var(--glass-shadow); }
+.overlay { background: rgba(0,0,0,.28); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+/* cards inside a glass sheet stay subtle so the frost shows through */
+.tile, .card { background: rgba(255,255,255,.035); }
+@media (max-width: 999px) { .dock .widget { background: rgba(20,20,24,.74); } }
+
+/* Light themes: milky glass */
+body.light .widget { background: rgba(255,255,255,.5); border-color: rgba(255,255,255,.7); box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 16px 36px -20px rgba(0,0,0,.18); }
+body.light .music { background: rgba(255,255,255,.55); border-color: rgba(255,255,255,.7); box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 20px 50px -18px rgba(0,0,0,.2); }
+@media (max-width: 999px) { body.light .dock .widget { background: rgba(255,255,255,.72); } }
+
+/* browsers without backdrop-filter get solid surfaces so text stays readable */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .panel, .sheet, .mixer, .task-menu, .toast, .music { background: rgba(22,22,26,.96); }
+  .widget { background: rgba(20,20,24,.9); }
+  body.light .widget, body.light .music { background: rgba(255,255,255,.95); }
+}

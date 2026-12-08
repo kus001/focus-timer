@@ -14,7 +14,7 @@
   let w;
   try { w = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { w = {}; }
   w = {
-    open: window.innerWidth > 900,
+    open: window.innerWidth >= 1000,
     collapsed: { todo: false, cal: false },
     filter: "all",
     todos: [],
@@ -38,6 +38,11 @@
   const toggleDock = () => { w.open = !w.open; save(); applyDock(); };
   $("#dock-btn").onclick = toggleDock;
   window.addEventListener("toggle-dock", toggleDock);
+  // On small screens the dock covers the timer, so a tap outside it closes it
+  document.addEventListener("pointerdown", (e) => {
+    if (!w.open || innerWidth >= 1000 || dock.contains(e.target) || e.target.closest("#dock-btn, .overlay, .panel, #task-menu")) return;
+    w.open = false; save(); applyDock();
+  });
   $$(".w-toggle").forEach((b) => (b.onclick = () => { w.collapsed[b.dataset.w] = !w.collapsed[b.dataset.w]; save(); applyDock(); }));
 
   // ---------- To-do ----------

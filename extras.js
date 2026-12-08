@@ -111,9 +111,12 @@
         const qw = box.offsetWidth, offset = Math.min(72, Math.max(32, gap * 0.12));
         const cx = x.side === "left" ? clock.left - offset - qw / 2 : clock.right + offset + qw / 2;
         p = { x: (cx / innerWidth) * 100, y: ((clock.top + clock.height / 2) / innerHeight) * 100 };
-      } else { // narrow screen: no room beside the timer, sit under it instead
-        const r = document.querySelector(".sessions").getBoundingClientRect();
-        p = { x: ((r.left + r.width / 2) / innerWidth) * 100, y: ((r.bottom + 70) / innerHeight) * 100 };
+      } else { // narrow screen: no room beside the timer, sit just under it instead
+        box.style.maxWidth = Math.min(x.width, innerWidth - 32) + "px";
+        shrinkToText();
+        const z = timerZone(), c = document.querySelector("#clock").getBoundingClientRect();
+        const bottom = z ? z.b : c.bottom + 120;
+        p = { x: ((c.left + c.width / 2) / innerWidth) * 100, y: ((bottom + box.offsetHeight / 2 + 2) / innerHeight) * 100 };
       }
     }
     if (x.pos) shrinkToText();
@@ -133,7 +136,10 @@
     }
     const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
     const cy = Math.max(h / 2 + 8, Math.min(innerHeight - h / 2 - 8, (p.y / 100) * innerHeight));
-    const [l, t] = keepOut(cx - w / 2, cy - h / 2, w, h);
+    const spot = keepOut(cx - w / 2, cy - h / 2, w, h);
+    // no free space anywhere (tiny or very short screens): hide it rather than cover the timer
+    box.classList.toggle("nofit", !spot);
+    const [l, t] = spot || [cx - w / 2, cy - h / 2];
     box.style.left = l + "px";
     box.style.top = t + "px";
   }
@@ -159,7 +165,7 @@
     const options = [
       [z.l - w, top], [z.r, top], [left, z.t - h], [left, z.b],
     ].filter(([x, y]) => fitsX(x) && fitsY(y));
-    if (!options.length) return [left, top]; // window too small to keep them apart
+    if (!options.length) return null; // window too small to keep them apart
     options.sort((a, b) => Math.hypot(a[0] - left, a[1] - top) - Math.hypot(b[0] - left, b[1] - top));
     return options[0];
   }
@@ -186,7 +192,7 @@
     const w = box.offsetWidth, h = box.offsetHeight;
     let left = Math.max(8, Math.min(innerWidth - w - 8, e.clientX - drag.dx));
     let top = Math.max(8, Math.min(innerHeight - h - 8, e.clientY - drag.dy));
-    [left, top] = keepOut(left, top, w, h);
+    [left, top] = keepOut(left, top, w, h) || [left, top];
     box.style.left = left + "px"; box.style.top = top + "px";
   });
   const endDrag = () => {

@@ -224,6 +224,8 @@
   function place() {
     const r = btn.getBoundingClientRect();
     box.style.top = r.bottom + 8 + "px";
+    if (innerWidth < 600) { box.style.left = "8px"; box.style.right = "8px"; box.style.width = "auto"; return; }
+    box.style.left = ""; box.style.width = "";
     box.style.right = Math.max(8, innerWidth - r.right) + "px";
   }
   const toggle = () => { box.hidden = !box.hidden; if (!box.hidden) place(); btn.classList.toggle("open", !box.hidden); };
