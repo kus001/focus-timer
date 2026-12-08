@@ -35,11 +35,12 @@
   let x;
   try { x = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { x = {}; }
   x = {
-    show: true, every: "session", style: "plain", size: 16, width: 520, opacity: 80, align: "center",
+    show: true, every: "session", style: "card", size: 16, width: 320, opacity: 80, align: "center",
     author: true, builtin: true, custom: "", pos: null, index: 0, side: "right",
     ui: { brand: true, task: true, dots: true, zen: true, opacity: 100 },
     ...x,
   };
+  if (!x.squareMigrated) { x.style = "card"; x.width = 320; x.squareMigrated = true; }
   if (!x.sideMigrated) { x.pos = null; x.sideMigrated = true; } // move existing users to the new beside-the-timer spot once
   x.ui = { brand: true, task: true, dots: true, zen: true, opacity: 100, ...(x.ui || {}) };
   const save = () => localStorage.setItem(KEY, JSON.stringify(x));
@@ -65,7 +66,10 @@
     cap.hidden = !x.author || !who;
     box.className = "quote quote-" + x.style;
     box.style.setProperty("--q-size", x.size + "px");
-    box.style.setProperty("--q-width", x.width + "px");
+    // size the block so the text wraps into a roughly square shape
+    const chars = text.length + (who && x.author ? who.length * 0.6 : 0);
+    const side = Math.round(x.size * Math.sqrt(0.62 * chars * 1.6)) + 8;
+    box.style.setProperty("--q-width", Math.max(150, Math.min(x.width, side)) + "px");
     box.style.opacity = x.opacity / 100;
     box.style.textAlign = x.align;
     placeQuote();
@@ -93,7 +97,7 @@
       const gapR = innerWidth - clock.right, gapL = clock.left - dockRight;
       const gap = x.side === "left" ? gapL : gapR;
       if (gap >= 220) {
-        const maxW = Math.min(x.width, gap - 48);
+        const maxW = Math.min(parseFloat(box.style.getPropertyValue("--q-width")) || x.width, gap - 48);
         box.style.maxWidth = maxW + "px";
         const qw = box.offsetWidth, offset = Math.min(72, Math.max(32, gap * 0.12));
         const cx = x.side === "left" ? clock.left - offset - qw / 2 : clock.right + offset + qw / 2;
