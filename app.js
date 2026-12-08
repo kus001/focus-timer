@@ -26,10 +26,10 @@
     { id: "outline", name: "Outline", pv: "<span style='color:transparent;-webkit-text-stroke:1px #fff;font-weight:800'>25</span>" },
     { id: "mono",    name: "Mono",    pv: "<span style='font-family:JetBrains Mono'>25:00</span>" },
     { id: "glow",    name: "Glow",    pv: "<span style='color:var(--accent);text-shadow:0 0 8px var(--accent)'>25:00</span>" },
-    { id: "card",    name: "Flip cards", pv: "▮▮:▮▮" },
-    { id: "ring",    name: "Ring",    pv: "◔" },
-    { id: "analog",  name: "Analog",  pv: "🕒" },
-    { id: "words",   name: "Words",   pv: "<i style='font-family:Playfair Display'>twenty-five</i>" },
+    { id: "card",    name: "Flip cards", pv: "<span class='pv-cards'><i>2</i><i>5</i></span>" },
+    { id: "ring",    name: "Ring",    pv: icon("ring") },
+    { id: "analog",  name: "Analog",  pv: icon("clock") },
+    { id: "words",   name: "Words",   pv: "<i style='font-family:Playfair Display;font-size:15px'>twenty</i>" },
   ];
 
   const DEFAULT_SCENES = [
@@ -245,7 +245,7 @@
   function applyMute() {
     if (!ytPlayer || !ytPlayer.mute) return;
     if (state.bg.muted) ytPlayer.mute(); else { ytPlayer.unMute(); ytPlayer.setVolume(state.bg.volume); }
-    $("#sound-btn").textContent = state.bg.muted ? "🔇" : "🔊";
+    $("#sound-btn").innerHTML = icon(state.bg.muted ? "muted" : "sound");
   }
 
   function setYouTube(id, start = 0, title = null, apply = true) {
@@ -303,7 +303,7 @@
       const thumb = s.type === "youtube" ? `https://i.ytimg.com/vi/${s.id}/hqdefault.jpg` : s.url;
       b.style.backgroundImage = `url("${thumb.replace(/"/g, "%22")}")`;
       const label = document.createElement("span"); label.textContent = s.title || ""; b.appendChild(label);
-      const del = document.createElement("i"); del.className = "del"; del.textContent = "✕"; del.title = "Remove";
+      const del = document.createElement("i"); del.className = "del"; del.innerHTML = icon("close"); del.title = "Remove";
       del.onclick = (e) => {
         e.stopPropagation();
         state.scenes.splice(i, 1);
@@ -521,7 +521,7 @@
     const next = nextMode();
     renderSessions();
     setMode(next, state.behavior.autoStart);
-    toast(was === "focus" ? "Nice work! Break time." : "Break over. Let's focus.");
+    toast(was === "focus" ? "Session done. Take a break." : "Break's over.");
   }
   function loop() {
     stopLoop();
