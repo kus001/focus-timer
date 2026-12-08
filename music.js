@@ -162,8 +162,11 @@
   }
 
   // ---------- Drag (by the top bar) ----------
+  const phone = () => innerWidth < 600 || innerHeight < 560; // phones, incl. landscape
   function place() {
     if (box.hidden) return;
+    box.classList.toggle("docked", phone());
+    if (phone()) { box.style.left = box.style.top = ""; return; } // phones: a bar along the bottom
     const w = box.offsetWidth, h = box.offsetHeight;
     const p = m.pos || { x: (innerWidth - w / 2 - 24) / innerWidth * 100, y: (innerHeight - h / 2 - 24) / innerHeight * 100 };
     const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
@@ -174,6 +177,7 @@
   let drag = null;
   grip.addEventListener("pointerdown", (e) => {
     if (e.button > 0 || e.target.closest("button, input")) return;
+    if (phone()) { if (box.classList.contains("empty")) box.classList.toggle("editing"); return; }
     const r = box.getBoundingClientRect();
     drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
     grip.setPointerCapture(e.pointerId); box.classList.add("dragging");
@@ -185,7 +189,7 @@
     box.style.top = Math.max(8, Math.min(innerHeight - h - 8, e.clientY - drag.dy)) + "px";
   });
   const end = () => {
-    if (!drag) return;
+    if (!drag || phone()) { drag = null; box.classList.remove("dragging"); return; }
     drag = null; box.classList.remove("dragging");
     const r = box.getBoundingClientRect();
     m.pos = { x: (r.left + r.width / 2) / innerWidth * 100, y: (r.top + r.height / 2) / innerHeight * 100 };

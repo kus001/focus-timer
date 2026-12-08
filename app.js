@@ -733,7 +733,8 @@
     });
     nav.addEventListener("pointermove", (e) => {
       if (!drag || e.pointerId !== drag.id) return;
-      const dx = e.clientX - drag.startX;
+      const z = nav.getBoundingClientRect().width / (nav.offsetWidth || 1) || 1; // CSS zoom on big screens
+      const dx = (e.clientX - drag.startX) / z;
       if (!drag.moved && Math.abs(dx) < 4) return;
       const b = btns();
       const center = drag.x0 + dx + drag.w0 / 2;
