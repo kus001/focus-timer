@@ -489,3 +489,9 @@ body.no-dots .sessions { display: none; }
 textarea.text { resize: vertical; font-family: inherit; line-height: 1.4; }
 .tabs { gap: 2px; }
 .tab { font-size: 12.5px; padding: 8px 2px; }
+
+/* Compact, roughly square quote block */
+.quote { width: min(var(--q-width), calc(100vw - 32px)); max-width: none; line-height: 1.32; text-wrap: balance; }
+.quote blockquote { text-wrap: balance; }
+.quote figcaption { margin-top: .6em; }
+.quote-card { padding: 18px 20px; border-radius: 12px; }
