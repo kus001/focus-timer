@@ -690,3 +690,56 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .tiles { grid-template-columns: repeat(2, 1fr); }
   .two { grid-template-columns: 1fr; }
 }
+
+/* The dock column spans the full height; only its widgets should catch the pointer,
+   so things behind its empty space (like the quote) stay draggable */
+.dock { pointer-events: none; }
+.dock > * { pointer-events: auto; }
+
+/* ---------- Daily goal ---------- */
+.goal { display: inline-flex; align-items: center; gap: 8px; margin-top: -14px; padding: 5px 10px 5px 7px; border: 0; border-radius: 999px; background: none;
+  color: var(--text); font: 500 12.5px/1 Inter, system-ui, sans-serif; opacity: .6; cursor: pointer; font-variant-numeric: tabular-nums; transition: opacity .2s, background .2s; }
+.goal:hover { opacity: 1; background: rgba(127,127,127,.12); }
+.goal svg { width: 16px; height: 16px; transform: rotate(-90deg); }
+.goal circle { fill: none; stroke-width: 2.6; }
+.goal .g-track { stroke: currentColor; opacity: .2; }
+.goal .g-fill { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 0 100; transition: stroke-dasharray .6s ease; }
+.goal.met { opacity: .85; }
+body.zen .goal { opacity: .25; }
+
+/* ---------- Ambient mixer ---------- */
+#ambient-btn { position: relative; }
+#ambient-btn.active::after { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+#ambient-btn.active.waiting::after { opacity: .4; }
+.mixer { position: fixed; z-index: 25; width: 300px; max-width: calc(100vw - 16px); padding: 10px; border-radius: 12px;
+  background: rgba(18,18,20,.96); border: 1px solid rgba(255,255,255,.09); color: #f2f0ec; box-shadow: 0 20px 50px -16px rgba(0,0,0,.65);
+  font-family: Inter, system-ui, sans-serif; }
+.mixer header { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 8px; }
+.mixer header b { font-size: 13px; font-weight: 600; }
+.mix-stop { border: 0; background: none; color: inherit; font: inherit; font-size: 12px; opacity: .55; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+.mix-stop:hover { opacity: 1; background: rgba(255,255,255,.07); }
+.mix-row { display: grid; grid-template-columns: 1fr 112px; align-items: center; gap: 8px; padding: 2px 0; }
+.mix-toggle { display: flex; align-items: center; gap: 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 13.5px;
+  padding: 7px 8px; border-radius: 8px; cursor: pointer; opacity: .6; text-align: left; }
+.mix-toggle:hover { background: rgba(255,255,255,.06); opacity: .9; }
+.mix-toggle svg { width: 17px; height: 17px; flex-shrink: 0; }
+.mix-row.on .mix-toggle { opacity: 1; }
+.mix-row.on .mix-toggle svg { color: var(--accent); }
+.mix-row input[type=range], .mixer footer input[type=range] { width: 100%; accent-color: var(--accent); }
+.mix-row:not(.on) input[type=range] { opacity: .45; }
+.mixer footer { border-top: 1px solid rgba(255,255,255,.07); margin-top: 6px; padding: 8px 0 2px; }
+.mix-row.master { padding: 0 0 4px; }
+.mix-row.master .mix-name { font-size: 13px; padding-left: 8px; opacity: .8; }
+.mix-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; opacity: .7; padding: 6px 8px 2px; cursor: pointer; }
+.mix-check input { accent-color: var(--accent); }
+
+/* ---------- Backup ---------- */
+.btn-ic { display: inline-flex; align-items: center; gap: 7px; }
+.btn-ic .ic, .btn-ic svg { width: 15px; height: 15px; }
+.btn.ghost { background: none; }
+.backup-confirm { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); font-size: 13px; }
+.backup-confirm p { margin: 0 0 4px; line-height: 1.45; }
+
+/* light themes: music widget surface */
+body.light .music { background: rgba(255,255,255,.78); border-color: rgba(0,0,0,.08); color: var(--text); }
+body.light .music-form input { background: rgba(0,0,0,.04); border-color: rgba(0,0,0,.12); color: var(--text); }

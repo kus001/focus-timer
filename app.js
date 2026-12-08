@@ -31,6 +31,33 @@
     midnight: { group: "Vivid", name: "Midnight", accent: "#9d8cff", text: "#e6e6ff", bg1: "#0a0a1a", bg2: "#1f1b4d", font: "Inter" },
   };
 
+  // Hand-tuned counterpart for every preset: the light version of dark themes and the dark
+  // version of light ones. Same hue family, softer contrast, never a straight inversion.
+  const ALT = {
+    graphite: { accent: "#3a3936", text: "#1e1d1b", bg1: "#f4f3f0", bg2: "#e2e0da" },
+    fjord:    { accent: "#3f6f7d", text: "#1b2a31", bg1: "#eef3f5", bg2: "#d6e2e8" },
+    moss:     { accent: "#5b6b3e", text: "#23291b", bg1: "#f0f2ea", bg2: "#dbe1cf" },
+    clay:     { accent: "#9a5f33", text: "#33261c", bg1: "#f7f1ea", bg2: "#e9dccd" },
+    tide:     { accent: "#2f7468", text: "#16302c", bg1: "#edf5f3", bg2: "#d3e6e2" },
+    rosewood: { accent: "#9b4f56", text: "#3a2326", bg1: "#f8eff0", bg2: "#ead7d9" },
+    ink:      { accent: "#3e5683", text: "#1a2233", bg1: "#eff1f6", bg2: "#d9dfeb" },
+    ember:    { accent: "#a65a24", text: "#33241a", bg1: "#f8f0e8", bg2: "#ecd8c6" },
+    dune:     { accent: "#d2a679", text: "#efe5d6", bg1: "#1a1612", bg2: "#3a2f24" },
+    paper:    { accent: "#9fb5cc", text: "#e9e7e2", bg1: "#16171a", bg2: "#2a2c31" },
+    sage:     { accent: "#a8bd9c", text: "#e4eadc", bg1: "#131711", bg2: "#2a3324" },
+    dusk:     { accent: "#c8642a", text: "#2a2140", bg1: "#f6e9f0", bg2: "#e3e6f7" },
+    forest:   { accent: "#3f7d2c", text: "#15301f", bg1: "#eef6e6", bg2: "#d4e8c6" },
+    ocean:    { accent: "#0a6fa3", text: "#0a2540", bg1: "#eaf6fc", bg2: "#cfe8f7" },
+    sakura:   { accent: "#c2456b", text: "#3d1a2b", bg1: "#fff1f4", bg2: "#f6d3df" },
+    mono:     { accent: "#111111", text: "#111111", bg1: "#f5f5f5", bg2: "#dedede" },
+    sunrise:  { accent: "#ffbf5e", text: "#fff1e0", bg1: "#2b1712", bg2: "#5a2f22" },
+    synth:    { accent: "#c2189a", text: "#1d0b3d", bg1: "#f5ecff", bg2: "#e0dcff" },
+    matcha:   { accent: "#b5c46e", text: "#eef2dc", bg1: "#141a0e", bg2: "#2d3a1c" },
+    midnight: { accent: "#5a49d6", text: "#1c1a3d", bg1: "#f0effc", bg2: "#dcdaf6" },
+  };
+  // Sakura's original is a mid-tone; its dark version is deeper.
+  const SAKURA_DARK = { accent: "#ff8fab", text: "#fff2f5", bg1: "#2a1222", bg2: "#5c2a4a" };
+
   const CLOCK_STYLES = [
     { id: "digital", name: "Digital", pv: "25:00" },
     { id: "minimal", name: "Minimal", pv: "<span style='font-weight:300'>25:00</span>" },
@@ -56,7 +83,7 @@
     bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true },
     scenes: DEFAULT_SCENES,
     durations: { focus: 25, short: 5, long: 15, interval: 4 },
-    behavior: { autoStart: false, chime: true, notify: false, strict: false, strictNudge: true },
+    behavior: { autoStart: false, chime: true, notify: false, strict: false, strictNudge: true, sound: "chime", volume: 70, warn: false, title: true },
     timer: { mode: "focus", remaining: null, endAt: null, completed: 0 },
     task: "",
     taskTodo: "",   // id of the linked to-do, if the task came from the list
@@ -81,6 +108,7 @@
   // ---------- Helpers ----------
   const pad = (n) => String(n).padStart(2, "0");
   let toastTimer;
+  window.toast = (m) => toast(m);
   function toast(msg) {
     const t = $("#toast");
     t.textContent = msg; t.classList.add("show");
@@ -126,6 +154,42 @@
     const m = (sh) => Math.round((((x >> sh) & 255) + ((y >> sh) & 255)) / 2);
     return "#" + [16, 8, 0].map((sh) => m(sh).toString(16).padStart(2, "0")).join("");
   }
+  // ---------- Light / dark ----------
+  const nativeMode = (t) => (isLight(mixHex(t.bg1, t.bg2)) ? "light" : "dark");
+  function variant(key, mode) {
+    const t = THEMES[key];
+    const base = { accent: t.accent, text: t.text, bg1: t.bg1, bg2: t.bg2 };
+    if (key === "sakura") return mode === "dark" ? SAKURA_DARK : ALT.sakura;
+    return nativeMode(t) === mode ? base : ALT[key] || base;
+  }
+  // custom colors: flip lightness, keep hue and saturation
+  function hexToHsl(hex) {
+    const n = parseInt(hex.slice(1), 16); let r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+    if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
+    return [h, s, l];
+  }
+  function hslToHex(h, s, l) {
+    const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return "#" + [0, 8, 4].map((n) => f(n).toString(16).padStart(2, "0")).join("");
+  }
+  function flipCustom(t, mode) {
+    const set = (hex, l, sMax = 1) => { const [h, s] = hexToHsl(hex); return hslToHex(h, Math.min(s, sMax), l); };
+    const [, , al] = hexToHsl(t.accent);
+    return mode === "light"
+      ? { bg1: set(t.bg1, .95, .35), bg2: set(t.bg2, .87, .35), text: set(t.text, .14, .3), accent: set(t.accent, Math.min(al, .42)) }
+      : { bg1: set(t.bg1, .08, .3), bg2: set(t.bg2, .19, .35), text: set(t.text, .93, .25), accent: set(t.accent, Math.max(al, .68)) };
+  }
+  function setMode2(mode) {
+    const t = state.theme;
+    t.mode = mode;
+    const colors = THEMES[t.preset] ? variant(t.preset, mode) : nativeMode(t) === mode ? {} : flipCustom(t, mode);
+    Object.assign(t, colors);
+    save(); applyTheme(); renderPresets(); renderClock();
+  }
+  window.addEventListener("toggle-light", () => setMode2(nativeMode(state.theme) === "light" ? "dark" : "light"));
+
   const root = document.documentElement;
   function applyTheme() {
     const t = state.theme;
@@ -145,13 +209,18 @@
     $("#c-font").value = t.font; $("#c-blur").value = t.blur;
     requestAnimationFrame(() => placePill());
     $$(".preset").forEach((p) => p.classList.toggle("active", p.dataset.preset === t.preset));
+    const lightNow = nativeMode(t) === "light";
+    const mb = $("#mode-btn");
+    if (mb) { mb.innerHTML = icon(lightNow ? "moon" : "sun"); mb.title = lightNow ? "Dark mode (L)" : "Light mode (L)"; }
   }
 
   function renderPresets() {
     const grid = $("#theme-presets");
     grid.innerHTML = "";
     let group = null;
-    for (const [key, t] of Object.entries(THEMES)) {
+    const mode = state.theme.mode || nativeMode(state.theme);
+    for (const [key, t0] of Object.entries(THEMES)) {
+      const t = { ...t0, ...variant(key, mode) };
       if (t.group !== group) {
         group = t.group;
         const h = document.createElement("div"); h.className = "preset-group"; h.textContent = group;
@@ -164,8 +233,8 @@
       b.style.color = t.text; b.style.fontFamily = t.font;
       b.textContent = t.name;
       b.onclick = () => {
-        const { group: _g, name: _n, ...colors } = THEMES[key];
-        state.theme = { ...state.theme, ...colors, preset: key }; save(); applyTheme(); renderClock();
+        const m = state.theme.mode || nativeMode(state.theme);
+        state.theme = { ...state.theme, font: THEMES[key].font, ...variant(key, m), preset: key, mode: m }; save(); applyTheme(); renderClock();
       };
       grid.appendChild(b);
     }
@@ -477,7 +546,14 @@
     if (fill) fill.style.width = (state.clock.bar.direction === "drain" ? frac : 1 - frac) * 100 + "%";
 
     const label = { focus: "Focus", short: "Short break", long: "Long break" }[timer.mode];
-    document.title = `${fmt(left)} · ${label}`;
+    document.title = state.behavior.title ? `${fmt(left)} · ${label}` : "Focus timer";
+    drawFavicon(frac, isRunning());
+    // heads-up a minute before the end
+    if (isRunning() && state.behavior.warn && total > 120 && left <= 60 && left > 1 && !timer.warned) {
+      timer.warned = true; save();
+      chime("tick"); toast("1 minute left");
+      notify("1 minute left", label + " ends soon.");
+    }
   }
 
   function renderClockStyles() {
@@ -635,10 +711,12 @@
   }
   function reset() {
     if (strictBlocks("reset")) return;
+    timer.warned = false;
     timer.endAt = null; timer.remaining = state.durations[timer.mode] * 60;
     save(); stopLoop(); renderControls(); renderClock();
   }
   function setMode(mode, autostart = false) {
+    timer.warned = false;
     timer.mode = mode; timer.endAt = null; timer.remaining = state.durations[mode] * 60;
     stopLoop(); save();
     $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
@@ -657,9 +735,7 @@
     const was = timer.mode;
     if (was === "focus") window.dispatchEvent(new CustomEvent("focus-complete", { detail: { minutes: state.durations.focus, task: state.task.trim(), todoId: state.taskTodo || "", leaves, strict: !!state.behavior.strict } }));
     if (state.behavior.chime) chime();
-    if (state.behavior.notify && "Notification" in window && Notification.permission === "granted") {
-      new Notification(was === "focus" ? "Focus session done. Take a break." : "Break's over. Back to focus.");
-    }
+    notify(was === "focus" ? "Focus session done" : "Break's over", was === "focus" ? "Nice work. Take a break." : "Time to focus again.");
     window.dispatchEvent(new Event("session-end"));
     const next = nextMode();
     renderSessions();
@@ -681,6 +757,7 @@
     const b = $("#start-btn");
     b.textContent = isRunning() ? "Pause" : (currentRemaining() < state.durations[timer.mode] * 60 ? "Resume" : "Start");
     b.classList.toggle("running", isRunning());
+    window.dispatchEvent(new CustomEvent("timer-state", { detail: { running: isRunning(), mode: timer.mode } }));
     const lock = strictLocked();
     b.classList.toggle("locked", lock);
     b.title = lock ? "Strict mode: press twice to give up" : "Start / pause (Space)";
@@ -697,19 +774,52 @@
   }
 
   let audioCtx;
-  function chime() {
+  const SOUNDS = {
+    chime:   { type: "sine",     notes: [[660, 0], [880, .25], [990, .5]], len: .8 },
+    bell:    { type: "sine",     notes: [[523.25, 0], [1046.5, 0], [1568, 0], [523.25, 1.1], [1046.5, 1.1]], len: 1.8 },
+    digital: { type: "square",   notes: [[1760, 0], [1760, .16], [1760, .32], [1760, .7], [1760, .86], [1760, 1.02]], len: .1 },
+    soft:    { type: "triangle", notes: [[440, 0], [554.37, .35], [659.25, .7]], len: 1.2 },
+    tick:    { type: "sine",     notes: [[880, 0], [880, .3]], len: .25 },
+  };
+  function chime(kind = state.behavior.sound) {
     try {
+      const snd = SOUNDS[kind] || SOUNDS.chime;
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      [0, 0.25, 0.5].forEach((d, i) => {
+      const vol = Math.max(0.0002, (state.behavior.volume ?? 70) / 100 * (snd.type === "square" ? .08 : .3));
+      const t0 = audioCtx.currentTime + .02;
+      for (const [f, d] of snd.notes) {
         const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        o.type = "sine"; o.frequency.value = [660, 880, 990][i];
-        g.gain.setValueAtTime(0.0001, audioCtx.currentTime + d);
-        g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + d + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + d + 0.8);
+        o.type = snd.type; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + d);
+        g.gain.exponentialRampToValueAtTime(vol, t0 + d + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + snd.len);
         o.connect(g).connect(audioCtx.destination);
-        o.start(audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d + 0.85);
-      });
+        o.start(t0 + d); o.stop(t0 + d + snd.len + .05);
+      }
     } catch { /* audio not available */ }
+  }
+  function notify(title, body) {
+    if (!state.behavior.notify || !("Notification" in window) || Notification.permission !== "granted") return;
+    try { new Notification(title, { body, tag: "focus-timer", icon: favicon.toDataURL?.() }); } catch { /* ignore */ }
+  }
+
+  // Favicon that shows the session's progress as a ring while the timer runs
+  const favicon = document.createElement("canvas");
+  favicon.width = favicon.height = 64;
+  let favLink = null, lastFav = "";
+  function drawFavicon(frac, running) {
+    if (!state.behavior.title) frac = null;
+    const key = frac == null || !running ? "idle" : Math.round(frac * 60) + timer.mode;
+    if (key === lastFav) return;
+    lastFav = key;
+    const c = favicon.getContext("2d"), accent = getComputedStyle(root).getPropertyValue("--accent").trim() || "#e6e2da";
+    c.clearRect(0, 0, 64, 64);
+    c.lineWidth = 8; c.lineCap = "round";
+    c.strokeStyle = "rgba(128,128,128,.35)"; c.beginPath(); c.arc(32, 32, 26, 0, Math.PI * 2); c.stroke();
+    if (key === "idle") { c.fillStyle = accent; c.beginPath(); c.arc(32, 32, 26, -Math.PI / 2, Math.PI / 2); c.fill(); }
+    else { c.strokeStyle = accent; c.beginPath(); c.arc(32, 32, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - frac)); c.stroke(); }
+    if (!favLink) { favLink = document.querySelector("link[rel~=icon]") || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon" })); }
+    favLink.href = favicon.toDataURL("image/png");
   }
 
   // ---------- Panel & inputs ----------
@@ -727,6 +837,7 @@
     $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; setMode(b.dataset.mode); }));
     bindPillDrag();
     $("#settings-btn").onclick = () => openPanel();
+    $("#mode-btn").onclick = () => window.dispatchEvent(new Event("toggle-light"));
     $("#close-panel").onclick = () => openPanel(false);
     $("#fullscreen-btn").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
     $("#sound-btn").onclick = () => { state.bg.muted = !state.bg.muted; save(); applyMute(); };
@@ -834,13 +945,31 @@
     $$("#d-focus, #d-short, #d-long").forEach((el) => { const f = el.onchange; el.onchange = () => { f(); markPreset(); }; });
     markPreset();
 
-    const behMap = { "auto-start": "autoStart", chime: "chime", notify: "notify", strict: "strict", "strict-nudge": "strictNudge" };
+    const behMap = { "auto-start": "autoStart", chime: "chime", notify: "notify", strict: "strict", "strict-nudge": "strictNudge", "alert-warn": "warn", "alert-title": "title" };
+    function askNotify() {
+      const msg = $("#notify-msg");
+      const show = (t, cls = "") => { msg.textContent = t; msg.className = "hint " + cls; msg.hidden = !t; };
+      if (!("Notification" in window)) return show("This browser doesn't support desktop notifications.", "err");
+      if (Notification.permission === "denied") return show("Notifications are blocked for this site. Allow them in your browser's site settings (the icon left of the address), then try again.", "err");
+      if (Notification.permission === "granted") return show("");
+      Notification.requestPermission().then((p) => show(p === "granted" ? "Notifications are on." : "Notifications weren't allowed.", p === "granted" ? "ok" : "err"));
+    }
+    $("#alert-sound").value = state.behavior.sound;
+    $("#alert-sound").onchange = (e) => { state.behavior.sound = e.target.value; save(); chime(); };
+    $("#alert-vol").value = state.behavior.volume;
+    $("#alert-vol").onchange = (e) => { state.behavior.volume = +e.target.value; save(); chime(); };
+    $("#alert-test").onclick = () => {
+      chime();
+      if (state.behavior.notify) { askNotify(); notify("Test alert", "This is how a session-end alert looks."); }
+      toast("Test alert");
+    };
     for (const [id, key] of Object.entries(behMap)) {
       const el = $("#" + id);
       el.checked = state.behavior[key];
       el.onchange = () => {
         state.behavior[key] = el.checked; save();
-        if (key === "notify" && el.checked && "Notification" in window) Notification.requestPermission();
+        if (key === "notify" && el.checked) askNotify();
+        if (key === "title") renderClock();
         if (key === "strict") { $("#strict-nudge-row").classList.toggle("off", !el.checked); renderControls(); }
       };
     }
@@ -864,6 +993,8 @@
       else if (k === "q") fire("next-quote");
       else if (k === "p") fire("music-toggle");
       else if (k === "h") fire("toggle-stats");
+      else if (k === "l") fire("toggle-light");
+      else if (k === "a") fire("toggle-ambient");
       else if (k === "?" || k === "/") fire("toggle-help");
       else if (k === "Escape") { openPanel(false); fire("close-overlays"); }
       else return;

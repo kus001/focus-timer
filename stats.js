@@ -14,7 +14,7 @@
 
   let st;
   try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { st = {}; }
-  st = { log: [], abandoned: 0, range: 7, ...st };
+  st = { log: [], abandoned: 0, range: 7, goal: 2, goalShow: true, goalHit: "", ...st };
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
 
   // Every finished focus session: end time, minutes, task, linked to-do
@@ -23,6 +23,7 @@
     st.log.push({ t: Date.now(), min: d.minutes || 0, task: d.task || "", todo: d.todoId || "", leaves: d.leaves || 0 });
     if (st.log.length > 5000) st.log = st.log.slice(-5000);
     save(); renderBadge(); if (isOpen("stats")) renderStats();
+    setTimeout(renderGoal, 0); // the calendar adds today's minutes in the same event
   });
   window.addEventListener("focus-abandoned", () => { st.abandoned++; save(); });
 
@@ -173,7 +174,7 @@
 
     $(".sheet-body", statsEl).innerHTML = `
       <div class="tiles">
-        <div class="tile"><span>Today</span><b>${fmtMins(sum(1))}</b></div>
+        <div class="tile"><span>Today</span><b>${fmtMins(sum(1))}</b>${st.goal > 0 ? `<small>${Math.min(100, Math.round((sum(1) / (st.goal * 60)) * 100))}% of your ${fmtMins(st.goal * 60)} goal</small>` : ""}</div>
         <div class="tile"><span>This week</span><b>${fmtMins(week)}</b></div>
         <div class="tile"><span>Current streak</span><b>${cur} day${cur === 1 ? "" : "s"}</b><small>${cur && !doneToday ? "Focus today to keep it" : cur ? "Kept today" : "Finish a session to start"}</small></div>
         <div class="tile"><span>Best streak</span><b>${best} day${best === 1 ? "" : "s"}</b></div>
@@ -210,8 +211,8 @@
   // ---------- Keyboard help ----------
   const KEYS = [
     ["Space", "Start or pause"], ["R", "Reset"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],
-    ["F", "Fullscreen"], ["T", "To-do and calendar"], ["H", "Stats"], [",", "Settings"],
-    ["Q", "Next quote"], ["P", "Play or pause music"], ["M", "Background video sound"], ["?", "This list"], ["Esc", "Close"],
+    ["F", "Fullscreen"], ["L", "Light or dark mode"], ["T", "To-do and calendar"], ["H", "Stats"], [",", "Settings"],
+    ["Q", "Next quote"], ["P", "Play or pause music"], ["A", "Ambient sounds"], ["M", "Background video sound"], ["?", "This list"], ["Esc", "Close"],
   ];
   const helpEl = overlay("help", "Keyboard shortcuts");
   helpEl.classList.add("help");
@@ -221,6 +222,71 @@
   $("#help-btn").onclick = toggleHelp;
   window.addEventListener("toggle-help", toggleHelp);
 
-  renderBadge();
-  setInterval(renderBadge, 60000);
+  // ---------- Daily goal ----------
+  function renderGoal() {
+    const el = $("#goal");
+    const goalMin = Math.round((st.goal || 0) * 60);
+    el.hidden = !(goalMin > 0 && st.goalShow);
+    if (goalMin <= 0) return;
+    const done = dayTotals()[ymd(new Date())] || 0;
+    const frac = Math.min(1, done / goalMin);
+    $("#goal-fill").style.strokeDasharray = `${frac * 100} 100`;
+    el.classList.toggle("met", frac >= 1);
+    $("#goal-text").textContent = frac >= 1 ? `Goal reached \u00b7 ${fmtMins(done)} today` : `${fmtMins(done)} of ${fmtMins(goalMin)} today`;
+    const today = ymd(new Date());
+    if (frac >= 1 && st.goalHit !== today) {
+      st.goalHit = today; save();
+      if (done > 0) setTimeout(() => window.toast?.(`Daily goal reached: ${fmtMins(done)} of focus today.`), 1200);
+    }
+  }
+  $("#goal").onclick = toggleStats;
+  const gi = $("#goal-h"), gs = $("#goal-show");
+  gi.value = st.goal; gs.checked = st.goalShow;
+  const setGoal = (v) => { st.goal = Math.max(0, Math.min(16, Math.round((+v || 0) * 2) / 2)); gi.value = st.goal; save(); renderGoal(); };
+  gi.onchange = () => setGoal(gi.value);
+  document.querySelectorAll("[data-goal]").forEach((b) => (b.onclick = () => setGoal(st.goal + +b.dataset.goal)));
+  gs.onchange = () => { st.goalShow = gs.checked; save(); renderGoal(); };
+
+  // ---------- Backup: every focus-timer:* key in one JSON file ----------
+  const PREFIX = "focus-timer:";
+  const status = (t, cls = "") => { const el = $("#backup-status"); el.textContent = t; el.className = "hint " + cls; el.hidden = !t; };
+  $("#backup-export").onclick = () => {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PREFIX)) data[k] = localStorage.getItem(k); }
+    const file = { app: "focus-timer", version: 1, exported: new Date().toISOString(), data };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: `focus-timer-backup-${ymd(new Date())}.json` });
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    status(`Backup saved (${Object.keys(data).length} sections).`, "ok");
+  };
+  let pending = null;
+  $("#backup-import").onclick = () => $("#backup-file").click();
+  $("#backup-file").onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j?.app !== "focus-timer" || typeof j.data !== "object") throw new Error("not ours");
+      const entries = Object.entries(j.data).filter(([k, v]) => k.startsWith(PREFIX) && typeof v === "string");
+      if (!entries.length) throw new Error("empty");
+      for (const [, v] of entries) if (v.startsWith("{") || v.startsWith("[")) JSON.parse(v);
+      pending = entries;
+      const when = j.exported ? new Date(j.exported).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "an unknown date";
+      $("#backup-msg").textContent = `This backup is from ${when}. Importing it replaces your current settings, to-dos and stats on this browser.`;
+      $("#backup-confirm").hidden = false; status("");
+    } catch { pending = null; $("#backup-confirm").hidden = true; status("That file isn't a focus timer backup.", "err"); }
+  };
+  $("#backup-no").onclick = () => { pending = null; $("#backup-confirm").hidden = true; };
+  $("#backup-yes").onclick = () => {
+    if (!pending) return;
+    const old = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PREFIX)) old.push(k); }
+    old.forEach((k) => localStorage.removeItem(k));
+    for (const [k, v] of pending) localStorage.setItem(k, v);
+    location.reload();
+  };
+
+  renderBadge(); renderGoal();
+  setInterval(() => { renderBadge(); renderGoal(); }, 60000);
 })();
