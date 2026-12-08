@@ -7,17 +7,28 @@
   const STORE_KEY = "focus-timer:v1";
 
   // ---------- Presets ----------
+  // "Calm" presets: muted, low-glare palettes. "Vivid" are the original brighter ones.
   const THEMES = {
-    graphite: { name: "Graphite", accent: "#e6e2da", text: "#f2f0ec", bg1: "#141414", bg2: "#2b2a28", font: "Inter" },
-    dusk:     { name: "Dusk",     accent: "#f4a261", text: "#ffffff", bg1: "#1d2b53", bg2: "#7e2553", font: "Inter" },
-    forest:   { name: "Forest",   accent: "#a7c957", text: "#f2f7ee", bg1: "#0b2e1f", bg2: "#386641", font: "Space Grotesk" },
-    ocean:    { name: "Ocean",    accent: "#7ad3ff", text: "#ffffff", bg1: "#03045e", bg2: "#0096c7", font: "Inter" },
-    sakura:   { name: "Sakura",   accent: "#ff8fab", text: "#fff6f8", bg1: "#5c2a4a", bg2: "#e8a0bf", font: "Playfair Display" },
-    mono:     { name: "Mono",     accent: "#ffffff", text: "#ffffff", bg1: "#0d0d0d", bg2: "#3a3a3a", font: "JetBrains Mono" },
-    sunrise:  { name: "Sunrise",  accent: "#ffd166", text: "#2b2118", bg1: "#ffb4a2", bg2: "#ffe5b4", font: "Space Grotesk" },
-    synth:    { name: "Synth",    accent: "#ff4ecd", text: "#e8f7ff", bg1: "#12002b", bg2: "#2d00f7", font: "Bebas Neue" },
-    matcha:   { name: "Matcha",   accent: "#606c38", text: "#283618", bg1: "#dde5b6", bg2: "#fefae0", font: "Inter" },
-    midnight: { name: "Midnight", accent: "#9d8cff", text: "#e6e6ff", bg1: "#0a0a1a", bg2: "#1f1b4d", font: "Inter" },
+    graphite: { group: "Calm", name: "Graphite", accent: "#e6e2da", text: "#f2f0ec", bg1: "#141414", bg2: "#2b2a28", font: "Inter" },
+    fjord:    { group: "Calm", name: "Fjord",    accent: "#8fbcc8", text: "#e4ebef", bg1: "#151c22", bg2: "#2c3b47", font: "Inter" },
+    moss:     { group: "Calm", name: "Moss",     accent: "#a9b78d", text: "#e8ebdf", bg1: "#141813", bg2: "#2d3627", font: "Space Grotesk" },
+    clay:     { group: "Calm", name: "Clay",     accent: "#d6a679", text: "#f0e6da", bg1: "#1b1613", bg2: "#3d2c22", font: "Inter" },
+    tide:     { group: "Calm", name: "Tide",     accent: "#86c1b6", text: "#e2efec", bg1: "#0e191b", bg2: "#1f3b3d", font: "Inter" },
+    rosewood: { group: "Calm", name: "Rosewood", accent: "#dca3a6", text: "#f2e5e5", bg1: "#1a1415", bg2: "#3b2629", font: "Playfair Display" },
+    ink:      { group: "Calm", name: "Ink",      accent: "#a8b9d9", text: "#dfe5ee", bg1: "#0f1217", bg2: "#1e2533", font: "JetBrains Mono" },
+    ember:    { group: "Calm", name: "Ember",    accent: "#e2a06a", text: "#f3ece4", bg1: "#151110", bg2: "#40291d", font: "Space Grotesk" },
+    dune:     { group: "Calm", name: "Dune",     accent: "#9a6a43", text: "#3a3027", bg1: "#efe6d8", bg2: "#ddcdb5", font: "Inter" },
+    paper:    { group: "Calm", name: "Paper",    accent: "#56708c", text: "#2a2c2f", bg1: "#f3f1ec", bg2: "#e2ded6", font: "Playfair Display" },
+    sage:     { group: "Calm", name: "Sage",     accent: "#5f7458", text: "#26301f", bg1: "#e8ece0", bg2: "#ccd5c0", font: "Space Grotesk" },
+    dusk:     { group: "Vivid", name: "Dusk",     accent: "#f4a261", text: "#ffffff", bg1: "#1d2b53", bg2: "#7e2553", font: "Inter" },
+    forest:   { group: "Vivid", name: "Forest",   accent: "#a7c957", text: "#f2f7ee", bg1: "#0b2e1f", bg2: "#386641", font: "Space Grotesk" },
+    ocean:    { group: "Vivid", name: "Ocean",    accent: "#7ad3ff", text: "#ffffff", bg1: "#03045e", bg2: "#0096c7", font: "Inter" },
+    sakura:   { group: "Vivid", name: "Sakura",   accent: "#ff8fab", text: "#fff6f8", bg1: "#5c2a4a", bg2: "#e8a0bf", font: "Playfair Display" },
+    mono:     { group: "Vivid", name: "Mono",     accent: "#ffffff", text: "#ffffff", bg1: "#0d0d0d", bg2: "#3a3a3a", font: "JetBrains Mono" },
+    sunrise:  { group: "Vivid", name: "Sunrise",  accent: "#ffd166", text: "#2b2118", bg1: "#ffb4a2", bg2: "#ffe5b4", font: "Space Grotesk" },
+    synth:    { group: "Vivid", name: "Synth",    accent: "#ff4ecd", text: "#e8f7ff", bg1: "#12002b", bg2: "#2d00f7", font: "Bebas Neue" },
+    matcha:   { group: "Vivid", name: "Matcha",   accent: "#606c38", text: "#283618", bg1: "#dde5b6", bg2: "#fefae0", font: "Inter" },
+    midnight: { group: "Vivid", name: "Midnight", accent: "#9d8cff", text: "#e6e6ff", bg1: "#0a0a1a", bg2: "#1f1b4d", font: "Inter" },
   };
 
   const CLOCK_STYLES = [
@@ -39,8 +50,9 @@
   ];
 
   const DEFAULTS = {
-    theme: { preset: "graphite", ...THEMES.graphite, blur: 14 },
-    clock: { style: "digital", size: 100, seconds: true, progress: true },
+    theme: { preset: "graphite", accent: THEMES.graphite.accent, text: THEMES.graphite.text, bg1: THEMES.graphite.bg1, bg2: THEMES.graphite.bg2, font: THEMES.graphite.font, blur: 14 },
+    clock: { style: "digital", size: 100, seconds: true, progress: true,
+      bar: { style: "line", position: "under", thickness: 4, width: 100, color: "accent", custom: "#ffffff", track: 20, direction: "fill" } },
     bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true },
     scenes: DEFAULT_SCENES,
     durations: { focus: 25, short: 5, long: 15, interval: 4 },
@@ -137,14 +149,23 @@
   function renderPresets() {
     const grid = $("#theme-presets");
     grid.innerHTML = "";
+    let group = null;
     for (const [key, t] of Object.entries(THEMES)) {
+      if (t.group !== group) {
+        group = t.group;
+        const h = document.createElement("div"); h.className = "preset-group"; h.textContent = group;
+        grid.appendChild(h);
+      }
       const b = document.createElement("button");
       b.className = "preset"; b.dataset.preset = key;
       b.style.background = `linear-gradient(135deg, ${t.bg1}, ${t.bg2})`;
       b.style.setProperty("--sw", t.accent);
       b.style.color = t.text; b.style.fontFamily = t.font;
       b.textContent = t.name;
-      b.onclick = () => { state.theme = { ...state.theme, ...THEMES[key], preset: key }; save(); applyTheme(); };
+      b.onclick = () => {
+        const { group: _g, name: _n, ...colors } = THEMES[key];
+        state.theme = { ...state.theme, ...colors, preset: key }; save(); applyTheme(); renderClock();
+      };
       grid.appendChild(b);
     }
   }
@@ -162,7 +183,7 @@
     const payload = {
       v: 1,
       theme: { accent: state.theme.accent, text: state.theme.text, bg1: state.theme.bg1, bg2: state.theme.bg2, font: state.theme.font, blur: state.theme.blur },
-      clock: { style: state.clock.style, size: state.clock.size },
+      clock: { style: state.clock.style, size: state.clock.size, progress: state.clock.progress, bar: state.clock.bar },
       bg: state.bg.type === "gradient" ? { type: "gradient" } : { type: state.bg.type, id: state.bg.id, url: state.bg.url, start: state.bg.start || 0, dim: state.bg.dim },
     };
     return location.origin + location.pathname + "#theme=" + b64encode(payload);
@@ -180,6 +201,8 @@
     if (p.clock) {
       if (CLOCK_STYLES.some((c) => c.id === p.clock.style)) state.clock.style = p.clock.style;
       if (Number.isFinite(p.clock.size)) state.clock.size = Math.max(50, Math.min(160, p.clock.size));
+      if (typeof p.clock.progress === "boolean") state.clock.progress = p.clock.progress;
+      if (p.clock.bar && typeof p.clock.bar === "object") state.clock.bar = sanitizeBar({ ...state.clock.bar, ...p.clock.bar });
     }
     if (p.bg) {
       if (p.bg.type === "youtube" && /^[\w-]{11}$/.test(p.bg.id || "")) setYouTube(p.bg.id, p.bg.start || 0, null, false);
@@ -333,6 +356,49 @@
     return state.clock.seconds ? `${mm}:${pad(r)}` : (h ? `${h}:${pad(m + (r ? 1 : 0))}` : String(Math.ceil(s / 60)));
   }
 
+  // ---------- Progress bar ----------
+  const BAR_STYLES = ["line", "rounded", "segments", "dots", "gradient"];
+  const BAR_POS = ["under", "top", "bottom"];
+  function sanitizeBar(b) {
+    const n = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d);
+    return {
+      style: BAR_STYLES.includes(b.style) ? b.style : "line",
+      position: BAR_POS.includes(b.position) ? b.position : "under",
+      thickness: n(b.thickness, 1, 24, 4),
+      width: n(b.width, 20, 100, 100),
+      color: ["accent", "text", "custom"].includes(b.color) ? b.color : "accent",
+      custom: isHex(b.custom) ? b.custom : "#ffffff",
+      track: n(b.track, 0, 60, 20),
+      direction: b.direction === "drain" ? "drain" : "fill",
+    };
+  }
+  function buildBar() {
+    $("#pbar")?.remove();
+    const st = state.clock.style, b = (state.clock.bar = sanitizeBar(state.clock.bar || {}));
+    if (!state.clock.progress) return;
+    if (b.position === "under" && (st === "ring" || st === "analog")) return; // those styles show progress themselves
+    const el = document.createElement("div");
+    el.id = "pbar";
+    el.className = `pbar pbar-${b.style} pbar-${b.position}`;
+    el.innerHTML = "<i></i>";
+    const color = b.color === "custom" ? b.custom : b.color === "text" ? "var(--text)" : "var(--accent)";
+    el.style.setProperty("--pb-h", b.thickness + "px");
+    el.style.setProperty("--pb-w", b.width + "%");
+    el.style.setProperty("--pb-color", color);
+    el.style.setProperty("--pb-track", b.track / 100);
+    (b.position === "under" ? $("#clock") : document.body).appendChild(el);
+  }
+  function renderBarSettings() {
+    const b = (state.clock.bar = sanitizeBar(state.clock.bar || {}));
+    $("#clock-progress").checked = state.clock.progress;
+    $("#pb-style").value = b.style; $("#pb-pos").value = b.position;
+    $("#pb-h").value = b.thickness; $("#pb-w").value = b.width;
+    $("#pb-color").value = b.color; $("#pb-custom").value = b.custom; $("#pb-custom").disabled = b.color !== "custom";
+    $("#pb-track").value = b.track; $("#pb-dir").value = b.direction;
+    $("#pb-options").classList.toggle("off", !state.clock.progress);
+    $("#pb-w").disabled = b.position !== "under";
+  }
+
   let builtStyle = null;
   function buildClock() {
     const c = $("#clock");
@@ -348,7 +414,7 @@
     } else {
       c.innerHTML = `<div class="time"></div>`;
     }
-    if (state.clock.progress && st !== "ring" && st !== "analog") c.insertAdjacentHTML("beforeend", `<div class="bar"><i></i></div>`);
+    buildBar();
     renderClock();
   }
 
@@ -377,8 +443,8 @@
       $(".wedge", c).style.opacity = .55;
       $(".hand", c).style.transform = `rotate(${frac * 360}deg)`;
     }
-    const bar = $(".bar i", c);
-    if (bar) bar.style.width = (1 - frac) * 100 + "%";
+    const fill = $("#pbar i");
+    if (fill) fill.style.width = (state.clock.bar.direction === "drain" ? frac : 1 - frac) * 100 + "%";
 
     const label = { focus: "Focus", short: "Short break", long: "Long break" }[timer.mode];
     document.title = `${fmt(left)} · ${label}`;
@@ -396,7 +462,7 @@
     }
     $("#clock-size").value = state.clock.size;
     $("#clock-seconds").checked = state.clock.seconds;
-    $("#clock-progress").checked = state.clock.progress;
+    renderBarSettings();
   }
 
   // ---------- Draggable liquid glass pill ----------
@@ -594,7 +660,14 @@
     // Clock tab
     $("#clock-size").oninput = (e) => { state.clock.size = +e.target.value; root.style.setProperty("--clock-scale", state.clock.size / 100); save(); };
     $("#clock-seconds").onchange = (e) => { state.clock.seconds = e.target.checked; save(); renderClock(); };
-    $("#clock-progress").onchange = (e) => { state.clock.progress = e.target.checked; save(); buildClock(); };
+    $("#clock-progress").onchange = (e) => { state.clock.progress = e.target.checked; save(); renderBarSettings(); buildClock(); };
+    const barInputs = { "pb-style": "style", "pb-pos": "position", "pb-h": "thickness", "pb-w": "width", "pb-color": "color", "pb-custom": "custom", "pb-track": "track", "pb-dir": "direction" };
+    for (const [id, key] of Object.entries(barInputs)) {
+      $("#" + id).addEventListener("input", (e) => {
+        state.clock.bar[key] = e.target.type === "range" ? +e.target.value : e.target.value;
+        save(); renderBarSettings(); buildBar(); renderClock();
+      });
+    }
 
     // Background tab
     $("#yt-add").onclick = () => {

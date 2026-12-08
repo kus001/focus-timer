@@ -424,3 +424,27 @@ body.light .todo-form input[type=date] { color-scheme: light; }
 .modes { border-color: rgba(255,255,255,.08); }
 /* light themes keep the same refinements */
 body.light .widget { background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.06); }
+
+/* ---------- Theme groups ---------- */
+.preset-group { grid-column: 1 / -1; font-size: 12px; opacity: .5; margin: 6px 0 -2px; }
+.preset-group:first-child { margin-top: 0; }
+
+/* ---------- Progress bar (customizable) ---------- */
+.clock .bar { display: none; }
+.pbar { --pb-h: 4px; --pb-w: 100%; --pb-color: var(--accent); --pb-track: .2;
+  position: relative; height: var(--pb-h); width: var(--pb-w); overflow: hidden; }
+.pbar::before { content: ""; position: absolute; inset: 0; background: var(--text); opacity: var(--pb-track); }
+.pbar i { position: relative; display: block; height: 100%; width: 0; background: var(--pb-color); transition: width .9s linear; }
+.pbar-under { margin: 18px auto 0; }
+.pbar-top, .pbar-bottom { position: fixed; left: 0; right: 0; width: 100% !important; z-index: 4; }
+.pbar-top { top: 0; } .pbar-bottom { bottom: 0; }
+.pbar-line, .pbar-line i { border-radius: 0; }
+.pbar-rounded, .pbar-rounded i, .pbar-gradient, .pbar-gradient i { border-radius: 999px; }
+.pbar-top.pbar-rounded, .pbar-bottom.pbar-rounded { border-radius: 0; }
+.pbar-segments { -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(4% - 3px), transparent calc(4% - 3px) 4%); mask: repeating-linear-gradient(90deg, #000 0 calc(4% - 3px), transparent calc(4% - 3px) 4%); }
+.pbar-dots { -webkit-mask: radial-gradient(circle at center, #000 calc(var(--pb-h) / 2 - .5px), transparent calc(var(--pb-h) / 2)) 0 0 / calc(var(--pb-h) * 2) 100% repeat-x;
+  mask: radial-gradient(circle at center, #000 calc(var(--pb-h) / 2 - .5px), transparent calc(var(--pb-h) / 2)) 0 0 / calc(var(--pb-h) * 2) 100% repeat-x; }
+.pbar-gradient i { background: linear-gradient(90deg, transparent, var(--pb-color)); }
+#pb-options.off { opacity: .4; pointer-events: none; }
+.row select:disabled, .row input:disabled { opacity: .4; }
+body.light .ctrl.primary.running { background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.18); }

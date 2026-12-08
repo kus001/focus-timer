@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@300;500;700&family=Playfair+Display:wght@400;700&family=Space+Grotesk:wght@300;500;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=17" />
 </head>
 <body>
   <!-- Background layers -->
@@ -146,7 +146,44 @@
       <div id="clock-styles" class="style-grid"></div>
       <label class="row">Size <input type="range" id="clock-size" min="50" max="160" /></label>
       <label class="row">Show seconds <input type="checkbox" id="clock-seconds" /></label>
+
+      <h3>Progress bar</h3>
       <label class="row">Show progress bar <input type="checkbox" id="clock-progress" /></label>
+      <div id="pb-options">
+        <label class="row">Style
+          <select id="pb-style">
+            <option value="line">Line</option>
+            <option value="rounded">Rounded</option>
+            <option value="segments">Segments</option>
+            <option value="dots">Dots</option>
+            <option value="gradient">Fade</option>
+          </select>
+        </label>
+        <label class="row">Position
+          <select id="pb-pos">
+            <option value="under">Under the time</option>
+            <option value="top">Top edge of screen</option>
+            <option value="bottom">Bottom edge of screen</option>
+          </select>
+        </label>
+        <label class="row">Thickness <input type="range" id="pb-h" min="1" max="24" /></label>
+        <label class="row">Width <input type="range" id="pb-w" min="20" max="100" /></label>
+        <label class="row">Color
+          <select id="pb-color">
+            <option value="accent">Theme accent</option>
+            <option value="text">Text color</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label class="row">Custom color <input type="color" id="pb-custom" /></label>
+        <label class="row">Track visibility <input type="range" id="pb-track" min="0" max="60" /></label>
+        <label class="row">Direction
+          <select id="pb-dir">
+            <option value="fill">Fills up</option>
+            <option value="drain">Drains down</option>
+          </select>
+        </label>
+      </div>
     </div>
 
     <div class="tab-body" data-body="background" hidden>
@@ -196,8 +233,8 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=16"></script>
-  <script src="app.js?v=16"></script>
-  <script src="widgets.js?v=16"></script>
+  <script src="icons.js?v=17"></script>
+  <script src="app.js?v=17"></script>
+  <script src="widgets.js?v=17"></script>
 </body>
 </html>
