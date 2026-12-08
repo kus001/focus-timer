@@ -209,6 +209,7 @@
     $("#c-font").value = t.font; $("#c-blur").value = t.blur;
     requestAnimationFrame(() => placePill());
     $$(".preset").forEach((p) => p.classList.toggle("active", p.dataset.preset === t.preset));
+    if (builtStyle) drawFavicon(isRunning() ? currentRemaining() / (state.durations[timer.mode] * 60) : null, isRunning());
     const lightNow = nativeMode(t) === "light";
     const mb = $("#mode-btn");
     if (mb) { mb.innerHTML = icon(lightNow ? "moon" : "sun"); mb.title = lightNow ? "Dark mode (L)" : "Light mode (L)"; }
@@ -809,16 +810,26 @@
   let favLink = null, lastFav = "";
   function drawFavicon(frac, running) {
     if (!state.behavior.title) frac = null;
-    const key = frac == null || !running ? "idle" : Math.round(frac * 60) + timer.mode;
+    const t = state.theme, accent = t.accent, bg = t.bg1;
+    const key = (frac == null || !running ? "idle" : Math.round(frac * 60) + timer.mode) + accent + bg;
     if (key === lastFav) return;
     lastFav = key;
-    const c = favicon.getContext("2d"), accent = getComputedStyle(root).getPropertyValue("--accent").trim() || "#e6e2da";
+    const c = favicon.getContext("2d");
     c.clearRect(0, 0, 64, 64);
-    c.lineWidth = 8; c.lineCap = "round";
-    c.strokeStyle = "rgba(128,128,128,.35)"; c.beginPath(); c.arc(32, 32, 26, 0, Math.PI * 2); c.stroke();
-    if (key === "idle") { c.fillStyle = accent; c.beginPath(); c.arc(32, 32, 26, -Math.PI / 2, Math.PI / 2); c.fill(); }
-    else { c.strokeStyle = accent; c.beginPath(); c.arc(32, 32, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - frac)); c.stroke(); }
-    if (!favLink) { favLink = document.querySelector("link[rel~=icon]") || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon" })); }
+    // theme background tile so the accent always has contrast in the browser tab
+    c.fillStyle = bg; c.beginPath();
+    if (c.roundRect) c.roundRect(0, 0, 64, 64, 16); else c.rect(0, 0, 64, 64);
+    c.fill();
+    c.lineWidth = 7; c.lineCap = "round";
+    if (key.startsWith("idle")) { // same mark as the logo: a ring with its right half filled
+      c.strokeStyle = accent; c.beginPath(); c.arc(32, 32, 19, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = accent; c.beginPath(); c.arc(32, 32, 19, -Math.PI / 2, Math.PI / 2); c.fill();
+    } else { // progress ring: time remaining
+      c.globalAlpha = 0.3; c.strokeStyle = accent; c.beginPath(); c.arc(32, 32, 20, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1;
+      c.strokeStyle = accent; c.beginPath(); c.arc(32, 32, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - frac)); c.stroke();
+    }
+    if (!favLink) favLink = document.querySelector("link[rel~=icon]") || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon" }));
+    favLink.type = "image/png";
     favLink.href = favicon.toDataURL("image/png");
   }
 
