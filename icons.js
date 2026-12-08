@@ -10,6 +10,7 @@
     skip: '<path d="M6 6l8 6-8 6z"/><path d="M18 6v12"/>',
     chevron: '<path d="M9 6l6 6-6 6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     play: '<path d="M8 5.5l10 6.5-10 6.5z"/>',
     calendar: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
