@@ -35,12 +35,12 @@
   let x;
   try { x = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { x = {}; }
   x = {
-    show: true, every: "session", style: "card", size: 16, width: 320, opacity: 80, align: "center",
-    author: true, builtin: true, custom: "", pos: null, index: 0, side: "right",
+    show: true, every: "session", style: "condensed", size: 24, width: 300, opacity: 60, align: "right",
+    author: false, builtin: true, custom: "", pos: null, index: 0, side: "right",
     ui: { brand: true, task: true, dots: true, zen: true, opacity: 100 },
     ...x,
   };
-  if (!x.squareMigrated) { x.style = "card"; x.width = 320; x.squareMigrated = true; }
+  if (!x.condensedMigrated) { x.style = "condensed"; x.size = 24; x.width = 300; x.align = "right"; x.author = false; x.opacity = 60; x.condensedMigrated = true; }
   if (!x.sideMigrated) { x.pos = null; x.sideMigrated = true; } // move existing users to the new beside-the-timer spot once
   x.ui = { brand: true, task: true, dots: true, zen: true, opacity: 100, ...(x.ui || {}) };
   const save = () => localStorage.setItem(KEY, JSON.stringify(x));
@@ -60,16 +60,13 @@
     if (!x.show) return;
     const list = pool();
     const [text, who] = list[((x.index % list.length) + list.length) % list.length];
-    $("#quote-text").textContent = text;
+    $("#quote-text").textContent = x.style === "condensed" ? `\u201C${text}\u201D` : text;
     const cap = $("#quote-author");
     cap.textContent = who ? who : "";
     cap.hidden = !x.author || !who;
     box.className = "quote quote-" + x.style;
     box.style.setProperty("--q-size", x.size + "px");
-    // size the block so the text wraps into a roughly square shape
-    const chars = text.length + (who && x.author ? who.length * 0.6 : 0);
-    const side = Math.round(x.size * Math.sqrt(0.62 * chars * 1.6)) + 8;
-    box.style.setProperty("--q-width", Math.max(150, Math.min(x.width, side)) + "px");
+    box.style.setProperty("--q-width", x.width + "px");
     box.style.opacity = x.opacity / 100;
     box.style.textAlign = x.align;
     placeQuote();
@@ -86,8 +83,19 @@
   }
 
   // Position is stored as the card's center in % of the window, so it survives resizing.
+  // shrink the box to the widest wrapped line so alignment hugs the text
+  function shrinkToText() {
+    box.style.width = "";
+    const r = document.createRange();
+    r.selectNodeContents($("#quote-text"));
+    const rects = [...r.getClientRects()];
+    if (!rects.length) return;
+    const widest = Math.max(...rects.map((q) => q.width));
+    const cs = getComputedStyle(box);
+    box.style.width = Math.ceil(widest + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) + 1 + "px";
+  }
   function placeQuote() {
-    box.style.maxWidth = "";
+    box.style.maxWidth = ""; box.style.width = "";
     let p = x.pos;
     if (!p) {
       // default: beside the timer (left or right), vertically centered on the clock
@@ -99,6 +107,7 @@
       if (gap >= 220) {
         const maxW = Math.min(parseFloat(box.style.getPropertyValue("--q-width")) || x.width, gap - 48);
         box.style.maxWidth = maxW + "px";
+        shrinkToText();
         const qw = box.offsetWidth, offset = Math.min(72, Math.max(32, gap * 0.12));
         const cx = x.side === "left" ? clock.left - offset - qw / 2 : clock.right + offset + qw / 2;
         p = { x: (cx / innerWidth) * 100, y: ((clock.top + clock.height / 2) / innerHeight) * 100 };
@@ -107,6 +116,7 @@
         p = { x: ((r.left + r.width / 2) / innerWidth) * 100, y: ((r.bottom + 70) / innerHeight) * 100 };
       }
     }
+    if (x.pos) shrinkToText();
     const w = box.offsetWidth, h = box.offsetHeight;
     const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
     const cy = Math.max(h / 2 + 8, Math.min(innerHeight - h / 2 - 8, (p.y / 100) * innerHeight));
