@@ -1325,12 +1325,11 @@ body.light .q-set.on { border-color: color-mix(in srgb, var(--accent) 60%, trans
 /* ---------- Live gradients ---------- */
 .bg-live { background: var(--live-base, #000); overflow: hidden; opacity: 0; transition: opacity 1.2s; pointer-events: none; }
 .bg-live.on { opacity: 1; }
-.live-swirl { position: absolute; inset: -25%; filter: blur(var(--live-blur, 0px)); animation: live-swirl calc(140s * var(--live-speed, 1)) linear infinite; }
+.live-swirl { position: absolute; inset: -25%; animation: live-swirl calc(140s * var(--live-speed, 1)) linear infinite; }
 .live-swirl i {
   position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s);
   margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); border-radius: 50%;
-  --a: calc(48% - 18% * var(--live-soft, 1)); --b: calc(56% + 14% * var(--live-soft, 1));
-  background: radial-gradient(circle, var(--c) 0%, var(--c) calc(var(--a) - 30% * var(--live-soft, 1)), color-mix(in srgb, var(--c) 60%, transparent) var(--a), color-mix(in srgb, var(--c) 18%, transparent) calc((var(--a) + var(--b)) / 2 + 4% * var(--live-soft, 1)), transparent var(--b));
+  background: radial-gradient(circle, var(--c) 0%, color-mix(in srgb, var(--c) 60%, transparent) 30%, color-mix(in srgb, var(--c) 18%, transparent) 52%, transparent 70%);
   mix-blend-mode: screen; will-change: transform;
   animation: live-a calc(26s * var(--live-speed, 1)) ease-in-out infinite alternate;
 }
