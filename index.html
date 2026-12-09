@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..800&family=Playfair+Display:wght@400..900&family=Space+Grotesk:wght@300..700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=54" />
+  <link rel="stylesheet" href="style.css?v=55" />
 </head>
 <body>
   <!-- Background layers -->
@@ -104,7 +104,7 @@
       </header>
       <div class="w-body">
         <form id="todo-form" class="todo-form" autocomplete="off">
-          <input id="todo-new" type="text" placeholder="Add a task…" maxlength="140" />
+          <input id="todo-new" type="text" placeholder="Add a task… (#subject)" maxlength="140" />
           <input id="todo-date" type="date" title="Due date (optional)" />
           <button type="submit" class="add-btn" title="Add" data-icon="plus"></button>
         </form>
@@ -306,6 +306,7 @@
       <p class="hint adv">Focus sessions before a long break. Changes apply right away unless that timer is running.</p>
       <h3>Behavior</h3>
       <label class="row">Auto-start next session <input type="checkbox" id="auto-start" /></label>
+      <label class="row adv">Ask for a quick note after each focus session <input type="checkbox" id="note-ask" /></label>
       <h3>Daily goal</h3>
       <div class="row">Hours of focus a day <span class="stepper"><button data-goal="-0.5" title="Less" data-icon="minus"></button><input type="number" id="goal-h" min="0" max="16" step="0.5" /><button data-goal="0.5" title="More" data-icon="plus"></button></span></div>
       <label class="row adv">Show goal under the timer <input type="checkbox" id="goal-show" /></label>
@@ -411,12 +412,12 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=54"></script>
-  <script src="app.js?v=54"></script>
-  <script src="widgets.js?v=54"></script>
-  <script src="extras.js?v=54"></script>
-  <script src="music.js?v=54"></script>
-  <script src="stats.js?v=54"></script>
-  <script src="ambient.js?v=54"></script>
+  <script src="icons.js?v=55"></script>
+  <script src="app.js?v=55"></script>
+  <script src="widgets.js?v=55"></script>
+  <script src="extras.js?v=55"></script>
+  <script src="music.js?v=55"></script>
+  <script src="stats.js?v=55"></script>
+  <script src="ambient.js?v=55"></script>
 </body>
 </html>
