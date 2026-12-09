@@ -1172,3 +1172,32 @@ body.light .keys li { border-bottom-color: rgba(0,0,0,.07); }
 body.light kbd { background: #fff; border-color: rgba(0,0,0,.14); color: #23211e; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
 body.light .chart-tip { background: #23211e; color: #f6f4ef; }
 body.light .sheet { background: color-mix(in srgb, var(--sheet-bg) 95%, transparent) !important; }
+
+/* ---- Light themes: settings panel (and the small popovers) become milky light glass with dark text ---- */
+body.light .panel, body.light .mixer, body.light .task-menu {
+  background: color-mix(in srgb, color-mix(in srgb, var(--accent) 5%, #fbfaf7) 86%, transparent) !important;
+  border-color: color-mix(in srgb, var(--accent) 16%, rgba(0,0,0,.08)) !important; color: #23211e;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 24px 60px -20px rgba(40,30,20,.28) !important;
+}
+body.light .panel .icon-btn, body.light .mixer .icon-btn { background: rgba(0,0,0,.05); border-color: rgba(0,0,0,.08); color: #23211e; }
+body.light .panel .tabs { background: rgba(0,0,0,.04); border-color: rgba(0,0,0,.06); }
+body.light .panel .tab { color: #23211e; }
+body.light .panel .tab.active { background: #fff !important; box-shadow: 0 1px 3px rgba(0,0,0,.12), inset 0 0 0 1px rgba(0,0,0,.04); }
+body.light .set-mode { background: rgba(0,0,0,.045); }
+body.light .set-mode button.active { background: color-mix(in srgb, var(--accent) 16%, #fff); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+body.light .panel .btn, body.light .mixer .btn { background: rgba(255,255,255,.7); border-color: rgba(0,0,0,.12); color: #23211e; }
+body.light .panel .btn:hover, body.light .mixer .btn:hover { background: #fff; }
+body.light .panel .btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+body.light .panel .text, body.light .panel .row input[type=number], body.light .panel .row select, body.light .panel .stepper button {
+  background: rgba(255,255,255,.75); border-color: rgba(0,0,0,.13); color: #23211e; }
+body.light .panel .text::placeholder { color: rgba(35,33,30,.42); }
+body.light .panel .stepper button:hover { background: #fff; }
+body.light .panel .hint { opacity: .68; }
+body.light .panel .hint.err { color: #b3261e; }
+body.light .panel .hint.ok { color: #1e7a45; }
+body.light .panel .style-opt { background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.1); color: #23211e; }
+body.light .panel .preset.active { border-color: #23211e; }
+body.light .logo-pick button.active { color: color-mix(in srgb, var(--accent) 80%, #000); }
+body.light .panel .link-btn { color: color-mix(in srgb, var(--accent) 80%, #000); }
+body.light .panel .row select option { background: #fff; color: #23211e; }
+body.light .panel .scene span { color: #fff; }
