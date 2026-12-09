@@ -715,20 +715,62 @@
     pill.style.setProperty("--x", x + "px");
     pill.style.setProperty("--w", w + "px");
   }
-  function placePill() { /* kept for callers; nothing to do when not dragging */ }
+  // The active mode always sits under a raised, clear glass lens (bigger than the bar).
+  // Drag the lens to another mode, or click a mode, and it glides there.
+  let pillDragging = false;
+  const navEl = () => $("#modes");
+  const modeBtns = () => $$(".mode", navEl());
+  function prepLens() {
+    const spans = $$("#lens span");
+    modeBtns().forEach((b, i) => {
+      const sp = spans[i]; if (!sp) return;
+      sp.style.width = b.offsetWidth + "px"; sp.style.padding = "0"; sp.style.textAlign = "center";
+      sp.style.fontSize = getComputedStyle(b).fontSize;
+    });
+    $("#lens").style.paddingLeft = modeBtns()[0].offsetLeft + "px";
+  }
+  // put the lens centered at `center` (px inside the bar); real labels under it are hidden,
+  // the magnified copy inside the lens takes their place
+  function lensTo(center) {
+    const b = modeBtns();
+    if (!b.length || !b[0].offsetWidth) return;
+    let w = b[0].offsetWidth;
+    for (let i = 0; i < b.length - 1; i++) {
+      const c1 = b[i].offsetLeft + b[i].offsetWidth / 2, c2 = b[i + 1].offsetLeft + b[i + 1].offsetWidth / 2;
+      if (center <= c1) { w = b[i].offsetWidth; break; }
+      if (center <= c2) { const t = (center - c1) / (c2 - c1); w = b[i].offsetWidth + (b[i + 1].offsetWidth - b[i].offsetWidth) * t; break; }
+      w = b[i + 1].offsetWidth;
+    }
+    const first = b[0], last = b[b.length - 1];
+    const x = Math.max(first.offsetLeft - 4, Math.min(last.offsetLeft + last.offsetWidth - w + 4, center - w / 2));
+    setPill(x, w);
+    const L = x - 6, R = x + w + 6;
+    b.forEach((btn) => {
+      const l = L - btn.offsetLeft, r = R - btn.offsetLeft;
+      btn.style.webkitMaskImage = btn.style.maskImage =
+        `linear-gradient(90deg, #000 ${l}px, transparent ${l}px, transparent ${r}px, #000 ${r}px)`;
+    });
+  }
+  function placePill() {
+    if (pillDragging) return;
+    const act = $(".mode.active", navEl());
+    if (!act) return;
+    prepLens();
+    lensTo(act.offsetLeft + act.offsetWidth / 2);
+  }
+  addEventListener("resize", () => placePill());
+  document.fonts?.ready.then(() => placePill());
+
   function bindPillDrag() {
-    const nav = $("#modes");
-    $("#lens").innerHTML = $$(".mode", nav).map((b) => `<span>${b.textContent}</span>`).join("");
+    const nav = navEl();
+    $("#lens").innerHTML = modeBtns().map((b) => `<span>${b.textContent}</span>`).join("");
+    nav.classList.add("glass-ready");
     let drag = null;
-    const btns = () => $$(".mode", nav);
     nav.addEventListener("pointerdown", (e) => {
       const act = e.target.closest(".mode.active");
       if (!act || e.button > 0) return;
-      clearTimeout(snapTimer); nav.classList.remove("snapping");
       drag = { startX: e.clientX, x0: act.offsetLeft, w0: act.offsetWidth, moved: false, id: e.pointerId };
-      const lensSpans = $$("#lens span");
-      $$(".mode", nav).forEach((b, i) => { if (lensSpans[i]) { lensSpans[i].style.width = b.offsetWidth + "px"; lensSpans[i].style.padding = "0"; lensSpans[i].style.textAlign = "center"; lensSpans[i].style.fontWeight = getComputedStyle(b).fontWeight; lensSpans[i].style.fontSize = getComputedStyle(b).fontSize; } });
-      $("#lens").style.paddingLeft = btns()[0].offsetLeft + "px";
+      prepLens();
       nav.setPointerCapture(e.pointerId);
     });
     nav.addEventListener("pointermove", (e) => {
@@ -736,45 +778,22 @@
       const z = nav.getBoundingClientRect().width / (nav.offsetWidth || 1) || 1; // CSS zoom on big screens
       const dx = (e.clientX - drag.startX) / z;
       if (!drag.moved && Math.abs(dx) < 4) return;
-      const b = btns();
-      const center = drag.x0 + dx + drag.w0 / 2;
-      let w = b[0].offsetWidth;
-      for (let i = 0; i < b.length - 1; i++) {
-        const c1 = b[i].offsetLeft + b[i].offsetWidth / 2, c2 = b[i + 1].offsetLeft + b[i + 1].offsetWidth / 2;
-        if (center <= c1) { w = b[i].offsetWidth; break; }
-        if (center <= c2) { const t = (center - c1) / (c2 - c1); w = b[i].offsetWidth + (b[i + 1].offsetWidth - b[i].offsetWidth) * t; break; }
-        w = b[i + 1].offsetWidth;
-      }
-      const first = b[0], last = b[b.length - 1];
-      const x = Math.max(first.offsetLeft - 4, Math.min(last.offsetLeft + last.offsetWidth - w + 4, center - w / 2));
-      setPill(x, w);
-      const L = x - 10, R = x + w + 10;
-      b.forEach((btn) => {
-        const l = L - btn.offsetLeft, r = R - btn.offsetLeft;
-        btn.style.webkitMaskImage = btn.style.maskImage =
-          `linear-gradient(90deg, #000 ${l}px, transparent ${l}px, transparent ${r}px, #000 ${r}px)`;
-      });
-      if (!drag.moved) { drag.moved = true; nav.classList.add("dragging"); }
+      if (!drag.moved) { drag.moved = true; pillDragging = true; nav.classList.add("dragging"); }
+      lensTo(drag.x0 + dx + drag.w0 / 2);
     });
     const end = (e) => {
       if (!drag || e.pointerId !== drag.id) return;
       const moved = drag.moved;
-      drag = null;
+      drag = null; pillDragging = false;
+      nav.classList.remove("dragging");
       if (!moved) return;
       suppressClick = true; setTimeout(() => (suppressClick = false), 0);
       const pill = pillEl();
       const center = parseFloat(pill.style.getPropertyValue("--x")) + parseFloat(pill.style.getPropertyValue("--w")) / 2;
       let best = null, bestD = Infinity;
-      for (const b of btns()) { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - center); if (d < bestD) { bestD = d; best = b; } }
-      btns().forEach((btn) => (btn.style.webkitMaskImage = btn.style.maskImage = ""));
-      nav.classList.remove("dragging");
-      nav.classList.add("snapping");
-      if (best.dataset.mode !== timer.mode) {
-        if (strictBlocks("switch modes")) best = btns().find((b) => b.dataset.mode === timer.mode) || best;
-        else setMode(best.dataset.mode);
-      }
-      setPill(best.offsetLeft, best.offsetWidth);
-      snapTimer = setTimeout(() => nav.classList.remove("snapping"), 480);
+      for (const b of modeBtns()) { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - center); if (d < bestD) { bestD = d; best = b; } }
+      if (best.dataset.mode !== timer.mode && !strictBlocks("switch modes")) setMode(best.dataset.mode);
+      placePill();
     };
     nav.addEventListener("pointerup", end);
     nav.addEventListener("pointercancel", end);
