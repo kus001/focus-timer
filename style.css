@@ -196,7 +196,7 @@ input, select { font: inherit; }
 .style-analog .hub { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--accent); }
 .style-analog .time { font-size: calc(1.6rem * var(--clock-scale)); margin-top: 16px; font-weight: 600; opacity: .9; }
 
-.style-words .time { font-family: "Playfair Display", serif; font-size: calc(3.4rem * var(--clock-scale)); font-weight: 400; max-width: 80vw; line-height: 1.15; }
+.style-words .time { font-family: "Manrope", var(--font), sans-serif; font-size: calc(3.4rem * var(--clock-scale)); font-weight: 300; letter-spacing: -0.01em; max-width: 80vw; line-height: 1.15; }
 .style-words .time b { color: var(--accent); font-weight: 700; }
 
 /* ---------- Panel ---------- */
@@ -473,7 +473,7 @@ body.light .ctrl.primary.running { background: rgba(0,0,0,.06); border-color: rg
 .quote-plain:hover { background: rgba(255,255,255,.04); }
 .quote-card { padding: 14px 18px; border-radius: 12px; background: rgba(16,16,18,.55); border: 1px solid rgba(255,255,255,.08);
   backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur)); box-shadow: 0 16px 32px -18px rgba(0,0,0,.6); }
-.quote-serif { font-family: "Playfair Display", Georgia, serif; font-style: italic; padding: 6px 10px; text-shadow: 0 1px 12px rgba(0,0,0,.3); }
+.quote-serif { font-family: Georgia, "Times New Roman", serif; font-style: italic; padding: 6px 10px; text-shadow: 0 1px 12px rgba(0,0,0,.3); }
 .quote-serif figcaption { font-family: Inter, sans-serif; font-style: normal; }
 .quote-mono { font-family: "JetBrains Mono", monospace; font-size: calc(var(--q-size) * .88); padding: 6px 10px; }
 body.light .quote-plain, body.light .quote-serif { text-shadow: none; }
@@ -1310,3 +1310,47 @@ body.light .ml-row:hover { background: rgba(0,0,0,.05); }
 .q-set.on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 body.light .q-set { border-color: rgba(0,0,0,.12); background: rgba(255,255,255,.6); }
 body.light .q-set.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, #fff); }
+
+/* Lap button: sits outside the centered trio so Reset / Start / Skip stay centered */
+.controls { position: relative; }
+#lap-btn { position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%); }
+#lap-btn:active { transform: translateY(-50%) scale(.96); }
+#lap-btn[hidden] { display: none; }
+@media (max-width: 520px) {
+  #lap-btn { position: static; transform: none; }
+  #lap-btn:active { transform: scale(.96); }
+  .controls:has(#lap-btn:not([hidden])) .ctrl.primary { min-width: 120px; padding-left: 30px; padding-right: 30px; }
+}
+
+/* ---------- Live gradients ---------- */
+.bg-live { background: var(--live-base, #000); overflow: hidden; opacity: 0; transition: opacity 1.2s; pointer-events: none; }
+.bg-live.on { opacity: 1; }
+.live-swirl { position: absolute; inset: -25%; animation: live-swirl calc(140s * var(--live-speed, 1)) linear infinite; }
+.live-swirl i {
+  position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0%, color-mix(in srgb, var(--c) 60%, transparent) 30%, color-mix(in srgb, var(--c) 18%, transparent) 52%, transparent 70%);
+  mix-blend-mode: screen; will-change: transform;
+  animation: live-a calc(26s * var(--live-speed, 1)) ease-in-out infinite alternate;
+}
+body.light .live-swirl i { mix-blend-mode: multiply; }
+.live-swirl i:nth-child(2) { animation-name: live-b; animation-duration: calc(31s * var(--live-speed, 1)); }
+.live-swirl i:nth-child(3) { animation-name: live-c; animation-duration: calc(23s * var(--live-speed, 1)); }
+.live-swirl i:nth-child(4) { animation-name: live-d; animation-duration: calc(35s * var(--live-speed, 1)); }
+.live-swirl i:nth-child(5) { animation-name: live-e; animation-duration: calc(19s * var(--live-speed, 1)); }
+@keyframes live-swirl { to { transform: rotate(360deg); } }
+@keyframes live-a { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(14vmax, 9vmax) scale(1.2, .9); } 100% { transform: translate(22vmax, -6vmax) scale(.9, 1.15); } }
+@keyframes live-b { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-18vmax, 12vmax) scale(.85, 1.1); } 100% { transform: translate(-8vmax, 24vmax) scale(1.2); } }
+@keyframes live-c { 0% { transform: translate(0, 0) scale(1.1); } 50% { transform: translate(-12vmax, -16vmax) scale(.9, 1.2); } 100% { transform: translate(10vmax, -20vmax) scale(1.25, .95); } }
+@keyframes live-d { 0% { transform: translate(0, 0) scale(.95); } 50% { transform: translate(20vmax, -10vmax) scale(1.15, .9); } 100% { transform: translate(6vmax, -22vmax) scale(1.05); } }
+@keyframes live-e { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(10vmax, 14vmax) scale(1.3, 1); } 100% { transform: translate(-14vmax, 6vmax) scale(.8, 1.1); } }
+body.live-bg.light .bg-dim { background: #fff; }
+body.live-bg .bg-gradient { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .live-swirl, .live-swirl i { animation: none; } }
+
+.live-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
+.live-tile { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); padding: 0; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; transition: transform .15s, box-shadow .2s; }
+.live-tile:hover { transform: translateY(-1px); }
+.live-tile span { font-size: 11.5px; font-weight: 500; padding: 0 6px 7px; line-height: 1.2; text-align: center; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
+body.light .live-tile span { text-shadow: none; }
+.live-tile.active { box-shadow: 0 0 0 2px var(--accent); border-color: transparent; }

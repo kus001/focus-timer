@@ -11,22 +11,22 @@
   const THEMES = {
     graphite: { group: "Calm", name: "Graphite", accent: "#e6e2da", text: "#f2f0ec", bg1: "#141414", bg2: "#2b2a28", font: "Inter" },
     fjord:    { group: "Calm", name: "Fjord",    accent: "#8fbcc8", text: "#e4ebef", bg1: "#151c22", bg2: "#2c3b47", font: "Inter" },
-    moss:     { group: "Calm", name: "Moss",     accent: "#a9b78d", text: "#e8ebdf", bg1: "#141813", bg2: "#2d3627", font: "Space Grotesk" },
+    moss:     { group: "Calm", name: "Moss",     accent: "#a9b78d", text: "#e8ebdf", bg1: "#141813", bg2: "#2d3627", font: "Geist" },
     clay:     { group: "Calm", name: "Clay",     accent: "#d6a679", text: "#f0e6da", bg1: "#1b1613", bg2: "#3d2c22", font: "Inter" },
     tide:     { group: "Calm", name: "Tide",     accent: "#86c1b6", text: "#e2efec", bg1: "#0e191b", bg2: "#1f3b3d", font: "Inter" },
-    rosewood: { group: "Calm", name: "Rosewood", accent: "#dca3a6", text: "#f2e5e5", bg1: "#1a1415", bg2: "#3b2629", font: "Playfair Display" },
+    rosewood: { group: "Calm", name: "Rosewood", accent: "#dca3a6", text: "#f2e5e5", bg1: "#1a1415", bg2: "#3b2629", font: "Plus Jakarta Sans" },
     ink:      { group: "Calm", name: "Ink",      accent: "#a8b9d9", text: "#dfe5ee", bg1: "#0f1217", bg2: "#1e2533", font: "JetBrains Mono" },
-    ember:    { group: "Calm", name: "Ember",    accent: "#e2a06a", text: "#f3ece4", bg1: "#151110", bg2: "#40291d", font: "Space Grotesk" },
+    ember:    { group: "Calm", name: "Ember",    accent: "#e2a06a", text: "#f3ece4", bg1: "#151110", bg2: "#40291d", font: "Geist" },
     dune:     { group: "Calm", name: "Dune",     accent: "#9a6a43", text: "#3a3027", bg1: "#efe6d8", bg2: "#ddcdb5", font: "Inter" },
-    paper:    { group: "Calm", name: "Paper",    accent: "#56708c", text: "#2a2c2f", bg1: "#f3f1ec", bg2: "#e2ded6", font: "Playfair Display" },
-    sage:     { group: "Calm", name: "Sage",     accent: "#5f7458", text: "#26301f", bg1: "#e8ece0", bg2: "#ccd5c0", font: "Space Grotesk" },
+    paper:    { group: "Calm", name: "Paper",    accent: "#56708c", text: "#2a2c2f", bg1: "#f3f1ec", bg2: "#e2ded6", font: "Manrope" },
+    sage:     { group: "Calm", name: "Sage",     accent: "#5f7458", text: "#26301f", bg1: "#e8ece0", bg2: "#ccd5c0", font: "Manrope" },
     dusk:     { group: "Vivid", name: "Dusk",     accent: "#f4a261", text: "#ffffff", bg1: "#1d2b53", bg2: "#7e2553", font: "Inter" },
-    forest:   { group: "Vivid", name: "Forest",   accent: "#a7c957", text: "#f2f7ee", bg1: "#0b2e1f", bg2: "#386641", font: "Space Grotesk" },
+    forest:   { group: "Vivid", name: "Forest",   accent: "#a7c957", text: "#f2f7ee", bg1: "#0b2e1f", bg2: "#386641", font: "Geist" },
     ocean:    { group: "Vivid", name: "Ocean",    accent: "#7ad3ff", text: "#ffffff", bg1: "#03045e", bg2: "#0096c7", font: "Inter" },
-    sakura:   { group: "Vivid", name: "Sakura",   accent: "#ff8fab", text: "#fff6f8", bg1: "#5c2a4a", bg2: "#e8a0bf", font: "Playfair Display" },
+    sakura:   { group: "Vivid", name: "Sakura",   accent: "#ff8fab", text: "#fff6f8", bg1: "#5c2a4a", bg2: "#e8a0bf", font: "Plus Jakarta Sans" },
     mono:     { group: "Vivid", name: "Mono",     accent: "#ffffff", text: "#ffffff", bg1: "#0d0d0d", bg2: "#3a3a3a", font: "JetBrains Mono" },
-    sunrise:  { group: "Vivid", name: "Sunrise",  accent: "#ffd166", text: "#2b2118", bg1: "#ffb4a2", bg2: "#ffe5b4", font: "Space Grotesk" },
-    synth:    { group: "Vivid", name: "Synth",    accent: "#ff4ecd", text: "#e8f7ff", bg1: "#12002b", bg2: "#2d00f7", font: "Bebas Neue" },
+    sunrise:  { group: "Vivid", name: "Sunrise",  accent: "#ffd166", text: "#2b2118", bg1: "#ffb4a2", bg2: "#ffe5b4", font: "Plus Jakarta Sans" },
+    synth:    { group: "Vivid", name: "Synth",    accent: "#ff4ecd", text: "#e8f7ff", bg1: "#12002b", bg2: "#2d00f7", font: "JetBrains Mono" },
     matcha:   { group: "Vivid", name: "Matcha",   accent: "#606c38", text: "#283618", bg1: "#dde5b6", bg2: "#fefae0", font: "Inter" },
     midnight: { group: "Vivid", name: "Midnight", accent: "#9d8cff", text: "#e6e6ff", bg1: "#0a0a1a", bg2: "#1f1b4d", font: "Inter" },
   };
@@ -68,7 +68,7 @@
     { id: "card",    name: "Flip cards", pv: "<span class='pv-cards'><i>2</i><i>5</i></span>" },
     { id: "ring",    name: "Ring",    pv: icon("ring") },
     { id: "analog",  name: "Analog",  pv: icon("clock") },
-    { id: "words",   name: "Words",   pv: "<i style='font-family:Playfair Display;font-size:15px'>twenty</i>" },
+    { id: "words",   name: "Words",   pv: "<span style='font-family:Manrope;font-weight:300;font-size:15px'>twenty</span>" },
   ];
 
   const DEFAULT_SCENES = [
@@ -76,11 +76,36 @@
     { type: "youtube", id: "jfKfPfyJRdk", title: "Lofi beats (live)" },
   ];
 
+  // ---------- Live gradients ----------
+  // Slowly melting mesh backgrounds. Each one also sets the UI colors so everything matches.
+  // base = the deep color underneath, blobs = five soft color fields that drift, accent/text = UI.
+  const LIVE = {
+    aurora:  { name: "Aurora",        base: "#04131a", blobs: ["#17c3a0", "#1f6fe0", "#0fb5c9", "#e3b341", "#0d6b52"], accent: "#f0cc62", text: "#eef7f4" },
+    melt:    { name: "Melt",          base: "#1a0414", blobs: ["#ff2e63", "#b5179e", "#6a0dad", "#ff6a3d", "#f72585"], accent: "#ff9dbb", text: "#fff1f6" },
+    lagoon:  { name: "Lagoon",        base: "#031420", blobs: ["#00b4d8", "#48cae4", "#0062a8", "#90e0ef", "#2ec4b6"], accent: "#93e6f2", text: "#eefbff" },
+    ember:   { name: "Ember",         base: "#170704", blobs: ["#ff5e1a", "#ff9f1c", "#c1121f", "#ffbf69", "#7a1f0b"], accent: "#ffb36b", text: "#fff4ea" },
+    nebula:  { name: "Nebula",        base: "#0a0620", blobs: ["#6a1fb0", "#3a0ca3", "#f72585", "#4cc9f0", "#7b2cbf"], accent: "#c9b0ff", text: "#f3eeff" },
+    citrus:  { name: "Citrus",        base: "#0e1405", blobs: ["#b8d400", "#ffc300", "#2fcf7a", "#ff8c00", "#6fa81e"], accent: "#e6f06a", text: "#f8fbe8" },
+    bloom:   { name: "Midnight bloom", base: "#0b0a1f", blobs: ["#ff7eb6", "#7f5af0", "#2cb1bc", "#ffb3c6", "#3b1f7a"], accent: "#ffa8cb", text: "#f7f2ff" },
+    rose:    { name: "Rose",          base: "#1d0c10", blobs: ["#f08aad", "#d9777e", "#a0607a", "#ffc2a1", "#8e44c9"], accent: "#f7b9c8", text: "#fff2f4" },
+    mist:    { name: "Forest mist",   base: "#05120b", blobs: ["#2d6a4f", "#52b788", "#95d5b2", "#1b4332", "#c5b358"], accent: "#a8e6c0", text: "#eef8f1" },
+    sunset:  { name: "Sunset",        base: "#1a0a1e", blobs: ["#ff6b6b", "#ffa94d", "#b44dff", "#ff4d8d", "#ffd166"], accent: "#ffc078", text: "#fff5ec" },
+    glacier: { name: "Glacier",       base: "#07121e", blobs: ["#8fd0d3", "#3f78a0", "#d8f3f5", "#5fa8d3", "#1d3557"], accent: "#c7e8f5", text: "#f0f9ff" },
+    peach:   { name: "Peach",         base: "#1c0f0a", blobs: ["#ffa48f", "#e5898d", "#ffcdb2", "#f4845f", "#6d597a"], accent: "#ffc4ae", text: "#fff5f0" },
+  };
+  // Light mode versions are derived: pastel fields over a pale base, deep text in the same hue.
+  function liveLook(key, mode) {
+    const L = LIVE[key];
+    if (mode !== "light") return { base: L.base, blobs: L.blobs, ui: { accent: L.accent, text: L.text, bg1: L.base, bg2: shade(L.blobs[0], .2, .6) } };
+    const blobs = L.blobs.map((c) => shade(c, .74, .85));
+    return { base: shade(L.blobs[0], .95, .5), blobs, ui: { accent: shade(L.accent, .36, .7), text: shade(L.accent, .15, .35), bg1: shade(L.blobs[0], .95, .5), bg2: shade(L.blobs[1], .86, .6) } };
+  }
+
   const DEFAULTS = {
     theme: { preset: "graphite", accent: THEMES.graphite.accent, text: THEMES.graphite.text, bg1: THEMES.graphite.bg1, bg2: THEMES.graphite.bg2, font: THEMES.graphite.font, blur: 14 },
     clock: { style: "digital", size: 100, seconds: true, progress: true, font: "", weight: "", color: "", colorCustom: "#ffffff", spacing: 0,
       bar: { style: "line", position: "under", thickness: 4, width: 100, color: "accent", custom: "#ffffff", track: 20, direction: "fill" } },
-    bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true },
+    bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true, live: "aurora", liveDim: 12, liveSpeed: 1 },
     scenes: DEFAULT_SCENES,
     durations: { focus: 25, short: 5, long: 15, interval: 4 },
     behavior: { autoStart: false, chime: true, notify: false, strict: false, strictNudge: true, sound: "chime", volume: 70, warn: false, title: true },
@@ -100,10 +125,14 @@
     }
     return out;
   }
+  // Fonts that were dropped, and what replaces them (saved state, old theme links, My themes)
+  const FONT_MAP = { "Space Grotesk": "Geist", "Playfair Display": "Manrope", "Bebas Neue": "JetBrains Mono" };
+  const fixFont = (f) => FONT_MAP[f] || f;
   let state;
   try { state = deepMerge(DEFAULTS, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); }
   catch { state = clone(DEFAULTS); }
   const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  state.theme.font = fixFont(state.theme.font); state.clock.font = fixFont(state.clock.font);
 
   // ---------- Helpers ----------
   const pad = (n) => String(n).padStart(2, "0");
@@ -174,6 +203,7 @@
     const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
     return "#" + [0, 8, 4].map((n) => f(n).toString(16).padStart(2, "0")).join("");
   }
+  function shade(hex, l, sMax = 1) { const [h, s0] = hexToHsl(hex); return hslToHex(h, Math.min(s0, sMax), l); }
   function flipCustom(t, mode) {
     const set = (hex, l, sMax = 1) => { const [h, s] = hexToHsl(hex); return hslToHex(h, Math.min(s, sMax), l); };
     const [, , al] = hexToHsl(t.accent);
@@ -184,9 +214,11 @@
   function setMode2(mode) {
     const t = state.theme;
     t.mode = mode;
-    const colors = THEMES[t.preset] ? variant(t.preset, mode) : nativeMode(t) === mode ? {} : flipCustom(t, mode);
+    const lk = /^live-/.test(t.preset || "") && LIVE[t.preset.slice(5)] ? t.preset.slice(5) : "";
+    const colors = lk ? liveLook(lk, mode).ui : THEMES[t.preset] ? variant(t.preset, mode) : nativeMode(t) === mode ? {} : flipCustom(t, mode);
     Object.assign(t, colors);
     save(); applyTheme(); renderPresets(); renderClock();
+    if (state.bg.type === "live") applyBackground();
   }
   window.addEventListener("toggle-light", () => setMode2(nativeMode(state.theme) === "light" ? "dark" : "light"));
 
@@ -202,7 +234,7 @@
     root.style.setProperty("--bg2", t.bg2);
     root.style.setProperty("--font", `"${t.font}"`);
     root.style.setProperty("--blur", t.blur + "px");
-    root.style.setProperty("--dim", state.bg.type === "gradient" ? 0 : state.bg.dim / 100);
+    root.style.setProperty("--dim", dimFor());
     root.style.setProperty("--clock-scale", state.clock.size / 100);
     $("#c-accent").value = t.accent; $("#c-text").value = t.text;
     $("#c-bg1").value = t.bg1; $("#c-bg2").value = t.bg2;
@@ -236,7 +268,9 @@
       b.textContent = t.name;
       b.onclick = () => {
         const m = state.theme.mode || nativeMode(state.theme);
-        state.theme = { ...state.theme, font: THEMES[key].font, ...variant(key, m), preset: key, mode: m }; save(); applyTheme(); renderClock();
+        state.theme = { ...state.theme, font: THEMES[key].font, ...variant(key, m), preset: key, mode: m };
+        if (state.bg.type === "live") state.bg.type = "gradient"; // live gradients bring their own colors
+        save(); applyTheme(); applyBackground(); renderClock();
       };
       grid.appendChild(b);
     }
@@ -256,7 +290,7 @@
       v: 1,
       theme: { accent: state.theme.accent, text: state.theme.text, bg1: state.theme.bg1, bg2: state.theme.bg2, font: state.theme.font, blur: state.theme.blur },
       clock: { style: state.clock.style, size: state.clock.size, progress: state.clock.progress, bar: state.clock.bar, font: state.clock.font, weight: state.clock.weight, color: state.clock.color, colorCustom: state.clock.colorCustom, spacing: state.clock.spacing },
-      bg: state.bg.type === "gradient" ? { type: "gradient" } : { type: state.bg.type, id: state.bg.id, url: state.bg.url, start: state.bg.start || 0, dim: state.bg.dim },
+      bg: state.bg.type === "gradient" ? { type: "gradient" } : state.bg.type === "live" ? { type: "live", live: state.bg.live, dim: state.bg.liveDim } : { type: state.bg.type, id: state.bg.id, url: state.bg.url, start: state.bg.start || 0, dim: state.bg.dim },
     };
   }
   const linkFor = (payload) => location.origin + location.pathname + "#theme=" + b64encode(payload);
@@ -269,6 +303,8 @@
 
   function importPayload(p) {
     if (!p || typeof p !== "object") throw new Error("bad");
+    if (p.theme && p.theme.font) p.theme.font = fixFont(p.theme.font);
+    if (p.clock && p.clock.font) p.clock.font = fixFont(p.clock.font);
     if (p.theme) {
       const t = {};
       for (const k of ["accent", "text", "bg1", "bg2"]) if (isHex(p.theme[k])) t[k] = p.theme[k];
@@ -291,7 +327,8 @@
       if (p.bg.type === "youtube" && /^[\w-]{11}$/.test(p.bg.id || "")) setYouTube(p.bg.id, p.bg.start || 0, null, false);
       else if (p.bg.type === "image" && /^https?:\/\//.test(p.bg.url || "")) setImage(p.bg.url, false);
       else if (p.bg.type === "gradient") { state.bg.type = "gradient"; }
-      if (Number.isFinite(p.bg.dim)) state.bg.dim = Math.max(0, Math.min(85, p.bg.dim));
+      else if (p.bg.type === "live" && LIVE[p.bg.live]) { state.bg.type = "live"; state.bg.live = p.bg.live; }
+      if (Number.isFinite(p.bg.dim)) state.bg[p.bg.type === "live" ? "liveDim" : "dim"] = Math.max(0, Math.min(85, p.bg.dim));
     }
     save(); applyAll();
   }
@@ -365,7 +402,7 @@
       b.style.background = `linear-gradient(135deg, ${isHex(t.bg1) ? t.bg1 : "#222"}, ${isHex(t.bg2) ? t.bg2 : "#444"})`;
       b.style.setProperty("--sw", isHex(t.accent) ? t.accent : "#fff");
       b.style.color = isHex(t.text) ? t.text : "#fff";
-      if (typeof t.font === "string") b.style.fontFamily = t.font;
+      if (typeof t.font === "string") b.style.fontFamily = fixFont(t.font);
       b.title = "Use this theme";
       if (renamingId === entry.id) {
         const inp = document.createElement("input");
@@ -519,9 +556,52 @@
       if (bg.type === "image" && bg.url) { img.style.backgroundImage = `url("${bg.url.replace(/"/g, "%22")}")`; img.classList.add("on"); }
       else img.classList.remove("on");
     }
-    root.style.setProperty("--dim", bg.type === "gradient" ? 0 : bg.dim / 100);
-    $("#bg-dim-range").value = bg.dim; $("#yt-volume").value = bg.volume;
-    renderScenes();
+    renderLive();
+    root.style.setProperty("--dim", dimFor());
+    $("#bg-dim-range").value = bg.type === "live" ? bg.liveDim : bg.dim; $("#yt-volume").value = bg.volume;
+    renderScenes(); renderLiveList();
+  }
+  function dimFor() { const b = state.bg; return b.type === "gradient" ? 0 : b.type === "live" ? b.liveDim / 100 : b.dim / 100; }
+
+  const LIVE_SPOTS = [[18, 22, 78], [82, 18, 70], [70, 80, 84], [22, 84, 66], [50, 50, 58]]; // x%, y%, size vmax
+  function liveLayers(look) {
+    return look.blobs.map((c, i) => `<i style="--c:${c};--x:${LIVE_SPOTS[i][0]}%;--y:${LIVE_SPOTS[i][1]}%;--s:${LIVE_SPOTS[i][2]}vmax"></i>`).join("");
+  }
+  let liveShown = "";
+  function renderLive() {
+    const el = $("#bg-live"), on = state.bg.type === "live" && LIVE[state.bg.live];
+    document.body.classList.toggle("live-bg", !!on);
+    el.classList.toggle("on", !!on);
+    root.style.setProperty("--live-speed", state.bg.liveSpeed || 1);
+    if (!on) return;
+    const mode = nativeMode(state.theme), sig = state.bg.live + mode;
+    if (sig === liveShown) return;
+    liveShown = sig;
+    const look = liveLook(state.bg.live, mode);
+    el.style.setProperty("--live-base", look.base);
+    $(".live-swirl", el).innerHTML = liveLayers(look);
+  }
+  function renderLiveList() {
+    const list = $("#live-list"); if (!list) return;
+    const mode = nativeMode(state.theme);
+    list.innerHTML = "";
+    for (const [key, L] of Object.entries(LIVE)) {
+      const look = liveLook(key, mode);
+      const b = document.createElement("button");
+      b.className = "live-tile"; b.title = L.name;
+      b.classList.toggle("active", state.bg.type === "live" && state.bg.live === key);
+      b.style.background = look.blobs.map((c, i) => `radial-gradient(circle at ${LIVE_SPOTS[i][0]}% ${LIVE_SPOTS[i][1]}%, ${c} 0%, transparent ${i === 4 ? 45 : 62}%)`).join(",") + "," + look.base;
+      b.style.color = look.ui.text;
+      const span = document.createElement("span"); span.textContent = L.name; b.appendChild(span);
+      b.onclick = () => setLive(key);
+      list.appendChild(b);
+    }
+  }
+  function setLive(key) {
+    const mode = state.theme.mode || nativeMode(state.theme);
+    state.bg = { ...state.bg, type: "live", live: key };
+    state.theme = { ...state.theme, ...liveLook(key, mode).ui, preset: "live-" + key, mode };
+    save(); applyTheme(); applyBackground(); renderPresets(); renderClock();
   }
 
   function renderScenes() {
@@ -909,7 +989,7 @@
     if (Date.now() - giveUpArmed < 4000) {
       giveUpArmed = 0;
       window.dispatchEvent(new CustomEvent("focus-abandoned", { detail: { minutes: Math.round((state.durations.focus * 60 - currentRemaining()) / 60) } }));
-      timer.endAt = null; timer.remaining = state.durations.focus * 60;
+      timer.endAt = null; timer.remaining = state.durations.focus * 60; timer.lapped = 0;
       save(); stopLoop(); renderControls(); renderClock();
       toast("Session given up. It won't count toward your stats.");
       return;
@@ -952,12 +1032,22 @@
   function reset() {
     if (strictBlocks("reset")) return;
     timer.warned = false;
-    timer.endAt = null; timer.remaining = state.durations[timer.mode] * 60;
+    timer.endAt = null; timer.remaining = state.durations[timer.mode] * 60; timer.lapped = 0;
     save(); stopLoop(); renderControls(); renderClock();
+  }
+  // Lap: log the part of the focus session done so far (e.g. before switching subjects)
+  // and keep the clock running. The rest of the session is logged when it ends.
+  function lap() {
+    if (timer.mode !== "focus") return;
+    const done = (state.durations.focus * 60 - currentRemaining()) / 60 - (timer.lapped || 0);
+    if (done < 1) { toast("Too short to lap. Give it at least a minute."); return; }
+    const minutes = Math.round(done);
+    timer.lapped = (timer.lapped || 0) + minutes; save();
+    window.dispatchEvent(new CustomEvent("focus-lap", { detail: { minutes, task: state.task.trim(), todoId: state.taskTodo || "" } }));
   }
   function setMode(mode, autostart = false) {
     timer.warned = false;
-    timer.mode = mode; timer.endAt = null; timer.remaining = state.durations[mode] * 60;
+    timer.mode = mode; timer.endAt = null; timer.remaining = state.durations[mode] * 60; timer.lapped = 0;
     stopLoop(); save();
     $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
     placePill();
@@ -973,7 +1063,7 @@
   }
   function finish() {
     const was = timer.mode;
-    if (was === "focus") window.dispatchEvent(new CustomEvent("focus-complete", { detail: { minutes: state.durations.focus, task: state.task.trim(), todoId: state.taskTodo || "", leaves, strict: !!state.behavior.strict } }));
+    if (was === "focus") window.dispatchEvent(new CustomEvent("focus-complete", { detail: { minutes: Math.max(0, state.durations.focus - (timer.lapped || 0)), task: state.task.trim(), todoId: state.taskTodo || "", leaves, strict: !!state.behavior.strict } }));
     if (state.behavior.chime) chime();
     notify(was === "focus" ? "Focus session done" : "Break's over", was === "focus" ? "Nice work. Take a break." : "Time to focus again.");
     window.dispatchEvent(new Event("session-end"));
@@ -1003,6 +1093,7 @@
     b.title = lock ? "Strict mode: press twice to give up" : "Start / pause (Space)";
     $("#reset-btn").classList.toggle("locked", lock);
     $("#skip-btn").classList.toggle("locked", lock);
+    $("#lap-btn").hidden = !(timer.mode === "focus" && (isRunning() || currentRemaining() < state.durations.focus * 60));
     $("#modes").classList.toggle("locked", lock);
     const zenOn = localStorage.getItem("focus-timer:zen") !== "off";
     document.body.classList.toggle("zen", zenOn && isRunning() && !$("#panel").classList.contains("open"));
@@ -1119,6 +1210,7 @@
   function bindUI() {
     $("#start-btn").onclick = () => (isRunning() ? pause() : start());
     $("#reset-btn").onclick = reset;
+    $("#lap-btn").onclick = lap;
     $("#skip-btn").onclick = () => { if (strictBlocks("skip")) return; setMode(nextMode()); renderSessions(); };
     $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; setMode(b.dataset.mode); }));
     bindPillDrag();
@@ -1195,7 +1287,9 @@
       setImage(url); $("#img-input").value = "";
     };
     $("#bg-clear").onclick = () => { state.bg.type = "gradient"; save(); applyBackground(); };
-    $("#bg-dim-range").oninput = (e) => { state.bg.dim = +e.target.value; root.style.setProperty("--dim", state.bg.type === "gradient" ? 0 : state.bg.dim / 100); save(); };
+    $("#bg-dim-range").oninput = (e) => { state.bg[state.bg.type === "live" ? "liveDim" : "dim"] = +e.target.value; root.style.setProperty("--dim", dimFor()); save(); };
+    $("#live-speed").value = state.bg.liveSpeed || 1;
+    $("#live-speed").onchange = (e) => { state.bg.liveSpeed = +e.target.value; save(); root.style.setProperty("--live-speed", state.bg.liveSpeed); };
     $("#yt-volume").oninput = (e) => { state.bg.volume = +e.target.value; save(); if (ytPlayer?.setVolume) ytPlayer.setVolume(state.bg.volume); };
 
     // Theme share / import
@@ -1285,6 +1379,7 @@
       const fire = (name) => window.dispatchEvent(new Event(name));
       if (e.code === "Space") { e.preventDefault(); isRunning() ? pause() : start(); }
       else if (k === "r") reset();
+      else if (k === "j") lap();
       else if (k === "s" || k === "n") $("#skip-btn").click();
       else if (k === "f") $("#fullscreen-btn").click();
       else if (k === "m" && state.bg.type === "youtube") $("#sound-btn").click();

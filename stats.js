@@ -18,16 +18,21 @@
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
 
   // Every finished focus session: end time, minutes, task, linked to-do
-  window.addEventListener("focus-complete", (e) => {
+  function logFocus(e, lap) {
     const d = e.detail || {};
+    if (!d.minutes && !lap) return; // a session that was fully lapped already
     const todo = d.todoId && (window.todoStore?.todos || []).find((t) => t.id === d.todoId);
     const subject = (todo && todo.subject) || window.subjects?.parse(d.task || "").subject || "";
-    st.log.push({ t: Date.now(), min: d.minutes || 0, task: d.task || "", todo: d.todoId || "", leaves: d.leaves || 0, subject });
+    const entry = { t: Date.now(), min: d.minutes || 0, task: d.task || "", todo: d.todoId || "", leaves: d.leaves || 0, subject };
+    if (lap) entry.lap = true;
+    st.log.push(entry);
     if (st.log.length > 5000) st.log = st.log.slice(-5000);
     save(); renderBadge(); if (isOpen("stats")) renderStats();
-    if (st.askNote !== false) askNote(st.log[st.log.length - 1], todo ? todo.text : d.task);
+    if (lap || st.askNote !== false) askNote(entry, todo ? todo.text : d.task, lap);
     setTimeout(renderGoal, 0); // the calendar adds today's minutes in the same event
-  });
+  }
+  window.addEventListener("focus-complete", (e) => logFocus(e, false));
+  window.addEventListener("focus-lap", (e) => logFocus(e, true));
   window.addEventListener("focus-abandoned", () => { st.abandoned++; save(); });
 
   // Minutes per day. The calendar has kept a per-day total since before this page existed,
@@ -112,12 +117,15 @@
     <button type="submit" class="btn primary">Save</button><button type="button" class="btn ghost note-skip">Skip</button></form>`;
   document.body.appendChild(noteCard);
   let noteFor = null, noteTimer = 0;
-  function askNote(entry, task) {
+  function askNote(entry, task, lap) {
     noteFor = entry;
     const name = window.subjects ? window.subjects.parse(task || "").text : task;
-    $(".note-title", noteCard).textContent = `Nice work: ${fmtMins(entry.min)}${name ? " on " + name : ""}. Want to jot down what you got done?`;
+    $(".note-title", noteCard).textContent = lap
+      ? `Lap logged: ${fmtMins(entry.min)}${name ? " on " + name : ""}. The clock keeps going. What did you get done?`
+      : `Nice work: ${fmtMins(entry.min)}${name ? " on " + name : ""}. Want to jot down what you got done?`;
     $("input", noteCard).value = "";
     noteCard.hidden = false; requestAnimationFrame(() => noteCard.classList.add("show"));
+    if (lap) setTimeout(() => $("input", noteCard).focus({ preventScroll: true }), 60);
     clearTimeout(noteTimer); noteTimer = setTimeout(hideNote, 120000);
   }
   function hideNote() { if (noteCard.contains(document.activeElement)) document.activeElement.blur(); noteCard.classList.remove("show"); clearTimeout(noteTimer); setTimeout(() => { if (!noteCard.classList.contains("show")) noteCard.hidden = true; }, 250); noteFor = null; }
@@ -350,7 +358,7 @@
 
   // ---------- Keyboard help ----------
   const KEYS = [
-    ["Space", "Start or pause"], ["R", "Reset"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],
+    ["Space", "Start or pause"], ["R", "Reset"], ["J", "Lap: log time so far and jot a note"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],
     ["F", "Fullscreen"], ["L", "Light or dark mode"], ["T", "To-do and calendar"], ["H", "Stats"], [",", "Settings"],
     ["Q", "Next quote"], ["P", "Play or pause music"], ["A", "Ambient sounds"], ["M", "Background video sound"], ["?", "This list"], ["Esc", "Close"],
   ];
