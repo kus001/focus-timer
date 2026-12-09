@@ -20,9 +20,12 @@
   // Every finished focus session: end time, minutes, task, linked to-do
   window.addEventListener("focus-complete", (e) => {
     const d = e.detail || {};
-    st.log.push({ t: Date.now(), min: d.minutes || 0, task: d.task || "", todo: d.todoId || "", leaves: d.leaves || 0 });
+    const todo = d.todoId && (window.todoStore?.todos || []).find((t) => t.id === d.todoId);
+    const subject = (todo && todo.subject) || window.subjects?.parse(d.task || "").subject || "";
+    st.log.push({ t: Date.now(), min: d.minutes || 0, task: d.task || "", todo: d.todoId || "", leaves: d.leaves || 0, subject });
     if (st.log.length > 5000) st.log = st.log.slice(-5000);
     save(); renderBadge(); if (isOpen("stats")) renderStats();
+    if (st.askNote !== false) askNote(st.log[st.log.length - 1], todo ? todo.text : d.task);
     setTimeout(renderGoal, 0); // the calendar adds today's minutes in the same event
   });
   window.addEventListener("focus-abandoned", () => { st.abandoned++; save(); });
@@ -99,9 +102,115 @@
     tip.style.top = (r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8) + "px";
   });
 
+  // ---------- Quick note after a focus session ----------
+  const SUBJ = (e) => e.subject || window.subjects?.parse(e.task || "").subject || "";
+  const taskName = (e, names) => { const n = (e.todo && names[e.todo]) || e.task || ""; return (window.subjects ? window.subjects.parse(n).text : n) || "Untitled"; };
+  const noteCard = document.createElement("div");
+  noteCard.className = "note-card"; noteCard.hidden = true;
+  noteCard.innerHTML = `<p class="note-title"></p>
+    <form class="note-form" autocomplete="off"><input type="text" maxlength="200" placeholder="What did you get done?" aria-label="Session note" />
+    <button type="submit" class="btn primary">Save</button><button type="button" class="btn ghost note-skip">Skip</button></form>`;
+  document.body.appendChild(noteCard);
+  let noteFor = null, noteTimer = 0;
+  function askNote(entry, task) {
+    noteFor = entry;
+    const name = window.subjects ? window.subjects.parse(task || "").text : task;
+    $(".note-title", noteCard).textContent = `Nice work: ${fmtMins(entry.min)}${name ? " on " + name : ""}. Want to jot down what you got done?`;
+    $("input", noteCard).value = "";
+    noteCard.hidden = false; requestAnimationFrame(() => noteCard.classList.add("show"));
+    clearTimeout(noteTimer); noteTimer = setTimeout(hideNote, 120000);
+  }
+  function hideNote() { noteCard.classList.remove("show"); clearTimeout(noteTimer); setTimeout(() => { if (!noteCard.classList.contains("show")) noteCard.hidden = true; }, 250); noteFor = null; }
+  $("form", noteCard).onsubmit = (e) => {
+    e.preventDefault();
+    const v = $("input", noteCard).value.trim();
+    if (noteFor && v) { noteFor.note = v; save(); window.toast?.("Note saved"); if (isOpen("stats")) renderStats(); }
+    hideNote();
+  };
+  $(".note-skip", noteCard).onclick = hideNote;
+  $("input", noteCard).addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); hideNote(); } });
+  window.addEventListener("timer-state", (e) => { if (e.detail?.running && !noteCard.contains(document.activeElement)) hideNote(); });
+  { const ask = $("#note-ask"); if (ask) { ask.checked = st.askNote !== false; ask.onchange = () => { st.askNote = ask.checked; save(); }; } }
+
+  // ---------- Weekly recap image ----------
+  let recapWeek = 0; // 0 = this week, -1 = last week
+  function weekData(offset) {
+    const days = dayTotals(), today = new Date();
+    const mon = addDays(today, -((today.getDay() + 6) % 7) + offset * 7); mon.setHours(0, 0, 0, 0);
+    const sun = addDays(mon, 6); const end = addDays(mon, 7);
+    const list = []; for (let i = 0; i < 7; i++) { const d = addDays(mon, i); list.push({ d, m: days[ymd(d)] || 0 }); }
+    const log = st.log.filter((e) => e.t >= mon.getTime() && e.t < end.getTime());
+    const names = {}; (window.todoStore?.todos || []).forEach((t) => (names[t.id] = t.text));
+    const bySubj = {}, byTask = {};
+    for (const e of log) { const sj = SUBJ(e); if (sj) bySubj[sj] = (bySubj[sj] || 0) + e.min; const tn = taskName(e, names); if (tn !== "Untitled") byTask[tn] = (byTask[tn] || 0) + e.min; }
+    const total = list.reduce((a, x) => a + x.m, 0);
+    const best = list.reduce((a, x) => (x.m > a.m ? x : a), list[0]);
+    const { cur } = streaks(days);
+    return { mon, sun, list, total, best, sessions: log.length, streak: cur, subjects: Object.entries(bySubj).sort((a, b) => b[1] - a[1]).slice(0, 3), topTask: Object.entries(byTask).sort((a, b) => b[1] - a[1])[0], notes: log.filter((e) => e.note).length };
+  }
+  function drawRecap(offset) {
+    const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d"), cs = getComputedStyle(document.documentElement), bs = getComputedStyle(document.body);
+    const v = (n, f) => (cs.getPropertyValue(n) || bs.getPropertyValue(n)).trim() || f;
+    const bg1 = v("--bg1", "#141414"), bg2 = v("--bg2", "#2b2a28"), text = v("--text", "#f2f0ec"), accent = v("--accent", "#e6e2da");
+    const font = (w, px) => `${w} ${px}px Inter, system-ui, sans-serif`;
+    const d = weekData(offset);
+    const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, bg1); grad.addColorStop(1, bg2);
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    const glow = g.createRadialGradient(W * .8, H * .15, 0, W * .8, H * .15, 700); glow.addColorStop(0, accent + "33"); glow.addColorStop(1, accent + "00");
+    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    g.fillStyle = text; g.textBaseline = "alphabetic";
+    // header
+    g.globalAlpha = .9; g.strokeStyle = accent; g.lineWidth = 5; g.beginPath(); g.arc(104, 112, 22, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = accent; g.beginPath(); g.arc(104, 112, 22, -Math.PI / 2, Math.PI / 2); g.fill();
+    g.fillStyle = text; g.font = font(600, 34); g.fillText("focus", 142, 124); g.globalAlpha = 1;
+    g.globalAlpha = .6; g.font = font(500, 30); g.textAlign = "right";
+    const f = (x) => x.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    g.fillText(`${f(d.mon)} to ${f(d.sun)}, ${d.sun.getFullYear()}`, W - 80, 124); g.textAlign = "left"; g.globalAlpha = 1;
+    // headline
+    g.globalAlpha = .65; g.font = font(500, 36); g.fillText(offset ? "Last week you focused for" : "This week you focused for", 80, 280); g.globalAlpha = 1;
+    g.font = font(700, 170); g.fillText(fmtMins(d.total), 72, 440);
+    // stat row
+    const stats = [["Sessions", String(d.sessions)], ["Best day", d.best.m ? d.best.d.toLocaleDateString(undefined, { weekday: "long" }) : "None yet"], ["Current streak", `${d.streak} day${d.streak === 1 ? "" : "s"}`]];
+    stats.forEach(([k, val], i) => { const x = 80 + i * 320; g.globalAlpha = .55; g.font = font(500, 28); g.fillText(k, x, 540); g.globalAlpha = 1; g.font = font(600, 44); g.fillText(val, x, 596); });
+    // bars
+    const top = 680, bh = 260, bw = 96, gap = (W - 160 - bw * 7) / 6, mx = Math.max(30, ...d.list.map((x) => x.m));
+    d.list.forEach((x, i) => {
+      const bx = 80 + i * (bw + gap), h = x.m ? Math.max(8, (x.m / mx) * bh) : 4;
+      g.fillStyle = accent; g.globalAlpha = x.m ? (x === d.best ? 1 : .55) : .18;
+      if (g.roundRect) { g.beginPath(); g.roundRect(bx, top + bh - h, bw, h, [12, 12, 4, 4]); g.fill(); } else g.fillRect(bx, top + bh - h, bw, h);
+      g.globalAlpha = .55; g.fillStyle = text; g.font = font(500, 26); g.textAlign = "center";
+      g.fillText(x.d.toLocaleDateString(undefined, { weekday: "short" }), bx + bw / 2, top + bh + 44); g.textAlign = "left"; g.globalAlpha = 1;
+    });
+    // subjects + top task
+    let y = 1080;
+    g.globalAlpha = .55; g.font = font(500, 28); g.fillText("Top subjects", 80, y); g.fillText("Top task", 600, y); g.globalAlpha = 1;
+    if (d.subjects.length) d.subjects.forEach(([name, m], i) => { const yy = y + 56 + i * 52; g.fillStyle = window.subjects.color(name); g.beginPath(); g.arc(92, yy - 12, 10, 0, Math.PI * 2); g.fill(); g.fillStyle = text; g.font = font(600, 34); g.fillText(name, 118, yy); g.globalAlpha = .6; g.font = font(500, 30); g.fillText(fmtMins(m), 118 + g.measureText(name).width + 70, yy); g.globalAlpha = 1; });
+    else { g.globalAlpha = .45; g.font = font(500, 30); g.fillText("Add #subjects to tasks", 80, y + 56); g.globalAlpha = 1; }
+    g.font = font(600, 34);
+    if (d.topTask) { let t = d.topTask[0]; while (g.measureText(t).width > 400 && t.length > 4) t = t.slice(0, -2); if (t !== d.topTask[0]) t += "…"; g.fillText(t, 600, y + 56); g.globalAlpha = .6; g.font = font(500, 30); g.fillText(fmtMins(d.topTask[1]), 600, y + 104); g.globalAlpha = 1; }
+    else { g.globalAlpha = .45; g.font = font(500, 30); g.fillText("Name your tasks", 600, y + 56); g.globalAlpha = 1; }
+    g.globalAlpha = .35; g.font = font(500, 24); g.fillText("kus001.github.io/focus-timer", 80, H - 64); g.globalAlpha = 1;
+    return c;
+  }
+  function renderRecap() {
+    const box = $("#recap", statsEl); if (!box) return;
+    const c = drawRecap(recapWeek);
+    $("img", box).src = c.toDataURL("image/png");
+    $$(".seg button", box).forEach((b) => b.classList.toggle("active", +b.dataset.w === recapWeek));
+  }
+
   // ---------- Stats page ----------
   const statsEl = overlay("stats", "Stats", `<div class="seg" id="stats-range"><button data-r="7">7 days</button><button data-r="30">30 days</button></div>`);
   statsEl.classList.add("stats");
+  statsEl.addEventListener("click", (e) => {
+    const wb = e.target.closest("#recap [data-w]"); if (wb) { recapWeek = +wb.dataset.w; renderRecap(); return; }
+    if (e.target.closest("#recap-save")) {
+      const d = weekData(recapWeek), a = document.createElement("a");
+      a.href = drawRecap(recapWeek).toDataURL("image/png"); a.download = `focus-recap-${ymd(d.mon)}.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+  });
   $("#stats-range", statsEl).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; st.range = +b.dataset.r; save(); renderStats(); };
 
   function renderStats() {
@@ -145,7 +254,7 @@
     const names = {}; (window.todoStore?.todos || []).forEach((t) => (names[t.id] = t.text));
     const byTask = {};
     for (const s of inRange) {
-      const name = (s.todo && names[s.todo]) || s.task || "Untitled";
+      const name = taskName(s, names);
       const k = name.toLowerCase();
       byTask[k] = byTask[k] || { name, m: 0, n: 0 };
       byTask[k].m += s.min; byTask[k].n++;
@@ -159,6 +268,19 @@
         <span class="t-bar"><i style="width:${Math.max(2, (t.m / tMax) * 100)}%"></i></span>
         <span class="t-val">${fmtMins(t.m)} <small>${t.n}×</small></span></li>`).join("")
       : `<li class="none">Name your task, or pick one from your to-do list, before you start. It will show up here.</li>`;
+
+    // subjects
+    const bySubj = {};
+    for (const s of inRange) { const k = SUBJ(s); if (!k) continue; bySubj[k] = bySubj[k] || { name: k, m: 0, n: 0 }; bySubj[k].m += s.min; bySubj[k].n++; }
+    const subs = Object.values(bySubj).sort((a, b) => b.m - a.m), sMax = Math.max(1, ...subs.map((x) => x.m));
+    const subjHtml = subs.length ? subs.slice(0, 8).map((x) => `<li><span class="t-name"><i class="sdot" style="--c:${window.subjects.color(x.name)}"></i>${esc(x.name)}</span>
+        <span class="t-bar"><i style="width:${Math.max(2, (x.m / sMax) * 100)}%;background:${window.subjects.color(x.name)}"></i></span>
+        <span class="t-val">${fmtMins(x.m)} <small>${x.n}×</small></span></li>`).join("")
+      : `<li class="none">Add a subject to a task by typing #name, like "Essay #english". Time per subject shows up here.</li>`;
+    // notes
+    const notes = inRange.filter((s) => s.note).sort((a, b) => b.t - a.t).slice(0, 12);
+    const notesHtml = notes.length ? notes.map((s) => { const sj = SUBJ(s); return `<li><div class="n-meta">${esc(new Date(s.t).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))} · ${esc(new Date(s.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }))} · ${fmtMins(s.min)}${sj ? ` · <span class="sdot-t" style="--c:${window.subjects.color(sj)}">${esc(sj)}</span>` : ""}</div><div class="n-text">${esc(s.note)}</div><div class="n-task">${esc(taskName(s, names))}</div></li>`; }).join("")
+      : `<li class="none">After each focus session you can jot down what you got done. Your notes show up here.</li>`;
 
     // streak grid: last 16 weeks, Monday first
     const weeks = 16;
@@ -196,10 +318,28 @@
           <div class="legend"><span>Less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span></div>
         </section>
       </div>
-      <section class="card">
-        <h3>By task <small>${range === 7 ? "Last 7 days" : "Last 30 days"}</small></h3>
-        <ul class="tasks">${tasksHtml}</ul>
-      </section>`;
+      <div class="two">
+        <section class="card">
+          <h3>By task <small>${range === 7 ? "Last 7 days" : "Last 30 days"}</small></h3>
+          <ul class="tasks">${tasksHtml}</ul>
+        </section>
+        <section class="card">
+          <h3>By subject <small>${range === 7 ? "Last 7 days" : "Last 30 days"}</small></h3>
+          <ul class="tasks">${subjHtml}</ul>
+        </section>
+      </div>
+      <div class="two">
+        <section class="card">
+          <h3>Session notes <small>${notes.length ? `Latest ${notes.length}` : ""}</small></h3>
+          <ul class="notes">${notesHtml}</ul>
+        </section>
+        <section class="card recap" id="recap">
+          <h3>Weekly recap <span class="seg"><button data-w="0">This week</button><button data-w="-1">Last week</button></span></h3>
+          <img alt="Weekly recap image" />
+          <div class="row-btns"><button class="btn btn-ic" id="recap-save" type="button">${icon("download")}Save image</button></div>
+        </section>
+      </div>`;
+    renderRecap();
   }
   function toggleStats() {
     if (!statsEl.hidden) return close(statsEl);

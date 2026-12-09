@@ -65,10 +65,23 @@
       true);
   }
 
+  // Subjects: type "#name" in a task ("Essay #english"); it becomes a colored subject chip
+  const SUBJ_COLORS = ["#7aa2f7", "#8cc265", "#b392f0", "#ef7f8f", "#d9b75c", "#e0a458", "#c7a6e8", "#4fc1d6"];
+  const subjects = {
+    parse(text) {
+      let subject = "";
+      const clean = String(text).replace(/(^|\s)#([\p{L}\p{N}_-]{1,24})/gu, (m, sp, tag) => { if (!subject) subject = tag.toLowerCase(); return sp; }).replace(/\s{2,}/g, " ").trim();
+      return { text: clean, subject };
+    },
+    color(name) { let h = 2166136261; for (const c of String(name)) h = Math.imul(h ^ c.codePointAt(0), 16777619); return SUBJ_COLORS[(h >>> 0) % SUBJ_COLORS.length]; },
+  };
+  window.subjects = subjects;
+
   function addTodo(text, date = "") {
-    text = text.trim();
+    const parsed = subjects.parse(text.trim());
+    text = parsed.text || (parsed.subject ? "#" + parsed.subject : "");
     if (!text) return;
-    w.todos.push({ id: uid(), text, done: false, date });
+    w.todos.push({ id: uid(), text, done: false, date, subject: parsed.subject || "" });
     save(); renderAll();
   }
 
@@ -99,7 +112,8 @@
     const txt = document.createElement("input");
     txt.type = "text"; txt.className = "todo-text"; txt.value = item.text; txt.maxLength = 140;
     txt.onchange = () => {
-      const v = txt.value.trim();
+      const pr = subjects.parse(txt.value.trim()), v = pr.text;
+      if (pr.subject) item.subject = pr.subject;
       if (!v) { w.todos = w.todos.filter((x) => x !== item); } else item.text = v;
       save(); renderAll();
     };
@@ -127,7 +141,12 @@
     if (item.sessions) { meta.textContent = `${item.sessions}\u00d7 \u00b7 ${fmtMins(item.mins || 0)}`; meta.title = `${item.sessions} focus session${item.sessions > 1 ? "s" : ""}, ${fmtMins(item.mins || 0)} total`; }
     else meta.hidden = true;
 
-    li.append(cb, txt, meta, date, focusBtn, del);
+    const subj = document.createElement("button");
+    subj.type = "button"; subj.className = "subj";
+    if (item.subject) { subj.textContent = item.subject; subj.style.setProperty("--c", subjects.color(item.subject)); subj.title = `Subject: ${item.subject}. Click to remove, or type #name in the task to change it.`; subj.onclick = () => { item.subject = ""; save(); renderAll(); }; }
+    else subj.hidden = true;
+
+    li.append(cb, txt, subj, meta, date, focusBtn, del);
 
     // Drag to reorder
     li.addEventListener("dragstart", (e) => { if (e.target.matches("input")) return e.preventDefault(); li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
