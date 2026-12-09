@@ -985,3 +985,14 @@ body.light .modes { background: rgba(8,8,10,.92); border-color: rgba(0,0,0,.2); 
 .modes.jelly .mode-pill .shine, .modes.jelly .mode-pill .fringe { display: none !important; }
 .modes.jelly .mode-pill .lens { text-shadow: none; font-weight: 500; color: rgba(255,255,255,.92);
   transform: scale(calc(1.05 / var(--sx, 1)), calc(1.05 / var(--sy, 1))); }
+
+/* ---- soap-bubble iridescence, only along the rim; the hues drift as the lens moves ---- */
+.modes.jelly .mode-pill::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2.5px; pointer-events: none;
+  background: conic-gradient(from var(--hue, 0deg),
+    rgba(255,150,210,.85), rgba(160,200,255,.8), rgba(150,255,225,.75), rgba(255,245,160,.8),
+    rgba(255,175,130,.75), rgba(205,160,255,.8), rgba(255,150,210,.85));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  filter: blur(.7px) saturate(1.2); mix-blend-mode: screen; opacity: .5;
+}
