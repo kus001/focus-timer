@@ -1213,3 +1213,22 @@ body.light .help kbd { box-shadow: 0 2px 0 rgba(0,0,0,.16); }
 /* dock lines up with the menu button above it (same left edge as the topbar padding) */
 .dock { left: 24px; }
 @media (max-width: 600px) { .dock { left: 12px !important; right: 12px !important; } }
+
+/* music player squeezed to its bar when no corner has room for the full player */
+.music.squeezed .music-stage, .music.squeezed .music-form, .music.squeezed .music-msg, .music.squeezed .music-controls { display: none !important; }
+
+/* logo never runs into the right-hand buttons when the dock pushes it over */
+@media (min-width: 1000px) { body.dock-open .topbar .brand { left: min(calc(50% + 175px), calc(100% - 380px)); } }
+
+/* very narrow phones: settings tabs scroll sideways instead of spilling out */
+@media (max-width: 380px) {
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs { margin-inline: 10px; }
+  .tab { padding: 8px 6px !important; font-size: 11.5px !important; flex: 1 1 auto !important; }
+}
+/* phones in landscape: the docked music bar sits in the bottom-right corner instead of across the timer */
+@media (max-height: 500px) and (orientation: landscape) {
+  .music.docked { left: auto !important; right: calc(8px + env(safe-area-inset-right)) !important; width: 280px !important; max-width: 280px; margin: 0 !important; }
+}
+.quote.nofit { visibility: hidden !important; pointer-events: none; }

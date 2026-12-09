@@ -121,22 +121,10 @@
     }
     if (x.pos) shrinkToText();
     const w = box.offsetWidth, h = box.offsetHeight;
-    if (!x.pos) {
-      // don't sit under the music player: move left of it, or above it
-      const mu = document.querySelector("#music");
-      if (mu && !mu.hidden) {
-        const m = mu.getBoundingClientRect();
-        const qx = (p.x / 100) * innerWidth, qy = (p.y / 100) * innerHeight;
-        const hit = qx + w / 2 > m.left - 12 && qx - w / 2 < m.right + 12 && qy + h / 2 > m.top - 12 && qy - h / 2 < m.bottom + 12;
-        if (hit) {
-          if (m.left - 24 - w > 8) p = { x: ((m.left - 24 - w / 2) / innerWidth) * 100, y: p.y };
-          else p = { x: p.x, y: ((m.top - 24 - h / 2) / innerHeight) * 100 };
-        }
-      }
-    }
     const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
     const cy = Math.max(h / 2 + 8, Math.min(innerHeight - h / 2 - 8, (p.y / 100) * innerHeight));
-    const spot = keepOut(cx - w / 2, cy - h / 2, w, h);
+    // default spot: nearest place clear of the timer, the open dock, the music player and the top bar
+    const spot = x.pos ? keepOut(cx - w / 2, cy - h / 2, w, h) : freeSpot(cx - w / 2, cy - h / 2, w, h, obstacles());
     // no free space anywhere (tiny or very short screens): hide it rather than cover the timer
     box.classList.toggle("nofit", !spot);
     const [l, t] = spot || [cx - w / 2, cy - h / 2];
@@ -158,6 +146,32 @@
     }
     return z && { l: z.l - ZONE_PAD, t: z.t - ZONE_PAD, r: z.r + ZONE_PAD, b: z.b + ZONE_PAD };
   }
+  // Things a floating item (quote, music player) should not cover by default
+  function obstacles(skip) {
+    const list = [], z = timerZone(), pad = 12;
+    if (z) list.push(z);
+    const tb = document.querySelector(".topbar");
+    if (tb) list.push({ l: 0, t: 0, r: innerWidth, b: tb.getBoundingClientRect().bottom });
+    if (document.body.classList.contains("dock-open") && innerWidth >= 600)
+      document.querySelectorAll(".dock .widget").forEach((el) => { const r = el.getBoundingClientRect(); if (r.width && r.height) list.push({ l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad }); });
+    const mu = document.querySelector("#music");
+    if (skip !== "music" && mu && !mu.hidden && !mu.classList.contains("docked")) { const r = mu.getBoundingClientRect(); if (r.width) list.push({ l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad }); }
+    return list;
+  }
+  // nearest spot to (left, top) that is on screen and clear of every obstacle; null if there is none
+  function freeSpot(left, top, w, h, obs) {
+    const hit = (x, y) => obs.some((o) => x < o.r && x + w > o.l && y < o.b && y + h > o.t);
+    const inView = (x, y) => x >= 8 && y >= 8 && x + w <= innerWidth - 8 && y + h <= innerHeight - 8;
+    if (inView(left, top) && !hit(left, top)) return [left, top];
+    let best = null, bd = Infinity;
+    for (let y = 8; y + h <= innerHeight - 8; y += 10) for (let x = 8; x + w <= innerWidth - 8; x += 10) {
+      if (hit(x, y)) continue;
+      const d = Math.hypot(x - left, y - top);
+      if (d < bd) { bd = d; best = [x, y]; }
+    }
+    return best;
+  }
+  window.layout = { timerZone: () => timerZone(), obstacles, freeSpot };
   function overTimer(left, top, w, h) {
     const z = timerZone();
     return !!z && !(left + w <= z.l || left >= z.r || top + h <= z.t || top >= z.b);
@@ -227,6 +241,8 @@
   box.addEventListener("dblclick", nextQuote);
   window.addEventListener("next-quote", () => { if (x.show) nextQuote(); });
   addEventListener("resize", () => { if (!drag) placeQuote(); });
+  addEventListener("music-placed", () => { if (!x.pos && !drag) placeQuote(); });
+  addEventListener("toggle-dock", () => setTimeout(() => { if (!x.pos && !drag) placeQuote(); }, 350));
 
   let timer = null;
   function schedule() {
