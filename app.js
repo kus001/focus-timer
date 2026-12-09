@@ -874,17 +874,6 @@
     svg.innerHTML = `<filter id="lens-refract" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
       <feImage href="${cv.toDataURL()}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
       <feDisplacementMap in="SourceGraphic" in2="map" scale="0.32" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-    <filter id="lens-refract-rgb" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-      <feImage href="${cv.toDataURL()}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="0.30" xChannelSelector="R" yChannelSelector="G" result="dr"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="0.44" xChannelSelector="R" yChannelSelector="G" result="dg"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="0.58" xChannelSelector="R" yChannelSelector="G" result="db"/>
-      <feColorMatrix in="dr" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
-      <feColorMatrix in="dg" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/>
-      <feColorMatrix in="db" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/>
-      <feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg"/>
-      <feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1"/>
     </filter>`;
     document.body.appendChild(svg);
   }
