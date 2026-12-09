@@ -62,7 +62,7 @@
     { id: "digital", name: "Digital", pv: "25:00" },
     { id: "minimal", name: "Minimal", pv: "<span style='font-weight:300'>25:00</span>" },
     { id: "bold",    name: "Bold",    pv: "<b style='font-weight:800'>25:00</b>" },
-    { id: "outline", name: "Outline", pv: "<span style='color:transparent;-webkit-text-stroke:1px #fff;font-weight:800'>25</span>" },
+    { id: "outline", name: "Outline", pv: "<span style='color:transparent;-webkit-text-stroke:1px currentColor;font-weight:800'>25</span>" },
     { id: "mono",    name: "Mono",    pv: "<span style='font-family:JetBrains Mono'>25:00</span>" },
     { id: "glow",    name: "Glow",    pv: "<span style='color:var(--accent);text-shadow:0 0 8px var(--accent)'>25:00</span>" },
     { id: "card",    name: "Flip cards", pv: "<span class='pv-cards'><i>2</i><i>5</i></span>" },
