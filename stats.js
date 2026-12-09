@@ -444,7 +444,7 @@
   // ---------- Keyboard help ----------
   const KEYS = [
     ["Space", "Start or pause"], ["R", "Reset"], ["J", "Lap: log time so far and jot a note"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],
-    ["F", "Fullscreen"], ["L", "Light or dark mode"], ["T", "To-do and calendar"], ["H", "Stats"], [",", "Settings"],
+    ["F", "Fullscreen"], ["L", "Light or dark mode"], ["C", "Live clock or timer"], ["T", "To-do and calendar"], ["H", "Stats"], [",", "Settings"],
     ["Q", "Next quote"], ["P", "Play or pause music"], ["A", "Ambient sounds"], ["M", "Background video sound"], ["?", "This list"], ["Esc", "Close"],
   ];
   const helpEl = overlay("help", "Keyboard shortcuts");

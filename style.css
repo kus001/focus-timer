@@ -1456,3 +1456,23 @@ body.light .dv-hour::after { border-top-color: rgba(0,0,0,.08); }
 .dv-block.sel { background: color-mix(in srgb, var(--c) 36%, rgb(24,24,27)); }
 body.light .dv-block { background: color-mix(in srgb, var(--c) 22%, #fff); }
 body.light .dv-block:hover, body.light .dv-block.sel { background: color-mix(in srgb, var(--c) 32%, #fff); }
+
+/* ---------- Live clock mode ---------- */
+body.live-clock .modes, body.live-clock .task, body.live-clock .controls, body.live-clock #sessions, body.live-clock #goal, body.live-clock #pbar { display: none !important; }
+.live-bar { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.live-bar[hidden] { display: none; }
+.live-bar button { border: 1px solid rgba(127,127,127,.22); background: rgba(127,127,127,.1); color: var(--text); border-radius: 999px; padding: 6px 14px;
+  font: 500 13px/1.2 Inter, system-ui, sans-serif; opacity: .75; cursor: pointer; font-variant-numeric: tabular-nums; transition: opacity .2s, background .2s; }
+.live-bar button:hover { opacity: 1; background: rgba(127,127,127,.18); }
+.live-bar .lb-timer { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.clock.live .ampm { font-size: .32em; font-weight: 600; letter-spacing: .04em; margin-left: .25em; opacity: .7; vertical-align: .15em; }
+.clock.live.style-card .ampm { align-self: center; }
+.clock.live.style-words .time b { font-weight: 600; }
+.style-analog .lh-h { height: 26%; width: 6px; margin-left: -3px; transition: none; }
+.style-analog .lh-m { height: 38%; transition: none; }
+.style-analog .lh-s { height: 42%; width: 2px; margin-left: -1px; background: var(--accent); transition: none; }
+.live-opts.off { opacity: .45; pointer-events: none; }
+#live-tz { max-width: 210px; }
+.clock.live.style-ring .time { font-size: calc(3.4rem * var(--clock-scale)); align-content: center; gap: 0; }
+.clock.live.style-ring .ampm { display: block; margin: 0; font-size: .32em; vertical-align: 0; text-align: center; }
+.clock.live.style-words .ampm { font-size: .5em; vertical-align: .1em; }

@@ -103,7 +103,7 @@
 
   const DEFAULTS = {
     theme: { preset: "graphite", accent: THEMES.graphite.accent, text: THEMES.graphite.text, bg1: THEMES.graphite.bg1, bg2: THEMES.graphite.bg2, font: THEMES.graphite.font, blur: 14 },
-    clock: { style: "digital", size: 100, seconds: true, progress: true, font: "", weight: "", color: "", colorCustom: "#ffffff", spacing: 0,
+    clock: { style: "digital", size: 100, seconds: true, progress: true, font: "", weight: "", color: "", colorCustom: "#ffffff", spacing: 0, live: false, tz: "", h24: null,
       bar: { style: "line", position: "under", thickness: 4, width: 100, color: "accent", custom: "#ffffff", track: 20, direction: "fill" } },
     bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true, live: "aurora", liveDim: 12, liveSpeed: 1 },
     scenes: DEFAULT_SCENES,
@@ -701,14 +701,19 @@
     c.classList.toggle("has-spacing", !!k.spacing);
   }
 
-  let builtStyle = null;
+  let builtStyle = null, builtLive = false;
   function buildClock() {
     const c = $("#clock");
-    const st = state.clock.style;
-    c.className = "clock style-" + st;
+    const st = state.clock.style, live = !!state.clock.live;
+    c.className = "clock style-" + st + (live ? " live" : "");
+    document.body.classList.toggle("live-clock", live);
     applyClockLook();
-    builtStyle = st;
-    if (st === "ring") {
+    builtStyle = st; builtLive = live;
+    if (live && st === "analog") {
+      let ticks = "";
+      for (let i = 0; i < 12; i++) ticks += `<div class="tick" style="transform:rotate(${i * 30}deg)"></div>`;
+      c.innerHTML = `<div class="dial">${ticks}<div class="hand lh-h"></div><div class="hand lh-m"></div><div class="hand lh-s"></div><div class="hub"></div></div><div class="time"></div>`;
+    } else if (st === "ring") {
       c.innerHTML = `<div class="ring-wrap"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="45" fill="none" stroke-width="3"/><circle class="prog" cx="50" cy="50" r="45" fill="none" stroke-width="3.5" stroke-dasharray="282.74" stroke-dashoffset="0"/></svg><div class="time"></div></div>`;
     } else if (st === "analog") {
       let ticks = "";
@@ -722,7 +727,7 @@
   }
 
   function renderClock() {
-    if (builtStyle !== state.clock.style) return buildClock();
+    if (builtStyle !== state.clock.style || builtLive !== !!state.clock.live) return buildClock();
     const total = state.durations[timer.mode] * 60;
     const left = currentRemaining();
     const frac = total ? Math.max(0, Math.min(1, left / total)) : 0;
@@ -730,7 +735,8 @@
     const st = state.clock.style;
     const text = fmt(left);
 
-    if (st === "card") {
+    if (state.clock.live) renderLiveFace(c, t, st);
+    else if (st === "card") {
       t.innerHTML = text.split("").map((ch) => ch === ":" ? `<span class="sep">:</span>` : `<span class="cell">${ch}</span>`).join("");
     } else if (st === "words") {
       const mins = Math.ceil(left / 60);
@@ -740,8 +746,9 @@
     } else {
       t.textContent = text;
     }
-    if (st === "ring") $(".prog", c).style.strokeDashoffset = 282.74 * (1 - frac);
-    if (st === "analog") {
+    if (state.clock.live) { /* the live clock draws its own ring and hands */ }
+    else if (st === "ring") $(".prog", c).style.strokeDashoffset = 282.74 * (1 - frac);
+    if (st === "analog" && !state.clock.live) {
       $(".wedge", c).style.background = `conic-gradient(var(--accent) ${frac * 360}deg, transparent 0)`;
       $(".wedge", c).style.opacity = .55;
       $(".hand", c).style.transform = `rotate(${frac * 360}deg)`;
@@ -760,7 +767,8 @@
     if (fill) fill.style.width = (state.clock.bar.direction === "drain" ? frac : 1 - frac) * 100 + "%";
 
     const label = { focus: "Focus", short: "Short break", long: "Long break" }[timer.mode];
-    document.title = state.behavior.title ? `${fmt(left)} · ${label}` : "Focus timer";
+    document.title = state.clock.live && !isRunning() ? `${liveParts().text} · ${tzLabel()}` : state.behavior.title ? `${fmt(left)} · ${label}` : "Focus timer";
+    renderLiveBar(left, label);
     drawFavicon(frac, isRunning());
     // heads-up a minute before the end
     if (isRunning() && state.behavior.warn && total > 120 && left <= 60 && left > 1 && !timer.warned) {
@@ -768,6 +776,88 @@
       chime("tick"); toast("1 minute left");
       notify("1 minute left", label + " ends soon.");
     }
+  }
+
+  // ---------- Live clock: the current time (any time zone) in the chosen clock style ----------
+  const TZ_POPULAR = ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "America/Toronto", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Africa/Lagos", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland", "UTC"];
+  const localTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const validTz = (z) => { try { new Intl.DateTimeFormat(undefined, { timeZone: z }); return true; } catch { return false; } };
+  const tzOf = () => (state.clock.tz && validTz(state.clock.tz) ? state.clock.tz : localTz());
+  const cityOf = (z) => (z === "UTC" ? "UTC" : z.split("/").pop().replace(/_/g, " "));
+  const tzLabel = () => (state.clock.tz ? cityOf(state.clock.tz) : "Local time");
+  function offsetOf(z) {
+    try { return new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName").value.replace("GMT", "UTC"); }
+    catch { return ""; }
+  }
+  function liveParts() {
+    const tz = tzOf(), now = new Date();
+    const g = (o) => new Intl.DateTimeFormat("en-US", { timeZone: tz, ...o }).formatToParts(now);
+    const p24 = g({ hour: "numeric", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+    const v = (parts, t) => +parts.find((x) => x.type === t).value;
+    const H = v(p24, "hour") % 24, M = v(p24, "minute"), S = v(p24, "second");
+    const h24 = state.clock.h24 ?? !/[ap]m/i.test(new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(now));
+    const h = h24 ? H : (H % 12 || 12), ap = H < 12 ? "AM" : "PM";
+    const text = (h24 ? pad(h) : String(h)) + ":" + pad(M) + (state.clock.seconds ? ":" + pad(S) : "");
+    return { H, M, S, h, ap, h24, text };
+  }
+  function renderLiveFace(c, t, st) {
+    const L = liveParts();
+    const amp = L.h24 ? "" : `<span class="ampm">${L.ap}</span>`;
+    if (st === "card") t.innerHTML = L.text.split("").map((ch) => ch === ":" ? `<span class="sep">:</span>` : `<span class="cell">${ch}</span>`).join("") + amp;
+    else if (st === "words") {
+      const hw = words(L.h24 ? L.H : L.h);
+      t.innerHTML = (L.M === 0 ? `<b>${hw}</b> o'clock` : `<b>${hw}</b> ${L.M < 10 ? "oh " : ""}${words(L.M)}`) + (L.h24 ? "" : ` <span class="ampm">${L.ap.toLowerCase()}</span>`);
+    } else if (st === "analog") {
+      t.textContent = L.text + (L.h24 ? "" : " " + L.ap);
+      const hh = $(".lh-h", c), mm = $(".lh-m", c), ss = $(".lh-s", c);
+      if (hh) { hh.style.transform = `rotate(${(L.H % 12) * 30 + L.M * .5}deg)`; mm.style.transform = `rotate(${L.M * 6 + L.S * .1}deg)`; ss.style.transform = `rotate(${L.S * 6}deg)`; ss.hidden = !state.clock.seconds; }
+    } else {
+      t.innerHTML = "";
+      t.append(L.text);
+      if (amp) t.insertAdjacentHTML("beforeend", amp);
+    }
+    if (st === "ring") $(".prog", c).style.strokeDashoffset = 282.74 * (1 - (L.M * 60 + L.S) / 3600); // ring fills over the hour
+  }
+  // under the live clock: which zone, and the timer if it's running
+  function renderLiveBar(left, label) {
+    let bar = $("#live-bar");
+    if (!state.clock.live) { if (bar) bar.hidden = true; return; }
+    if (!bar) {
+      bar = document.createElement("div"); bar.id = "live-bar"; bar.className = "live-bar";
+      bar.innerHTML = `<button class="lb-zone" type="button" title="Change time zone"></button><button class="lb-timer" type="button" title="Back to the timer (C)"></button>`;
+      $("#clock").after(bar);
+      $(".lb-zone", bar).onclick = () => { openPanel(true); $('.tab[data-tab="clock"]')?.click(); setTimeout(() => $("#live-tz")?.focus(), 250); };
+      $(".lb-timer", bar).onclick = () => setLive(false);
+    }
+    bar.hidden = false;
+    const z = tzOf();
+    $(".lb-zone", bar).textContent = `${tzLabel()} · ${offsetOf(z)}`;
+    $(".lb-timer", bar).textContent = isRunning() ? `${label} · ${fmt(left)} left` : "Back to timer";
+  }
+  let liveTick = null;
+  function setLive(on) {
+    state.clock.live = !!on; save();
+    clearTimeout(liveTick);
+    const tick = () => { if (!state.clock.live) return; if (!isRunning()) renderClock(); liveTick = setTimeout(tick, 1000 - (Date.now() % 1000) + 5); };
+    buildClock();
+    if (on) tick();
+    window.dispatchEvent(new Event("live-clock"));
+    const cb = $("#live-on"); if (cb) cb.checked = !!on;
+    $("#live-opts")?.classList.toggle("off", !on);
+  }
+  function bindLiveClock() {
+    const sel = $("#live-tz");
+    if (sel) {
+      const all = (Intl.supportedValuesOf?.("timeZone") || TZ_POPULAR).filter((z) => !TZ_POPULAR.includes(z));
+      const opt = (z) => `<option value="${z}">${cityOf(z)} (${offsetOf(z)})</option>`;
+      sel.innerHTML = `<option value="">Local time (${cityOf(localTz())})</option><optgroup label="Popular">${TZ_POPULAR.map(opt).join("")}</optgroup><optgroup label="All time zones">${all.map((z) => `<option value="${z}">${z.replace(/_/g, " ")} (${offsetOf(z)})</option>`).join("")}</optgroup>`;
+      sel.value = state.clock.tz && validTz(state.clock.tz) ? state.clock.tz : "";
+      sel.onchange = () => { state.clock.tz = sel.value; save(); renderClock(); };
+    }
+    const h = $("#live-24");
+    if (h) { h.value = state.clock.h24 == null ? "" : state.clock.h24 ? "24" : "12"; h.onchange = () => { state.clock.h24 = h.value === "" ? null : h.value === "24"; save(); renderClock(); }; }
+    const on = $("#live-on"); if (on) on.onchange = () => setLive(on.checked);
+    setLive(state.clock.live);
   }
 
   function renderClockStyles() {
@@ -1215,6 +1305,7 @@
     $("#skip-btn").onclick = () => { if (strictBlocks("skip")) return; setMode(nextMode()); renderSessions(); };
     $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; setMode(b.dataset.mode); }));
     bindPillDrag();
+    bindLiveClock();
     bindLogoPicker();
     $("#settings-btn").onclick = () => openPanel();
     $("#mode-btn").onclick = () => window.dispatchEvent(new Event("toggle-light"));
@@ -1391,6 +1482,7 @@
       else if (k === "p") fire("music-toggle");
       else if (k === "h") fire("toggle-stats");
       else if (k === "l") fire("toggle-light");
+      else if (k === "c") setLive(!state.clock.live);
       else if (k === "a") fire("toggle-ambient");
       else if (k === "?" || k === "/") fire("toggle-help");
       else if (k === "Escape") { openPanel(false); fire("close-overlays"); }
