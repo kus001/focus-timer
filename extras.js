@@ -200,47 +200,78 @@
     const cs = getComputedStyle(box);
     box.style.width = Math.ceil(widest + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) + 1 + "px";
   }
+  // ---------- Smart placement ----------
+  // Everything the quote must not sit on, each with the element to frost while the quote is dragged over it
+  function quoteObstacles() {
+    const list = [], pad = 12;
+    const add = (el, extra = pad) => { if (!el || el.hidden || !el.offsetParent && getComputedStyle(el).position !== "fixed") return; const r = el.getBoundingClientRect(); if (r.width && r.height) list.push({ l: r.left - extra, t: r.top - extra, r: r.right + extra, b: r.bottom + extra, el }); };
+    const z = timerZone(); if (z) list.push({ ...z, el: document.querySelector(".center") });
+    for (const sel of [".top-left", ".top-actions"]) add(document.querySelector(sel), 10);
+    const brand = document.querySelector(".brand"); if (brand && getComputedStyle(brand).position !== "static") add(brand, 10);
+    if (document.body.classList.contains("dock-open") && innerWidth >= 600) document.querySelectorAll(".dock .widget").forEach((el) => add(el));
+    const mu = document.querySelector("#music"); if (mu && !mu.hidden) add(mu);
+    return list;
+  }
+  const hits = (l, t, w, h, obs) => obs.filter((o) => l < o.r && l + w > o.l && t < o.b && t + h > o.t);
+  // Try the quote at a few sizes (narrower first, then smaller text) and pick the spot that is
+  // clear of everything and closest to where it should be. Returns [left, top] or null.
+  let baseFont = 0;
+  function setFit(k, maxW) {
+    box.style.fontSize = "";
+    if (!baseFont || k === 1) baseFont = parseFloat(getComputedStyle(box).fontSize);
+    if (k < 1) box.style.fontSize = (baseFont * k).toFixed(2) + "px";
+    box.style.maxWidth = maxW + "px";
+    shrinkToText();
+    return [box.offsetWidth, box.offsetHeight];
+  }
+  function solve(cx, cy, maxW) {
+    const obs = quoteObstacles();
+    const cands = [];
+    for (const k of [1, .88, .76, .66]) for (const f of [1, .8, .64]) cands.push([k, Math.max(150, maxW * f)]);
+    let best = null;
+    for (const [k, mw] of cands) {
+      const [w, h] = setFit(k, mw);
+      const want = [Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)), Math.max(8, Math.min(innerHeight - h - 8, cy - h / 2))];
+      const spot = freeSpot(want[0], want[1], w, h, obs);
+      if (!spot) continue;
+      // distance from the wanted spot, plus a cost for every step of shrinking
+      const score = Math.hypot(spot[0] - want[0], spot[1] - want[1]) + (1 - k) * 900 + (1 - mw / maxW) * 260;
+      if (!best || score < best.score) best = { score, spot, k, mw };
+      if (score < 1) break; // fits right where it should, at full size
+    }
+    if (!best) { setFit(1, maxW); return null; }
+    setFit(best.k, best.mw);
+    return best.spot;
+  }
   function placeQuote(fallback) {
     const pinned = fallback ? null : x.pos;
-    box.style.maxWidth = ""; box.style.width = "";
-    let p = pinned;
-    if (!p) {
-      // default: beside the timer (left or right), vertically centered on the clock
+    box.style.maxWidth = ""; box.style.width = ""; box.style.fontSize = "";
+    const full = Math.min(parseFloat(box.style.getPropertyValue("--q-width")) || x.width, innerWidth - 32);
+    let cx, cy, maxW = full;
+    if (pinned) { cx = (pinned.x / 100) * innerWidth; cy = (pinned.y / 100) * innerHeight; }
+    else {
+      // default: beside the timer (left or right), vertically centered on the clock; under it when there's no room
       const clock = document.querySelector("#clock").getBoundingClientRect();
       const dock = document.querySelector("#dock");
       const dockRight = dock && dock.classList.contains("open") && innerWidth > 999 ? dock.getBoundingClientRect().right : 0;
       const gapR = innerWidth - clock.right, gapL = clock.left - dockRight;
       const gap = x.side === "left" ? gapL : gapR;
       if (gap >= 220) {
-        const maxW = Math.min(parseFloat(box.style.getPropertyValue("--q-width")) || x.width, gap - 48);
-        box.style.maxWidth = maxW + "px";
-        shrinkToText();
-        const qw = box.offsetWidth, offset = Math.min(72, Math.max(32, gap * 0.12));
-        const cx = x.side === "left" ? clock.left - offset - qw / 2 : clock.right + offset + qw / 2;
-        p = { x: (cx / innerWidth) * 100, y: ((clock.top + clock.height / 2) / innerHeight) * 100 };
-      } else { // narrow screen: no room beside the timer, sit just under it instead
-        box.style.maxWidth = Math.min(x.width, innerWidth - 32) + "px";
-        shrinkToText();
-        const z = timerZone(), c = document.querySelector("#clock").getBoundingClientRect();
-        const bottom = z ? z.b : c.bottom + 120;
-        p = { x: ((c.left + c.width / 2) / innerWidth) * 100, y: ((bottom + box.offsetHeight / 2 + 2) / innerHeight) * 100 };
+        maxW = Math.min(full, gap - 48);
+        const [qw] = setFit(1, maxW), offset = Math.min(72, Math.max(32, gap * 0.12));
+        cx = x.side === "left" ? clock.left - offset - qw / 2 : clock.right + offset + qw / 2;
+        cy = clock.top + clock.height / 2;
+      } else {
+        const [, qh] = setFit(1, maxW);
+        const z = timerZone();
+        cx = clock.left + clock.width / 2; cy = (z ? z.b : clock.bottom + 120) + qh / 2 + 2;
       }
     }
-    if (pinned) shrinkToText();
-    const w = box.offsetWidth, h = box.offsetHeight;
-    const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
-    const cy = Math.max(h / 2 + 8, Math.min(innerHeight - h / 2 - 8, (p.y / 100) * innerHeight));
-    // default spot: nearest place clear of the timer, the open dock, the music player and the top bar
-    let spot = pinned ? keepOut(cx - w / 2, cy - h / 2, w, h) : freeSpot(cx - w / 2, cy - h / 2, w, h, obstacles());
-    // a dragged quote that the timer pushed onto the open dock or the music player: nearest spot clear of all of them
-    if (pinned && spot) {
-      const obs = obstacles().filter((o) => !(o.l === 0 && o.t === 0 && o.r === innerWidth)); // the top bar is fine for a dragged quote
-      if (obs.some((o) => spot[0] < o.r && spot[0] + w > o.l && spot[1] < o.b && spot[1] + h > o.t)) spot = freeSpot(spot[0], spot[1], w, h, obs);
-    }
-    if (pinned && !spot) return placeQuote(true); // no room near where it was dragged: use the default spot for now
-    // no free space anywhere (tiny or very short screens): hide it rather than cover the timer
+    let spot = solve(cx, cy, maxW);
+    if (!spot && pinned) return placeQuote(true); // nowhere near where it was dragged: use the default spot for now
+    // no room anywhere, even small (tiny or very short screens): hide it rather than cover anything
     box.classList.toggle("nofit", !spot);
-    const [l, t] = spot || [cx - w / 2, cy - h / 2];
+    const [l, t] = spot || [cx - box.offsetWidth / 2, cy - box.offsetHeight / 2];
     box.style.left = l + "px";
     box.style.top = t + "px";
   }
@@ -312,7 +343,7 @@
     if (e.button > 0) return;
     e.preventDefault(); // stop the browser from starting a text selection or native drag
     const r = box.getBoundingClientRect();
-    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, sx: e.clientX, sy: e.clientY, from: [r.left, r.top] };
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, sx: e.clientX, sy: e.clientY, from: [r.left, r.top], obs: quoteObstacles() };
     box.classList.remove("returning");
     box.setPointerCapture(e.pointerId);
   });
@@ -325,28 +356,29 @@
     const left = Math.max(8, Math.min(innerWidth - w - 8, e.clientX - drag.dx));
     const top = Math.max(8, Math.min(innerHeight - h - 8, e.clientY - drag.dy));
     box.style.left = left + "px"; box.style.top = top + "px";
-    // over the timer: the timer frosts over and the quote stays crisp on top
-    document.body.classList.toggle("quote-over", overTimer(left, top, w, h));
+    // over the timer, the top buttons, the dock or the music player: that part frosts over and the quote stays crisp on top
+    const under = hits(left, top, w, h, drag.obs).map((o) => o.el).filter(Boolean);
+    document.body.classList.toggle("quote-over", under.some((el) => el.matches(".center")));
+    for (const el of drag.obs.map((o) => o.el)) if (el && !el.matches(".center")) el.classList.toggle("q-under", under.includes(el));
   });
   const endDrag = () => {
     if (!drag) return;
-    const moved = drag.moved, from = drag.from;
+    const moved = drag.moved;
     drag = null;
     box.classList.remove("dragging");
     document.body.classList.remove("quote-over");
+    document.querySelectorAll(".q-under").forEach((el) => el.classList.remove("q-under"));
     if (moved) {
       const w = box.offsetWidth, h = box.offsetHeight;
       const l0 = parseFloat(box.style.left), t0 = parseFloat(box.style.top);
-      if (overTimer(l0, t0, w, h)) {
-        // can't stay on the timer: glide back where it came from, or to the closest free spot
-        const back = !overTimer(from[0], from[1], w, h) ? from : keepOut(l0, t0, w, h) || from;
+      // remember where it was dropped; if that spot is taken, glide to the best free spot nearby (smaller if it has to be)
+      x.pos = { x: ((l0 + w / 2) / innerWidth) * 100, y: ((t0 + h / 2) / innerHeight) * 100 };
+      save();
+      if (hits(l0, t0, w, h, quoteObstacles()).length) {
         box.classList.add("returning");
-        box.style.left = back[0] + "px"; box.style.top = back[1] + "px";
+        placeQuote();
         setTimeout(() => box.classList.remove("returning"), 520);
       }
-      const r = { left: parseFloat(box.style.left), top: parseFloat(box.style.top), width: w, height: h };
-      x.pos = { x: ((r.left + r.width / 2) / innerWidth) * 100, y: ((r.top + r.height / 2) / innerHeight) * 100 };
-      save();
     } else if (x.every === "never") nextQuote();
   };
   box.addEventListener("pointerup", endDrag);
