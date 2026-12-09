@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..800&family=Playfair+Display:wght@400..900&family=Space+Grotesk:wght@300..700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=56" />
+  <link rel="stylesheet" href="style.css?v=57" />
 </head>
 <body>
   <!-- Background layers -->
@@ -78,6 +78,7 @@
     <header class="music-bar" id="music-bar">
       <span class="music-ic" data-icon="music"></span>
       <span class="music-title" id="music-title">Paste a music link</span>
+      <button class="mbtn" id="music-lib" title="Your YouTube playlists" data-icon="library"></button>
       <button class="mbtn" id="music-change" title="Change link" data-icon="link"></button>
       <button class="mbtn" id="music-collapse" title="Hide player"></button>
       <button class="mbtn" id="music-close" title="Close" data-icon="close"></button>
@@ -87,6 +88,11 @@
       <button type="submit" class="mbtn" title="Load" data-icon="play"></button>
     </form>
     <p id="music-msg" class="music-msg" hidden></p>
+    <div class="music-lib" id="music-lib-panel" hidden>
+      <div class="ml-tabs"><button type="button" data-ml="lists" class="active">Playlists</button><button type="button" data-ml="search">Search</button><button type="button" class="mbtn ml-out" id="ml-out" title="Sign out" data-icon="logout" hidden></button></div>
+      <form class="ml-search" id="ml-search" autocomplete="off" hidden><input type="search" placeholder="Search songs on YouTube" aria-label="Search songs" /><button type="submit" class="mbtn" title="Search" data-icon="search"></button></form>
+      <div class="ml-body" id="ml-body"></div>
+    </div>
     <div class="music-stage" id="music-stage"></div>
     <div class="music-controls">
       <button class="mbtn" id="music-prev" title="Previous" data-icon="prev" hidden></button>
@@ -385,6 +391,10 @@
         <button class="btn primary" id="mu-load">Load</button>
         <button class="btn adv" id="mu-reset">Move player back to corner</button>
       </div>
+      <div class="adv">
+        <label class="row">Google client ID <input id="mu-gid" class="text" type="text" placeholder="1234-abc.apps.googleusercontent.com" style="width:200px" /></label>
+        <p class="hint">Lets the playlist button in the music player show your own YouTube and YouTube Music playlists. Make one for free in Google Cloud (YouTube Data API v3, a web OAuth client with this site as an allowed origin).</p>
+      </div>
 
       <h3>Interface</h3>
       <label class="row">Show logo <input type="checkbox" id="ui-brand" /></label>
@@ -412,12 +422,13 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=56"></script>
-  <script src="app.js?v=56"></script>
-  <script src="widgets.js?v=56"></script>
-  <script src="extras.js?v=56"></script>
-  <script src="music.js?v=56"></script>
-  <script src="stats.js?v=56"></script>
-  <script src="ambient.js?v=56"></script>
+  <script src="icons.js?v=57"></script>
+  <script src="app.js?v=57"></script>
+  <script src="widgets.js?v=57"></script>
+  <script src="extras.js?v=57"></script>
+  <script src="music.js?v=57"></script>
+  <script src="stats.js?v=57"></script>
+  <script src="ambient.js?v=57"></script>
+  <script src="ytlib.js?v=57"></script>
 </body>
 </html>
