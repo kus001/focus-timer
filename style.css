@@ -1354,28 +1354,3 @@ body.live-bg .bg-gradient { opacity: 0; }
 .live-tile span { font-size: 11.5px; font-weight: 500; padding: 0 6px 7px; line-height: 1.2; text-align: center; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
 body.light .live-tile span { text-shadow: none; }
 .live-tile.active { box-shadow: 0 0 0 2px var(--accent); border-color: transparent; }
-
-/* ---- Dark mode drag lens, iOS-style: taller than the bar, strong edge refraction that splits
-   light into color fringes, magnified accent-colored label, bright hairline rim ---- */
-body:not(.light) .modes.jelly .mode-pill { top: -13px; bottom: -13px; left: -10px; width: calc(var(--w, 0px) + 20px); border-radius: 30px;
-  box-shadow:
-    inset 0 0 0 .75px rgba(255,255,255,.38),
-    inset 0 1px .5px rgba(255,255,255,.35),
-    inset 0 0 6px 1px rgba(0,0,0,.45),
-    inset 0 0 16px rgba(255,255,255,.05),
-    0 8px 22px -10px rgba(0,0,0,.6) !important; }
-body:not(.light) .modes.refract.jelly .mode-pill {
-  -webkit-backdrop-filter: url(#lens-refract-rgb) brightness(1.1) saturate(1.5);
-  backdrop-filter: url(#lens-refract-rgb) brightness(1.1) saturate(1.5); }
-body:not(.light) .modes.jelly .mode-pill .lens { top: 13px; height: calc(100% - 26px); left: calc(10px - var(--x, 0px));
-  color: var(--accent); font-weight: 600;
-  transform: scale(calc(1.16 / var(--sx, 1)), calc(1.16 / var(--sy, 1))); }
-body:not(.light) .modes.jelly .mode-pill .lens span { color: var(--accent); }
-/* dispersion rim: a soft rainbow band hugging the edge, strongest on the rounded ends */
-body:not(.light) .modes.jelly .mode-pill .fringe {
-  padding: calc(3px + var(--spd, 0) * 2px); opacity: calc(.62 + var(--spd, 0) * .3); filter: blur(1.3px) saturate(1.6);
-  background: conic-gradient(from var(--film-a),
-    rgba(255,140,40,.95), rgba(255,220,80,.6), rgba(60,220,120,.8), rgba(40,150,255,.95),
-    rgba(170,70,255,.9), rgba(255,60,140,.85), rgba(255,140,40,.95));
-}
-body:not(.light) .modes.jelly .mode-pill .shine { opacity: calc(.35 + var(--spd, 0) * .3); }
