@@ -1028,3 +1028,45 @@ a.brand:hover .logo { transform: rotate(180deg); }
 a.brand:hover span { letter-spacing: .09em; }
 a.brand:active .logo { transform: rotate(180deg) scale(.88); transition-duration: .15s; }
 a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+
+/* ---- Menu: a subtle touch of the theme's accent ---- */
+.modes { border-color: color-mix(in srgb, var(--accent) 22%, rgba(255,255,255,.06)) !important;
+  box-shadow: 0 14px 34px -16px rgba(0,0,0,.6), inset 0 0 18px -6px color-mix(in srgb, var(--accent) 22%, transparent); }
+.modes .mode.active, .modes.jelly.landing .mode.active {
+  background: color-mix(in srgb, var(--accent) 20%, #f4f2ee);
+  box-shadow: 0 0 14px -4px color-mix(in srgb, var(--accent) 55%, transparent); }
+
+/* ---- Light mode drag lens: soap-bubble thin-film rim that swirls like water ---- */
+@property --film-a { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --film-b { syntax: "<angle>"; inherits: true; initial-value: 180deg; }
+@keyframes film-spin { to { --film-a: 360deg; } }
+@keyframes film-spin-back { to { --film-b: -180deg; } }
+@keyframes film-hue { 0%, 100% { filter: blur(.5px) hue-rotate(0deg); } 50% { filter: blur(.5px) hue-rotate(50deg); } }
+body.light .modes.jelly .mode-pill { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35) !important; }
+body.light .modes.jelly .mode-pill .fringe,
+body.light .modes.jelly .mode-pill .shine {
+  display: block !important; position: absolute; inset: 0; left: 0; right: 0; top: 0; bottom: 0; height: auto;
+  border-radius: inherit; box-shadow: none; pointer-events: none;
+  padding: calc(2px + var(--spd, 0) * 1.8px);           /* the film thickens as it moves */
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: calc(.7 + var(--spd, 0) * .3);
+}
+body.light .modes.jelly .mode-pill .fringe {
+  background: conic-gradient(from var(--film-a),
+    rgba(255,110,200,.9), rgba(255,200,110,.85), rgba(150,255,170,.8), rgba(90,215,255,.9),
+    rgba(160,120,255,.9), rgba(255,120,220,.85), rgba(255,230,140,.8), rgba(100,235,255,.85), rgba(255,110,200,.9));
+  animation: film-spin 3.4s linear infinite, film-hue 5s ease-in-out infinite;
+}
+body.light .modes.jelly .mode-pill .shine {
+  background: conic-gradient(from var(--film-b),
+    rgba(120,240,255,0), rgba(120,240,255,.75), rgba(255,140,230,0) 30%, rgba(255,215,120,.7) 45%,
+    rgba(170,130,255,0) 60%, rgba(140,255,200,.7) 78%, rgba(120,240,255,0));
+  mix-blend-mode: screen; filter: blur(.8px);
+  animation: film-spin-back 2.3s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.light .modes.jelly .mode-pill .fringe, body.light .modes.jelly .mode-pill .shine { animation: none; }
+}
+/* light mode: soften the bent background inside the lens so it reads as water, not hard crescents */
+body.light .modes.refract.jelly .mode-pill { -webkit-backdrop-filter: url(#lens-refract) blur(1.1px) saturate(1.35); backdrop-filter: url(#lens-refract) blur(1.1px) saturate(1.35); }
