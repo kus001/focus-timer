@@ -1479,5 +1479,5 @@ body.live-clock .modes, body.live-clock .task, body.live-clock .controls, body.l
 
 /* quote dragged over the top buttons, the dock or the music player: they frost like the timer does */
 .q-under { filter: blur(6px); opacity: .45; transition: filter .2s, opacity .2s; }
-.top-left, .top-actions, .brand, .dock .widget, #music { transition: filter .2s, opacity .2s; }
+#dock-btn, .top-actions, .brand, .dock .widget, #music { transition: filter .2s, opacity .2s; }
 .quote.returning { transition: left .5s cubic-bezier(.3,1.3,.5,1), top .5s cubic-bezier(.3,1.3,.5,1), opacity .25s; }

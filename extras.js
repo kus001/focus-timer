@@ -206,7 +206,7 @@
     const list = [], pad = 12;
     const add = (el, extra = pad) => { if (!el || el.hidden || !el.offsetParent && getComputedStyle(el).position !== "fixed") return; const r = el.getBoundingClientRect(); if (r.width && r.height) list.push({ l: r.left - extra, t: r.top - extra, r: r.right + extra, b: r.bottom + extra, el }); };
     const z = timerZone(); if (z) list.push({ ...z, el: document.querySelector(".center") });
-    for (const sel of [".top-left", ".top-actions"]) add(document.querySelector(sel), 10);
+    for (const sel of ["#dock-btn", ".top-actions"]) add(document.querySelector(sel), 10); // not .top-left: a filter on it would pull the centered logo along
     const brand = document.querySelector(".brand"); if (brand && getComputedStyle(brand).position !== "static") add(brand, 10);
     if (document.body.classList.contains("dock-open") && innerWidth >= 600) document.querySelectorAll(".dock .widget").forEach((el) => add(el));
     const mu = document.querySelector("#music"); if (mu && !mu.hidden) add(mu);
