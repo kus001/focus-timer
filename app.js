@@ -715,9 +715,9 @@
     pill.style.setProperty("--x", x + "px");
     pill.style.setProperty("--w", w + "px");
   }
-  // The active mode always sits under a raised, clear glass lens (bigger than the bar).
-  // Drag the lens to another mode, or click a mode, and it glides there.
-  let pillDragging = false;
+  // At rest the active mode is a plain solid highlight (clicks just switch).
+  // Grab and drag the highlight and it becomes a clear crystal that follows on a spring:
+  // it stretches with speed, squashes when it stops, and wobbles into place when you let go.
   const navEl = () => $("#modes");
   const modeBtns = () => $$(".mode", navEl());
   function prepLens() {
@@ -729,11 +729,9 @@
     });
     $("#lens").style.paddingLeft = modeBtns()[0].offsetLeft + "px";
   }
-  // put the lens centered at `center` (px inside the bar); real labels under it are hidden,
-  // the magnified copy inside the lens takes their place
-  function lensTo(center) {
+  // width of the lens at a given center: blends between the widths of the neighbouring modes
+  function widthAt(center) {
     const b = modeBtns();
-    if (!b.length || !b[0].offsetWidth) return;
     let w = b[0].offsetWidth;
     for (let i = 0; i < b.length - 1; i++) {
       const c1 = b[i].offsetLeft + b[i].offsetWidth / 2, c2 = b[i + 1].offsetLeft + b[i + 1].offsetWidth / 2;
@@ -741,36 +739,66 @@
       if (center <= c2) { const t = (center - c1) / (c2 - c1); w = b[i].offsetWidth + (b[i + 1].offsetWidth - b[i].offsetWidth) * t; break; }
       w = b[i + 1].offsetWidth;
     }
-    const first = b[0], last = b[b.length - 1];
-    const x = Math.max(first.offsetLeft - 4, Math.min(last.offsetLeft + last.offsetWidth - w + 4, center - w / 2));
-    setPill(x, w);
-    const L = x - 6, R = x + w + 6;
-    b.forEach((btn) => {
+    return w;
+  }
+  function renderLens(center, w, sx, sy) {
+    const x = center - w / 2;
+    const pill = pillEl();
+    pill.style.setProperty("--x", x + "px");
+    pill.style.setProperty("--w", w + "px");
+    pill.style.setProperty("--sx", sx.toFixed(4));
+    pill.style.setProperty("--sy", sy.toFixed(4));
+    // hide the real labels under the crystal; the magnified copy inside it takes their place
+    const half = (w + 24) * sx / 2 - 6, L = center - half, R = center + half;
+    modeBtns().forEach((btn) => {
       const l = L - btn.offsetLeft, r = R - btn.offsetLeft;
       btn.style.webkitMaskImage = btn.style.maskImage =
         `linear-gradient(90deg, #000 ${l}px, transparent ${l}px, transparent ${r}px, #000 ${r}px)`;
     });
   }
-  function placePill() {
-    if (pillDragging) return;
-    const act = $(".mode.active", navEl());
-    if (!act) return;
-    prepLens();
-    lensTo(act.offsetLeft + act.offsetWidth / 2);
-  }
-  addEventListener("resize", () => placePill());
-  document.fonts?.ready.then(() => placePill());
+  const clearMasks = () => modeBtns().forEach((btn) => (btn.style.webkitMaskImage = btn.style.maskImage = ""));
+  function placePill() { /* nothing to place at rest: the solid highlight is the .active button */ }
 
   function bindPillDrag() {
     const nav = navEl();
     $("#lens").innerHTML = modeBtns().map((b) => `<span>${b.textContent}</span>`).join("");
-    nav.classList.add("glass-ready");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // spring state (all in px inside the bar)
+    const sp = { x: 0, v: 0, w: 0, target: 0, grab: 0, grabV: 0, wob: 0, wobV: 0, raf: 0, active: false, released: false, best: null };
     let drag = null;
+    const bounds = () => { const b = modeBtns(); return [b[0].offsetLeft + b[0].offsetWidth / 2, b[b.length - 1].offsetLeft + b[b.length - 1].offsetWidth / 2]; };
+
+    function step() {
+      // position: under-damped spring toward the pointer (or the chosen mode after release)
+      const k = sp.released ? 0.085 : 0.22, d = sp.released ? 0.78 : 0.68;
+      sp.v = (sp.v + (sp.target - sp.x) * k) * d;
+      sp.x += sp.v;
+      // "grab" pop: swells when picked up, relaxes after release
+      const gTarget = sp.released ? 0 : 1;
+      sp.grabV = (sp.grabV + (gTarget - sp.grab) * 0.18) * 0.72; sp.grab += sp.grabV;
+      // jelly: speed stretches it wide and thin; sudden stops kick a wobble
+      const speed = Math.max(-40, Math.min(40, sp.v));
+      sp.wobV = (sp.wobV - sp.wob * 0.28 - speed * 0.004) * 0.82; sp.wob += sp.wobV;
+      const stretch = Math.min(0.42, Math.abs(speed) * 0.018);
+      const sx = 1 + stretch + sp.wob * 0.9 + sp.grab * 0.06;
+      const sy = 1 - stretch * 0.55 - sp.wob * 0.7 + sp.grab * 0.1;
+      sp.w += (widthAt(sp.x) - sp.w) * 0.35;
+      renderLens(sp.x, sp.w, Math.max(.6, sx), Math.max(.6, sy));
+      const settled = sp.released && Math.abs(sp.target - sp.x) < 0.4 && Math.abs(sp.v) < 0.08 && Math.abs(sp.wob) < 0.004 && Math.abs(sp.grab) < 0.02;
+      if (settled) return land();
+      sp.raf = requestAnimationFrame(step);
+    }
+    function land() {
+      cancelAnimationFrame(sp.raf); sp.active = false;
+      renderLens(sp.target, widthAt(sp.target), 1, 1);
+      nav.classList.add("landing"); // crystal fades, solid highlight fades in under it
+      setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", "landing"); clearMasks(); }, 230);
+    }
+
     nav.addEventListener("pointerdown", (e) => {
       const act = e.target.closest(".mode.active");
       if (!act || e.button > 0) return;
-      drag = { startX: e.clientX, x0: act.offsetLeft, w0: act.offsetWidth, moved: false, id: e.pointerId };
-      prepLens();
+      drag = { startX: e.clientX, c0: act.offsetLeft + act.offsetWidth / 2, moved: false, id: e.pointerId };
       nav.setPointerCapture(e.pointerId);
     });
     nav.addEventListener("pointermove", (e) => {
@@ -778,22 +806,37 @@
       const z = nav.getBoundingClientRect().width / (nav.offsetWidth || 1) || 1; // CSS zoom on big screens
       const dx = (e.clientX - drag.startX) / z;
       if (!drag.moved && Math.abs(dx) < 4) return;
-      if (!drag.moved) { drag.moved = true; pillDragging = true; nav.classList.add("dragging"); }
-      lensTo(drag.x0 + dx + drag.w0 / 2);
+      const [lo, hi] = bounds();
+      // past the ends it resists like stretched rubber
+      let t = drag.c0 + dx;
+      if (t < lo) t = lo - Math.sqrt(lo - t) * 2.2; else if (t > hi) t = hi + Math.sqrt(t - hi) * 2.2;
+      if (!drag.moved) {
+        drag.moved = true;
+        cancelAnimationFrame(sp.raf);
+        prepLens();
+        nav.classList.remove("landing"); nav.classList.add("jelly");
+        Object.assign(sp, { x: drag.c0, v: 0, w: widthAt(drag.c0), grab: reduce ? 1 : 0, grabV: 0, wob: 0, wobV: 0, released: false, active: true });
+        if (reduce) { sp.x = t; }
+        sp.raf = requestAnimationFrame(step);
+      }
+      sp.target = t;
+      if (reduce) { sp.x = t; sp.v = 0; }
     });
     const end = (e) => {
       if (!drag || e.pointerId !== drag.id) return;
       const moved = drag.moved;
-      drag = null; pillDragging = false;
-      nav.classList.remove("dragging");
+      drag = null;
       if (!moved) return;
       suppressClick = true; setTimeout(() => (suppressClick = false), 0);
-      const pill = pillEl();
-      const center = parseFloat(pill.style.getPropertyValue("--x")) + parseFloat(pill.style.getPropertyValue("--w")) / 2;
       let best = null, bestD = Infinity;
-      for (const b of modeBtns()) { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - center); if (d < bestD) { bestD = d; best = b; } }
-      if (best.dataset.mode !== timer.mode && !strictBlocks("switch modes")) setMode(best.dataset.mode);
-      placePill();
+      for (const b of modeBtns()) { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - sp.x); if (d < bestD) { bestD = d; best = b; } }
+      if (best.dataset.mode !== timer.mode) {
+        if (strictBlocks("switch modes")) best = modeBtns().find((b) => b.dataset.mode === timer.mode) || best;
+        else setMode(best.dataset.mode);
+      }
+      sp.target = best.offsetLeft + best.offsetWidth / 2;
+      sp.released = true;
+      if (reduce) { sp.x = sp.target; sp.v = 0; sp.grab = 0; }
     };
     nav.addEventListener("pointerup", end);
     nav.addEventListener("pointercancel", end);
