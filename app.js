@@ -737,7 +737,7 @@
 
     if (state.clock.live) renderLiveFace(c, t, st);
     else if (st === "card") {
-      t.innerHTML = text.split("").map((ch) => ch === ":" ? `<span class="sep">:</span>` : `<span class="cell">${ch}</span>`).join("");
+      cardsInto(t, text, "");
     } else if (st === "words") {
       const mins = Math.ceil(left / 60);
       t.innerHTML = left <= 60 && left > 0
@@ -803,7 +803,7 @@
   function renderLiveFace(c, t, st) {
     const L = liveParts();
     const amp = L.h24 ? "" : `<span class="ampm">${L.ap}</span>`;
-    if (st === "card") t.innerHTML = L.text.split("").map((ch) => ch === ":" ? `<span class="sep">:</span>` : `<span class="cell">${ch}</span>`).join("") + amp;
+    if (st === "card") cardsInto(t, L.text, amp);
     else if (st === "words") {
       const hw = words(L.h24 ? L.H : L.h);
       t.innerHTML = (L.M === 0 ? `<b>${hw}</b> o'clock` : `<b>${hw}</b> ${L.M < 10 ? "oh " : ""}${words(L.M)}`) + (L.h24 ? "" : ` <span class="ampm">${L.ap.toLowerCase()}</span>`);
@@ -858,6 +858,25 @@
     if (h) { h.value = state.clock.h24 == null ? "" : state.clock.h24 ? "24" : "12"; h.onchange = () => { state.clock.h24 = h.value === "" ? null : h.value === "24"; save(); renderClock(); }; }
     const on = $("#live-on"); if (on) on.onchange = () => setLiveClock(on.checked);
     setLiveClock(state.clock.live);
+  }
+
+  // Flip cards: keep the cards between ticks and give a card a subtle flap when its digit changes
+  function cardsInto(t, text, extra) {
+    const shape = text.replace(/[^:]/g, "0") + "|" + extra;
+    if (t.dataset.shape !== shape) {
+      t.dataset.shape = shape;
+      t.innerHTML = text.split("").map((ch) => ch === ":" ? `<span class="sep">:</span>` : `<span class="cell"><span class="d">${ch}</span></span>`).join("") + extra;
+      return;
+    }
+    const cells = t.querySelectorAll(".cell");
+    let i = 0;
+    for (const ch of text) {
+      if (ch === ":") continue;
+      const c = cells[i++], d = c.firstChild;
+      if (d.textContent === ch) continue;
+      d.textContent = ch;
+      c.classList.remove("flap"); void c.offsetWidth; c.classList.add("flap");
+    }
   }
 
   function renderClockStyles() {

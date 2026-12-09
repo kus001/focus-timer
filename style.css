@@ -1481,3 +1481,13 @@ body.live-clock .modes, body.live-clock .task, body.live-clock .controls, body.l
 .q-under { filter: blur(6px); opacity: .45; transition: filter .2s, opacity .2s; }
 #dock-btn, .top-actions, .brand, .dock .widget, #music { transition: filter .2s, opacity .2s; }
 .quote.returning { transition: left .5s cubic-bezier(.3,1.3,.5,1), top .5s cubic-bezier(.3,1.3,.5,1), opacity .25s; }
+
+/* Flip cards: a quick, subtle flap when a digit changes */
+.style-card .time .cell { perspective: 400px; }
+.style-card .time .cell .d { display: inline-block; transform-origin: 50% 50%; backface-visibility: hidden; }
+.style-card .time .cell.flap .d { animation: card-flap .42s cubic-bezier(.3,.7,.35,1); }
+.style-card .time .cell.flap::before { content: ""; position: absolute; inset: 0 0 50% 0; border-radius: 18px 18px 0 0; pointer-events: none;
+  background: linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,0)); animation: card-shade .42s ease-out forwards; }
+@keyframes card-flap { 0% { transform: rotateX(78deg); opacity: .35; } 60% { transform: rotateX(-8deg); opacity: 1; } 100% { transform: rotateX(0); } }
+@keyframes card-shade { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .style-card .time .cell.flap .d, .style-card .time .cell.flap::before { animation: none; } }
