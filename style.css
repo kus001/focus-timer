@@ -1362,3 +1362,29 @@ body.light .live-tile span { text-shadow: none; }
 body.light .btn.btn-danger { color: #b23a3a; border-color: rgba(178,58,58,.35); }
 .erase-confirm { margin-top: 8px; display: grid; gap: 8px; }
 .erase-confirm .row-btns { margin: 0; }
+
+/* ---- Dropdowns: faintly tinted with the theme accent (closed box and the open list) ---- */
+:root { --dd-bg: color-mix(in srgb, var(--accent) 7%, #1c1c1f); --dd-hover: color-mix(in srgb, var(--accent) 16%, #1c1c1f); --dd-text: #f2f0ec; --dd-border: color-mix(in srgb, var(--accent) 18%, rgba(255,255,255,.1)); }
+body.light { --dd-bg: color-mix(in srgb, var(--accent) 6%, #fbfaf8); --dd-hover: color-mix(in srgb, var(--accent) 15%, #fbfaf8); --dd-text: #23211e; --dd-border: color-mix(in srgb, var(--accent) 20%, rgba(0,0,0,.12)); }
+.row select, body.light .panel .row select { background-color: var(--dd-bg); color: var(--dd-text); border-color: var(--dd-border); }
+.row select option, body.light .panel .row select option { background: var(--dd-bg); color: var(--dd-text); }
+.row select option:checked { background: var(--dd-hover); }
+/* browsers that let pages style the open list (Chrome / Edge 135+) */
+@supports (appearance: base-select) {
+  .row select, .row select::picker(select) { appearance: base-select; }
+  .row select { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 10px; border-radius: 8px; cursor: pointer; }
+  .row select::picker-icon { color: currentColor; opacity: .6; transition: rotate .2s; }
+  .row select:open::picker-icon { rotate: 180deg; }
+  .row select::picker(select) {
+    background: var(--dd-bg); color: var(--dd-text); border: 1px solid var(--dd-border); border-radius: 10px;
+    padding: 4px; margin-top: 4px; box-shadow: 0 14px 34px -12px rgba(0,0,0,.55);
+    opacity: 0; translate: 0 -4px; transition: opacity .14s, translate .14s, overlay .14s allow-discrete, display .14s allow-discrete;
+  }
+  .row select:open::picker(select) { opacity: 1; translate: 0 0; }
+  @starting-style { .row select:open::picker(select) { opacity: 0; translate: 0 -4px; } }
+  .row select option { padding: 6px 10px; border-radius: 6px; background: transparent; cursor: pointer; }
+  .row select option:hover, .row select option:focus-visible { background: var(--dd-hover); outline: none; }
+  .row select option:checked { background: transparent; font-weight: 600; color: color-mix(in srgb, var(--accent) 70%, var(--dd-text)); }
+  .row select option::checkmark { display: none; }
+  body.light .row select::picker(select) { box-shadow: 0 14px 30px -14px rgba(0,0,0,.25); }
+}
