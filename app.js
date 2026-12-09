@@ -1050,11 +1050,13 @@
   // ---------- Logo shapes: outline + filled right half, shared by the header logo, the picker and the favicon ----------
   const LOGOS = {
     circle:   { name: "Circle",   o: "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", h: "M12 3a9 9 0 0 1 0 18z" },
-    square:   { name: "Square",   o: "M8 3.5h8a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5h-8a4.5 4.5 0 0 1-4.5-4.5v-8a4.5 4.5 0 0 1 4.5-4.5z", h: "M12 3.5h4a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5h-4z" },
+    square:   { name: "Square",   p: "M12 3.5H16a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5H8a4.5 4.5 0 0 1-4.5-4.5V8A4.5 4.5 0 0 1 8 3.5z", o: "M8 3.5h8a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5h-8a4.5 4.5 0 0 1-4.5-4.5v-8a4.5 4.5 0 0 1 4.5-4.5z", h: "M12 3.5h4a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5h-4z" },
     triangle: { name: "Triangle", o: "M12 3.5L21 19.5H3z", h: "M12 3.5L21 19.5H12z" },
     hexagon:  { name: "Hexagon",  o: "M12 3L19.8 7.5V16.5L12 21L4.2 16.5V7.5z", h: "M12 3L19.8 7.5V16.5L12 21z" },
     diamond:  { name: "Diamond",  o: "M12 2.5L21.5 12L12 21.5L2.5 12z", h: "M12 2.5L21.5 12L12 21.5z" },
   };
+  const lenCache = {};
+  const shapeLen = (d) => lenCache[d] ??= (() => { const e = document.createElementNS("http://www.w3.org/2000/svg", "path"); e.setAttribute("d", d); return e.getTotalLength() || 60; })();
   const logoKey = () => { const k = localStorage.getItem("focus-timer:logo"); return LOGOS[k] ? k : "circle"; };
   const logoSVG = (k, cls = "logo") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path class="lo" d="${LOGOS[k].o}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path class="lh" d="${LOGOS[k].h}" fill="currentColor"/></svg>`;
   function applyLogo() {
@@ -1092,9 +1094,14 @@
       c.save(); c.translate(32 - 12 * k, 32 - 12 * k); c.scale(k, k);
       c.lineWidth = 3.2; c.lineJoin = "round"; c.strokeStyle = c.fillStyle = accent;
       c.stroke(new Path2D(L.o)); c.fill(new Path2D(L.h)); c.restore();
-    } else { // progress ring: time remaining
-      c.globalAlpha = 0.3; c.strokeStyle = accent; c.beginPath(); c.arc(32, 32, 20, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1;
-      c.strokeStyle = accent; c.beginPath(); c.arc(32, 32, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - frac)); c.stroke();
+    } else { // progress traced around the chosen shape's outline, clockwise from the top
+      const L = LOGOS[shape], d = L.p || L.o, k = 20 / 9, path = new Path2D(d), len = shapeLen(d);
+      c.save(); c.translate(32 - 12 * k, 32 - 12 * k); c.scale(k, k);
+      c.lineWidth = 7 / k; c.lineJoin = "round"; c.lineCap = "round"; c.strokeStyle = accent;
+      c.globalAlpha = 0.3; c.stroke(path); c.globalAlpha = 1;
+      const done = len * (1 - frac);
+      if (done > 0.01) { c.setLineDash([done, len + 1]); c.stroke(path); }
+      c.restore();
     }
     if (!favLink) favLink = document.querySelector("link[rel~=icon]") || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon" }));
     favLink.type = "image/png";

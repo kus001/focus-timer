@@ -1127,3 +1127,5 @@ body[data-logo="diamond"] a.brand:hover .logo, .logo-pick [data-logo="diamond"]:
 a.brand:hover .logo { transform: none; }
 body[data-logo="circle"] a.brand:hover .logo { transform: rotate(180deg); }
 a.brand:active .logo { transform: scale(.88) !important; transition-duration: .15s; }
+/* moving lens: a faint wash of the theme accent so it reads apart from the bar */
+.modes.jelly .mode-pill { background: radial-gradient(120% 140% at 50% 50%, color-mix(in srgb, var(--accent) 7%, transparent), color-mix(in srgb, var(--accent) 13%, transparent)) !important; }
