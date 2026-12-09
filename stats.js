@@ -218,6 +218,35 @@
   helpEl.classList.add("help");
   $(".sheet-body", helpEl).innerHTML = `<ul class="keys">${KEYS.map(([k, d]) => `<li><span>${d}</span><span>${k.split(" ").map((x) => `<kbd>${esc(x)}</kbd>`).join("")}</span></li>`).join("")}</ul>
     <p class="hint">Shortcuts are off while you type in a text box. With strict mode on, reset, skip and mode keys wait until the focus session ends.</p>`;
+  // Easter egg: the key caps press down like a real keyboard, light up in the theme color,
+  // and make a soft linear-switch "thock" (made with Web Audio, no files).
+  let kctx = null;
+  function thock(up) {
+    try {
+      kctx = kctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (kctx.state === "suspended") kctx.resume();
+      const t = kctx.currentTime, out = kctx.createGain();
+      out.gain.value = up ? 0.10 : 0.18; out.connect(kctx.destination);
+      // short filtered noise burst: the plastic bottoming out (down) or the softer top-out (up)
+      const len = Math.floor(kctx.sampleRate * 0.05), buf = kctx.createBuffer(1, len, kctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+      const n = kctx.createBufferSource(); n.buffer = buf;
+      const bp = kctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = (up ? 3200 : 2100) * (0.94 + Math.random() * 0.12); bp.Q.value = 1.4;
+      n.connect(bp).connect(out); n.start(t);
+      // low body resonance gives the deeper "thock" of a case and keycap
+      const o = kctx.createOscillator(), g = kctx.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(up ? 420 : 260, t); o.frequency.exponentialRampToValueAtTime(up ? 300 : 150, t + 0.05);
+      g.gain.setValueAtTime(up ? 0.25 : 0.6, t); g.gain.exponentialRampToValueAtTime(0.001, t + (up ? 0.04 : 0.07));
+      o.connect(g).connect(out); o.start(t); o.stop(t + 0.08);
+    } catch {}
+  }
+  helpEl.addEventListener("pointerdown", (e) => {
+    const k = e.target.closest("kbd"); if (!k) return;
+    e.preventDefault(); k.classList.add("down"); thock(false);
+    const up = () => { k.classList.remove("down"); thock(true); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
+    addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  });
+
   const toggleHelp = () => (helpEl.hidden ? open(helpEl) : close(helpEl));
   $("#help-btn").onclick = toggleHelp;
   window.addEventListener("toggle-help", toggleHelp);

@@ -1201,3 +1201,11 @@ body.light .logo-pick button.active { color: color-mix(in srgb, var(--accent) 80
 body.light .panel .link-btn { color: color-mix(in srgb, var(--accent) 80%, #000); }
 body.light .panel .row select option { background: #fff; color: #23211e; }
 body.light .panel .scene span { color: #fff; }
+
+/* ---- Easter egg: key caps in the shortcuts list press like a real keyboard ---- */
+.help kbd { cursor: pointer; user-select: none; -webkit-user-select: none; border-bottom-width: 1px;
+  box-shadow: 0 2px 0 rgba(0,0,0,.45); transition: transform .06s ease, box-shadow .06s ease, background .35s ease, color .35s ease, border-color .35s ease; }
+body.light .help kbd { box-shadow: 0 2px 0 rgba(0,0,0,.16); }
+.help kbd.down, body.light .help kbd.down { transform: translateY(2px); box-shadow: 0 0 0 rgba(0,0,0,0);
+  background: color-mix(in srgb, var(--accent) 62%, #000); border-color: color-mix(in srgb, var(--accent) 50%, #000); color: #fff;
+  transition: transform .04s ease, box-shadow .04s ease, background .05s, color .05s, border-color .05s; }
