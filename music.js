@@ -137,6 +137,7 @@
     if (v && !src) { flash("That link isn't from Spotify, YouTube, SoundCloud or Apple Music."); return false; }
     m.link = v || ""; save(); load(); return true;
   }
+  window.musicPlayer = { load: (url) => setLink(url), place: () => requestAnimationFrame(place), box: () => box };
   function flash(msg) {
     const n = $("#music-msg"); n.textContent = msg; n.hidden = false;
     clearTimeout(flash.t); flash.t = setTimeout(() => (n.hidden = true), 3500);
@@ -189,11 +190,12 @@
     box.classList.remove("squeezed");
     let w = box.offsetWidth, h = box.offsetHeight;
     let spot = corners(w, h).find(([x, y]) => clear(x, y, w, h));
-    if (!spot && !userOpened) {
+    if (!spot && !userOpened && !box.classList.contains("lib-open")) {
       box.classList.add("squeezed"); w = box.offsetWidth; h = box.offsetHeight;
       spot = corners(w, h).find(([x, y]) => clear(x, y, w, h));
     }
     spot = spot || corners(w, h)[0];
+    spot = [Math.max(8, spot[0]), Math.max(8, spot[1])];
     box.style.left = spot[0] + "px"; box.style.top = spot[1] + "px";
     syncCollapseBtn();
     dispatchEvent(new Event("music-placed"));
