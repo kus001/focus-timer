@@ -1149,6 +1149,7 @@
   const lenCache = {};
   const shapeLen = (d) => lenCache[d] ??= (() => { const e = document.createElementNS("http://www.w3.org/2000/svg", "path"); e.setAttribute("d", d); return e.getTotalLength() || 60; })();
   const logoKey = () => { const k = localStorage.getItem("focus-timer:logo"); return LOGOS[k] ? k : "circle"; };
+  window.currentLogo = () => LOGOS[logoKey()]; // the recap image draws the same mark
   const logoSVG = (k, cls = "logo") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path class="lo" d="${LOGOS[k].o}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path class="lh" d="${LOGOS[k].h}" fill="currentColor"/></svg>`;
   function applyLogo() {
     const k = logoKey(), old = $(".brand .logo");
