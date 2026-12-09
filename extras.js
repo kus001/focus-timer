@@ -200,9 +200,10 @@
     const cs = getComputedStyle(box);
     box.style.width = Math.ceil(widest + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) + 1 + "px";
   }
-  function placeQuote() {
+  function placeQuote(fallback) {
+    const pinned = fallback ? null : x.pos;
     box.style.maxWidth = ""; box.style.width = "";
-    let p = x.pos;
+    let p = pinned;
     if (!p) {
       // default: beside the timer (left or right), vertically centered on the clock
       const clock = document.querySelector("#clock").getBoundingClientRect();
@@ -225,12 +226,18 @@
         p = { x: ((c.left + c.width / 2) / innerWidth) * 100, y: ((bottom + box.offsetHeight / 2 + 2) / innerHeight) * 100 };
       }
     }
-    if (x.pos) shrinkToText();
+    if (pinned) shrinkToText();
     const w = box.offsetWidth, h = box.offsetHeight;
     const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
     const cy = Math.max(h / 2 + 8, Math.min(innerHeight - h / 2 - 8, (p.y / 100) * innerHeight));
     // default spot: nearest place clear of the timer, the open dock, the music player and the top bar
-    const spot = x.pos ? keepOut(cx - w / 2, cy - h / 2, w, h) : freeSpot(cx - w / 2, cy - h / 2, w, h, obstacles());
+    let spot = pinned ? keepOut(cx - w / 2, cy - h / 2, w, h) : freeSpot(cx - w / 2, cy - h / 2, w, h, obstacles());
+    // a dragged quote that the timer pushed onto the open dock or the music player: nearest spot clear of all of them
+    if (pinned && spot) {
+      const obs = obstacles().filter((o) => !(o.l === 0 && o.t === 0 && o.r === innerWidth)); // the top bar is fine for a dragged quote
+      if (obs.some((o) => spot[0] < o.r && spot[0] + w > o.l && spot[1] < o.b && spot[1] + h > o.t)) spot = freeSpot(spot[0], spot[1], w, h, obs);
+    }
+    if (pinned && !spot) return placeQuote(true); // no room near where it was dragged: use the default spot for now
     // no free space anywhere (tiny or very short screens): hide it rather than cover the timer
     box.classList.toggle("nofit", !spot);
     const [l, t] = spot || [cx - w / 2, cy - h / 2];
@@ -294,13 +301,13 @@
     return options[0];
   }
   // keep the default spot right when the dock opens/closes or the clock changes size
-  if (window.ResizeObserver) new ResizeObserver(() => { if (!x.pos && !drag) placeQuote(); }).observe(document.querySelector("#clock"));
-  document.querySelector("#dock-btn")?.addEventListener("click", () => setTimeout(() => { if (!x.pos && !drag) placeQuote(); }, 350));
+  if (window.ResizeObserver) new ResizeObserver(() => { if (!drag) placeQuote(); }).observe(document.querySelector("#clock"));
+  document.querySelector("#dock-btn")?.addEventListener("click", () => setTimeout(() => { if (!drag) placeQuote(); }, 350));
   // the clock font can finish loading after the first placement, widening the digits
   document.fonts?.ready.then(() => { if (!x.pos && !drag) placeQuote(); });
   addEventListener("load", () => { if (!x.pos && !drag) placeQuote(); });
   // the clock slides over when the dock opens; follow it once layout transitions settle
-  document.addEventListener("transitionend", (e) => { if (!x.pos && !drag && e.target.contains?.(document.querySelector("#clock"))) placeQuote(); });
+  document.addEventListener("transitionend", (e) => { if (!drag && e.target.contains?.(document.querySelector("#clock"))) placeQuote(); });
   box.addEventListener("pointerdown", (e) => {
     if (e.button > 0) return;
     e.preventDefault(); // stop the browser from starting a text selection or native drag
@@ -347,8 +354,8 @@
   box.addEventListener("dblclick", nextQuote);
   window.addEventListener("next-quote", () => { if (x.show) nextQuote(); });
   addEventListener("resize", () => { if (!drag) placeQuote(); });
-  addEventListener("music-placed", () => { if (!x.pos && !drag) placeQuote(); });
-  addEventListener("toggle-dock", () => setTimeout(() => { if (!x.pos && !drag) placeQuote(); }, 350));
+  addEventListener("music-placed", () => { if (!drag) placeQuote(); });
+  addEventListener("toggle-dock", () => setTimeout(() => { if (!drag) placeQuote(); }, 350));
 
   let timer = null;
   function schedule() {

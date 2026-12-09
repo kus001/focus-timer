@@ -169,8 +169,15 @@
     g.fillStyle = glow; g.fillRect(0, 0, W, H);
     g.fillStyle = text; g.textBaseline = "alphabetic";
     // header
-    g.globalAlpha = .9; g.strokeStyle = accent; g.lineWidth = 5; g.beginPath(); g.arc(104, 112, 22, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = accent; g.beginPath(); g.arc(104, 112, 22, -Math.PI / 2, Math.PI / 2); g.fill();
+    g.globalAlpha = .9; g.strokeStyle = g.fillStyle = accent;
+    const logo = window.currentLogo?.();
+    if (logo) { // the logo shape picked in settings, in a 24-unit box scaled to ~50px around (104, 112)
+      const k = 50 / 18; g.save(); g.translate(104 - 12 * k, 112 - 12 * k); g.scale(k, k);
+      g.lineWidth = 2.2; g.lineJoin = "round"; g.stroke(new Path2D(logo.o)); g.fill(new Path2D(logo.h)); g.restore();
+    } else {
+      g.lineWidth = 5; g.beginPath(); g.arc(104, 112, 22, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(104, 112, 22, -Math.PI / 2, Math.PI / 2); g.fill();
+    }
     g.fillStyle = text; g.font = font(600, 34); g.fillText("focus", 142, 124); g.globalAlpha = 1;
     g.globalAlpha = .6; g.font = font(500, 30); g.textAlign = "right";
     const f = (x) => x.toLocaleDateString(undefined, { month: "short", day: "numeric" });
