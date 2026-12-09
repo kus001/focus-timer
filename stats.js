@@ -364,6 +364,83 @@
   $("#stats-btn").onclick = toggleStats;
   window.addEventListener("toggle-stats", toggleStats);
 
+  // ---------- Day view: one day as a timeline, like a calendar's day view ----------
+  const dayEl = overlay("dayview", "Day", `<div class="dv-nav"><button class="icon-btn dv-prev" title="Previous day">${icon("chevron")}</button><button class="btn dv-today" type="button">Today</button><button class="icon-btn dv-next" title="Next day">${icon("chevron")}</button></div>`);
+  dayEl.classList.add("dayview");
+  let dvDay = ymd(new Date()), dvSel = null;
+  const HOUR = 52; // px per hour
+  const dvEsc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const dvAll = (s) => [...dayEl.querySelectorAll(s)];
+  const clockAt = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  function dayEntries(day) {
+    const [y, m, d] = day.split("-").map(Number), from = new Date(y, m - 1, d).getTime(), to = from + 864e5;
+    return st.log.filter((e) => e.t - e.min * 60000 < to && e.t > from)
+      .map((e) => ({ e, start: Math.max(from, e.t - e.min * 60000), end: Math.min(to, e.t) }))
+      .sort((a, b) => a.start - b.start);
+  }
+  function renderDayView() {
+    const [y, m, d] = dvDay.split("-").map(Number), day0 = new Date(y, m - 1, d), from = day0.getTime();
+    const items = dayEntries(dvDay), isToday = dvDay === ymd(new Date());
+    const names = {}; (window.todoStore?.todos || []).forEach((t) => (names[t.id] = t.text));
+    const total = items.reduce((a, x) => a + (x.end - x.start) / 60000, 0);
+    $("h2", dayEl).textContent = isToday ? "Today" : day0.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+    // hours shown: 7 AM to 10 PM, stretched to fit any session outside that
+    let h0 = 7, h1 = 22;
+    for (const x of items) { h0 = Math.min(h0, new Date(x.start).getHours()); h1 = Math.max(h1, Math.ceil((x.end - from) / 36e5)); }
+    if (isToday) { const nh = (Date.now() - from) / 36e5; h0 = Math.min(h0, Math.floor(nh)); h1 = Math.max(h1, Math.ceil(nh)); }
+    h1 = Math.min(24, Math.max(h1, h0 + 1));
+    // side-by-side lanes for sessions that overlap
+    const lanes = [];
+    for (const x of items) { let i = lanes.findIndex((end) => end <= x.start); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.end; x.lane = i; }
+    const nl = Math.max(1, lanes.length);
+    const hours = [];
+    for (let h = h0; h <= h1; h++) hours.push(`<div class="dv-hour" style="top:${(h - h0) * HOUR}px"><span>${h === 24 ? "" : new Date(y, m - 1, d, h).toLocaleTimeString(undefined, { hour: "numeric" })}</span></div>`);
+    const colorOf = (sj) => (sj ? window.subjects.color(sj) : "var(--accent)");
+    const blocks = items.map((x, i) => {
+      const top = ((x.start - from) / 36e5 - h0) * HOUR, hgt = Math.max(20, (x.end - x.start) / 36e5 * HOUR - 2);
+      const sj = SUBJ(x.e);
+      return `<button class="dv-block${hgt < 40 ? " short" : ""}${dvSel === x.e.t ? " sel" : ""}" data-i="${i}" style="--c:${colorOf(sj)};top:${top}px;height:${hgt}px;left:calc(${x.lane} * 100% / ${nl});width:calc(100% / ${nl} - 4px)">
+        <b>${dvEsc(taskName(x.e, names))}${x.e.lap ? " <i>lap</i>" : ""}</b><small>${clockAt(x.start)} – ${clockAt(x.end)}${sj ? " · #" + dvEsc(sj) : ""}</small></button>`;
+    }).join("");
+    const now = isToday ? `<div class="dv-now" style="top:${((Date.now() - from) / 36e5 - h0) * HOUR}px"></div>` : "";
+    const todos = (window.todoStore?.todos || []).filter((t) => t.date === dvDay);
+    const sel = items.find((x) => x.e.t === dvSel);
+    let detail = "";
+    if (sel) {
+      const e = sel.e, sj = SUBJ(e);
+      detail = `<div class="dv-detail" style="--c:${colorOf(sj)}">
+        <div class="dv-d-head"><b>${dvEsc(taskName(e, names))}</b><button class="icon-btn dv-d-close" title="Close">${icon("close")}</button></div>
+        <dl><dt>Time</dt><dd>${clockAt(sel.start)} – ${clockAt(sel.end)}</dd>
+        <dt>Focused</dt><dd>${fmtMins(e.min)}${e.lap ? " (lap)" : ""}</dd>
+        ${sj ? `<dt>Subject</dt><dd><span class="subj" style="--c:${colorOf(sj)}">${dvEsc(sj)}</span></dd>` : ""}
+        ${e.leaves ? `<dt>Tab switches</dt><dd>${e.leaves}</dd>` : ""}
+        <dt>Note</dt><dd class="dv-note">${e.note ? dvEsc(e.note) : '<span class="dv-muted">No note</span>'}</dd></dl></div>`;
+    }
+    $(".sheet-body", dayEl).innerHTML = `
+      <div class="dv-sum"><span><b>${fmtMins(total)}</b> focused</span><span><b>${items.length}</b> session${items.length === 1 ? "" : "s"}</span>${todos.length ? `<span><b>${todos.filter((t) => t.done).length}/${todos.length}</b> tasks done</span>` : ""}</div>
+      ${detail}
+      ${items.length ? "" : `<p class="dv-empty">No focus sessions on this day.</p>`}
+      <div class="dv-grid" style="height:${(h1 - h0) * HOUR}px">${hours.join("")}<div class="dv-lanes">${blocks}</div>${now}</div>`;
+    dvAll(".dv-block").forEach((b) => (b.onclick = () => { const t = items[+b.dataset.i].e.t; dvSel = dvSel === t ? null : t; renderDayView(); }));
+    const dc = $(".dv-d-close", dayEl); if (dc) dc.onclick = () => { dvSel = null; renderDayView(); };
+  }
+  const shiftDay = (n) => { const [y, m, d] = dvDay.split("-").map(Number); dvDay = ymd(addDays(new Date(y, m - 1, d), n)); dvSel = null; renderDayView(); };
+  $(".dv-prev", dayEl).onclick = () => shiftDay(-1);
+  $(".dv-next", dayEl).onclick = () => shiftDay(1);
+  $(".dv-today", dayEl).onclick = () => { dvDay = ymd(new Date()); dvSel = null; renderDayView(); };
+  document.addEventListener("keydown", (e) => {
+    if (dayEl.hidden || e.target.matches("input, textarea")) return;
+    if (e.key === "ArrowLeft") shiftDay(-1); else if (e.key === "ArrowRight") shiftDay(1);
+  });
+  window.openDayView = (day) => {
+    dvDay = day || ymd(new Date()); dvSel = null; renderDayView(); open(dayEl);
+    // start scrolled to the first session (or to now)
+    requestAnimationFrame(() => {
+      const sh = $(".sheet", dayEl), first = $(".dv-block", dayEl) || $(".dv-now", dayEl), grid = $(".dv-grid", dayEl);
+      if (sh && first && grid) sh.scrollTop = Math.max(0, grid.offsetTop + first.offsetTop - 140);
+    });
+  };
+
   // ---------- Keyboard help ----------
   const KEYS = [
     ["Space", "Start or pause"], ["R", "Reset"], ["J", "Lap: log time so far and jot a note"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],

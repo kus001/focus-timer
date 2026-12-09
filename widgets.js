@@ -244,11 +244,12 @@
     const tasks = w.todos.filter((x) => x.date === s);
     const label = s === todayStr() ? "Today" : d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
     box.innerHTML = `
-      <div class="day-head"><strong></strong><span class="focus-stat"></span></div>
+      <div class="day-head"><strong></strong><span class="focus-stat"></span><button class="mini day-view-btn" type="button" title="See this day on a timeline">${icon("chart")}<span>Day view</span></button></div>
       <ul class="day-tasks"></ul>
       <form class="day-add" autocomplete="off"><input type="text" placeholder="Add a task for this day…" maxlength="140" /><button class="add-btn" title="Add">${icon("plus")}</button></form>`;
     $(".day-head strong", box).textContent = label;
     $(".focus-stat", box).textContent = mins ? `${fmtMins(mins)} focused` : "";
+    $(".day-view-btn", box).onclick = () => window.openDayView?.(s);
     const ul = $(".day-tasks", box);
     if (!tasks.length) ul.innerHTML = `<li class="empty">No tasks on this day.</li>`;
     for (const x of tasks) {
