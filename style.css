@@ -1018,3 +1018,13 @@ body.quote-over .quote { opacity: 1 !important; }
 /* stats & shortcuts sheets: more solid, and the page behind is blurred harder so nothing competes with the content */
 .sheet { background: rgba(18,18,22,.86) !important; }
 .overlay { background: rgba(0,0,0,.45) !important; -webkit-backdrop-filter: blur(12px) !important; backdrop-filter: blur(12px) !important; }
+
+/* subtle credit, bottom center */
+.credit { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1;
+  font: 500 11px/1 Inter, system-ui, sans-serif; letter-spacing: .04em; color: var(--text, #fff); opacity: .22; text-decoration: none;
+  transition: opacity .2s; white-space: nowrap; }
+.credit:hover { opacity: .6; }
+body.zen .credit { opacity: 0; pointer-events: none; }
+.credit { transition: opacity .2s, left .3s ease; }
+@media (min-width: 1000px) { body.dock-open .credit { left: calc(50% + 175px); } }
+.credit { bottom: calc(14px + var(--music-dock-h, 0px) + env(safe-area-inset-bottom)); }
