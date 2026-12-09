@@ -1047,10 +1047,37 @@
   const favicon = document.createElement("canvas");
   favicon.width = favicon.height = 64;
   let favLink = null, lastFav = "";
+  // ---------- Logo shapes: outline + filled right half, shared by the header logo, the picker and the favicon ----------
+  const LOGOS = {
+    circle:   { name: "Circle",   o: "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", h: "M12 3a9 9 0 0 1 0 18z" },
+    square:   { name: "Square",   o: "M8 3.5h8a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5h-8a4.5 4.5 0 0 1-4.5-4.5v-8a4.5 4.5 0 0 1 4.5-4.5z", h: "M12 3.5h4a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5h-4z" },
+    triangle: { name: "Triangle", o: "M12 3.5L21 19.5H3z", h: "M12 3.5L21 19.5H12z" },
+    hexagon:  { name: "Hexagon",  o: "M12 3L19.8 7.5V16.5L12 21L4.2 16.5V7.5z", h: "M12 3L19.8 7.5V16.5L12 21z" },
+    diamond:  { name: "Diamond",  o: "M12 2.5L21.5 12L12 21.5L2.5 12z", h: "M12 2.5L21.5 12L12 21.5z" },
+  };
+  const logoKey = () => { const k = localStorage.getItem("focus-timer:logo"); return LOGOS[k] ? k : "circle"; };
+  const logoSVG = (k, cls = "logo") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path class="lo" d="${LOGOS[k].o}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path class="lh" d="${LOGOS[k].h}" fill="currentColor"/></svg>`;
+  function applyLogo() {
+    const k = logoKey(), old = $(".brand .logo");
+    if (old) old.outerHTML = logoSVG(k);
+    document.body.dataset.logo = k;
+    $$("#logo-pick button").forEach((b) => { b.classList.toggle("active", b.dataset.logo === k); b.setAttribute("aria-pressed", b.dataset.logo === k); });
+    lastFav = null; drawFavicon(isRunning() ? currentRemaining() / (state.durations[timer.mode] * 60) : null, isRunning());
+  }
+  function bindLogoPicker() {
+    const box = $("#logo-pick");
+    if (box) {
+      box.innerHTML = Object.entries(LOGOS).map(([k, l]) => `<button type="button" data-logo="${k}" title="${l.name}" aria-label="${l.name}">${logoSVG(k, "")}</button>`).join("");
+      box.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; localStorage.setItem("focus-timer:logo", b.dataset.logo); applyLogo(); };
+    }
+    applyLogo();
+  }
+
   function drawFavicon(frac, running) {
     if (!state.behavior.title) frac = null;
     const t = state.theme, accent = t.accent, bg = t.bg1;
-    const key = (frac == null || !running ? "idle" : Math.round(frac * 60) + timer.mode) + accent + bg;
+    const shape = logoKey();
+    const key = (frac == null || !running ? "idle" : Math.round(frac * 60) + timer.mode) + accent + bg + shape;
     if (key === lastFav) return;
     lastFav = key;
     const c = favicon.getContext("2d");
@@ -1061,8 +1088,10 @@
     c.fill();
     c.lineWidth = 7; c.lineCap = "round";
     if (key.startsWith("idle")) { // same mark as the logo: a ring with its right half filled
-      c.strokeStyle = accent; c.beginPath(); c.arc(32, 32, 19, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = accent; c.beginPath(); c.arc(32, 32, 19, -Math.PI / 2, Math.PI / 2); c.fill();
+      const L = LOGOS[shape], k = 19 / 9;
+      c.save(); c.translate(32 - 12 * k, 32 - 12 * k); c.scale(k, k);
+      c.lineWidth = 3.2; c.lineJoin = "round"; c.strokeStyle = c.fillStyle = accent;
+      c.stroke(new Path2D(L.o)); c.fill(new Path2D(L.h)); c.restore();
     } else { // progress ring: time remaining
       c.globalAlpha = 0.3; c.strokeStyle = accent; c.beginPath(); c.arc(32, 32, 20, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1;
       c.strokeStyle = accent; c.beginPath(); c.arc(32, 32, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - frac)); c.stroke();
@@ -1086,6 +1115,7 @@
     $("#skip-btn").onclick = () => { if (strictBlocks("skip")) return; setMode(nextMode()); renderSessions(); };
     $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; setMode(b.dataset.mode); }));
     bindPillDrag();
+    bindLogoPicker();
     $("#settings-btn").onclick = () => openPanel();
     $("#mode-btn").onclick = () => window.dispatchEvent(new Event("toggle-light"));
     $("#close-panel").onclick = () => openPanel(false);

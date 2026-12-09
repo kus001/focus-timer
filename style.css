@@ -1071,3 +1071,59 @@ body.light .modes.jelly .mode-pill .shine {
 /* light mode: soften the bent background inside the lens so it reads as water, not hard crescents */
 body.light .modes.refract.jelly .mode-pill { -webkit-backdrop-filter: url(#lens-refract) blur(1.1px) saturate(1.35); backdrop-filter: url(#lens-refract) blur(1.1px) saturate(1.35); }
 .modes.jelly.landing .mode-pill { transition: opacity .14s ease !important; }
+
+/* ---- Dark mode drag lens: the same thin-film rim, but deep and dim, like a bubble at night ---- */
+body:not(.light) .modes.jelly .mode-pill .fringe,
+body:not(.light) .modes.jelly .mode-pill .shine {
+  display: block !important; position: absolute; inset: 0; left: 0; right: 0; top: 0; bottom: 0; height: auto;
+  border-radius: inherit; box-shadow: none; pointer-events: none;
+  padding: calc(1.3px + var(--spd, 0) * 1.4px);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  mix-blend-mode: screen;
+  opacity: calc(.42 + var(--spd, 0) * .3);
+}
+body:not(.light) .modes.jelly .mode-pill .fringe {
+  background: conic-gradient(from var(--film-a),
+    rgba(190,80,170,.8), rgba(200,150,80,.6), rgba(70,170,140,.7), rgba(60,130,210,.85),
+    rgba(120,80,200,.85), rgba(190,80,170,.7), rgba(80,160,200,.7), rgba(190,80,170,.8));
+  animation: film-spin 4.2s linear infinite, film-hue 6s ease-in-out infinite;
+}
+body:not(.light) .modes.jelly .mode-pill .shine {
+  background: conic-gradient(from var(--film-b),
+    rgba(90,190,230,0), rgba(90,190,230,.55), rgba(200,100,190,0) 30%, rgba(210,170,90,.45) 45%,
+    rgba(130,100,220,0) 60%, rgba(90,200,160,.45) 78%, rgba(90,190,230,0));
+  filter: blur(.8px);
+  animation: film-spin-back 2.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not(.light) .modes.jelly .mode-pill .fringe, body:not(.light) .modes.jelly .mode-pill .shine { animation: none; }
+}
+
+/* ---- Logo shapes: picker + a different subtle hover for each shape ---- */
+.logo-pick { display: flex; gap: 6px; }
+.logo-pick button { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 8px; cursor: pointer;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); color: inherit; opacity: .6; transition: opacity .2s, border-color .2s, background .2s; }
+.logo-pick button:hover { opacity: .9; }
+.logo-pick button.active { opacity: 1; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.logo-pick svg { width: 17px; height: 17px; display: block; overflow: visible; }
+body.light .logo-pick button { background: rgba(0,0,0,.04); border-color: rgba(0,0,0,.1); }
+.brand .logo { overflow: visible; }
+
+/* each shape's own motion (header logo on hover, and the picker button on hover) */
+.brand .logo, .logo-pick svg { transition: transform .6s cubic-bezier(.3,1.4,.5,1); transform-origin: 50% 50%; }
+/* circle: half-turn */
+body[data-logo="circle"] a.brand:hover .logo, .logo-pick [data-logo="circle"]:hover svg { transform: rotate(180deg); }
+/* square: quarter-turn that tucks in slightly */
+body[data-logo="square"] a.brand:hover .logo, .logo-pick [data-logo="square"]:hover svg { transform: rotate(90deg) scale(.88); }
+/* triangle: flips over like a card, so the filled side swaps */
+body[data-logo="triangle"] a.brand:hover .logo, .logo-pick [data-logo="triangle"]:hover svg { transform: perspective(60px) rotateY(180deg); transition-duration: .7s; }
+/* hexagon: turns one face, like a nut on a bolt */
+body[data-logo="hexagon"] a.brand:hover .logo, .logo-pick [data-logo="hexagon"]:hover svg { transform: rotate(60deg) scale(1.06); transition-timing-function: cubic-bezier(.5,1.6,.5,1); }
+/* diamond: a small hop with a squash, like a gem being tapped */
+@keyframes gem-hop { 0% { transform: none; } 30% { transform: translateY(-3px) scale(.94, 1.08); } 60% { transform: translateY(0) scale(1.08, .92); } 80% { transform: scale(.98, 1.02); } 100% { transform: none; } }
+body[data-logo="diamond"] a.brand:hover .logo, .logo-pick [data-logo="diamond"]:hover svg { animation: gem-hop .65s ease-out; }
+/* the old circle-only hover is now per shape */
+a.brand:hover .logo { transform: none; }
+body[data-logo="circle"] a.brand:hover .logo { transform: rotate(180deg); }
+a.brand:active .logo { transform: scale(.88) !important; transition-duration: .15s; }
