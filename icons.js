@@ -8,6 +8,7 @@
     sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
     reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/>',
     skip: '<path d="M6 6l8 6-8 6z"/><path d="M18 6v12"/>',
+    flag: '<path d="M6 21V4"/><path d="M6 4.5h10.5l-2 4 2 4H6"/>',
     chevron: '<path d="M9 6l6 6-6 6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     library: '<path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 14.5v5.2"/><circle cx="17.5" cy="19.5" r="2.2"/><path d="M15 14.5l5-1.5"/>',

@@ -263,13 +263,16 @@
 
   const fmtMins = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + "m" : ""}`.trim() : `${m}m`);
 
-  window.addEventListener("focus-complete", (e) => {
+  const addFocus = (e, lap) => {
     const s = todayStr(), mins = e.detail?.minutes || 0;
+    if (!mins && !lap) return;
     w.focusLog[s] = (w.focusLog[s] || 0) + mins;
     const t = e.detail?.todoId && w.todos.find((x) => x.id === e.detail.todoId);
-    if (t) { t.sessions = (t.sessions || 0) + 1; t.mins = (t.mins || 0) + mins; }
+    if (t) { if (!lap) t.sessions = (t.sessions || 0) + 1; t.mins = (t.mins || 0) + mins; }
     save(); renderAll();
-  });
+  };
+  window.addEventListener("focus-complete", (e) => addFocus(e, false));
+  window.addEventListener("focus-lap", (e) => addFocus(e, true));
 
   // ---------- To-do sessions: link the timer's task to a to-do ----------
   const linkedId = () => { try { return JSON.parse(localStorage.getItem("focus-timer:v1"))?.taskTodo || ""; } catch { return ""; } };
