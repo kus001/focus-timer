@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Manrope:wght@200..800&family=Plus+Jakarta+Sans:wght@200..800&family=IBM+Plex+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=65" />
+  <link rel="stylesheet" href="style.css?v=66" />
 </head>
 <body>
   <!-- Background layers -->
@@ -434,19 +434,27 @@
       </div>
       <p class="hint" id="backup-status" hidden></p>
       </div>
+      <h3>Start fresh</h3>
+      <p class="hint">Erase everything this timer has saved in this browser: settings, themes, to-dos, calendar, stats, notes, music and sounds.</p>
+      <div class="row-btns"><button class="btn btn-danger" id="erase-start" type="button">Erase all data</button></div>
+      <div class="backup-confirm erase-confirm" id="erase-confirm" hidden>
+        <p>This can't be undone. Export a backup first if you might want anything back. Type <b>erase</b> to confirm.</p>
+        <input id="erase-word" class="text" type="text" autocomplete="off" spellcheck="false" placeholder="erase" />
+        <div class="row-btns"><button class="btn btn-danger" id="erase-yes" type="button" disabled>Erase everything</button><button class="btn ghost" id="erase-no" type="button">Cancel</button></div>
+      </div>
     </div>
   </aside>
 
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=65"></script>
-  <script src="app.js?v=65"></script>
-  <script src="widgets.js?v=65"></script>
-  <script src="extras.js?v=65"></script>
-  <script src="music.js?v=65"></script>
-  <script src="stats.js?v=65"></script>
-  <script src="ambient.js?v=65"></script>
-  <script src="ytlib.js?v=65"></script>
+  <script src="icons.js?v=66"></script>
+  <script src="app.js?v=66"></script>
+  <script src="widgets.js?v=66"></script>
+  <script src="extras.js?v=66"></script>
+  <script src="music.js?v=66"></script>
+  <script src="stats.js?v=66"></script>
+  <script src="ambient.js?v=66"></script>
+  <script src="ytlib.js?v=66"></script>
 </body>
 </html>

@@ -461,6 +461,20 @@
       $("#backup-confirm").hidden = false; status("");
     } catch { pending = null; $("#backup-confirm").hidden = true; status("That file isn't a focus timer backup.", "err"); }
   };
+  // ---------- Start fresh: erase every focus-timer:* key, after typing "erase" ----------
+  {
+    const box = $("#erase-confirm"), word = $("#erase-word"), yes = $("#erase-yes");
+    const close = () => { box.hidden = true; word.value = ""; yes.disabled = true; };
+    $("#erase-start").onclick = () => { box.hidden = false; word.focus(); };
+    $("#erase-no").onclick = close;
+    word.oninput = () => { yes.disabled = word.value.trim().toLowerCase() !== "erase"; };
+    word.onkeydown = (e) => { if (e.key === "Enter" && !yes.disabled) yes.click(); if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    yes.onclick = () => {
+      if (word.value.trim().toLowerCase() !== "erase") return;
+      for (const s of [localStorage, sessionStorage]) Object.keys(s).filter((k) => k.startsWith("focus-timer:")).forEach((k) => s.removeItem(k));
+      location.hash = ""; location.reload();
+    };
+  }
   $("#backup-no").onclick = () => { pending = null; $("#backup-confirm").hidden = true; };
   $("#backup-yes").onclick = () => {
     if (!pending) return;
