@@ -748,7 +748,6 @@
     pill.style.setProperty("--w", w + "px");
     pill.style.setProperty("--sx", sx.toFixed(4));
     pill.style.setProperty("--sy", sy.toFixed(4));
-    pill.style.setProperty("--hue", (x * 0.9 + (sx - sy) * 400).toFixed(1) + "deg"); // bubble colors swirl as it moves
     // hide the real labels under the crystal; the magnified copy inside it takes their place
     const half = (w + 16) * sx / 2 - 6, L = center - half, R = center + half;
     modeBtns().forEach((btn) => {
