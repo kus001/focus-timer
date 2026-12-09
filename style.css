@@ -1070,3 +1070,4 @@ body.light .modes.jelly .mode-pill .shine {
 }
 /* light mode: soften the bent background inside the lens so it reads as water, not hard crescents */
 body.light .modes.refract.jelly .mode-pill { -webkit-backdrop-filter: url(#lens-refract) blur(1.1px) saturate(1.35); backdrop-filter: url(#lens-refract) blur(1.1px) saturate(1.35); }
+.modes.jelly.landing .mode-pill { transition: opacity .14s ease !important; }
