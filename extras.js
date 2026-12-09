@@ -4,33 +4,97 @@
   const $ = (s, el = document) => el.querySelector(s);
   const KEY = "focus-timer:extras:v1";
 
-  const BUILT_IN = [
-    ["The secret of getting ahead is getting started.", "Mark Twain"],
-    ["It always seems impossible until it's done.", "Nelson Mandela"],
-    ["Well begun is half done.", "Aristotle"],
-    ["Don't watch the clock; do what it does. Keep going.", "Sam Levenson"],
-    ["Quality is not an act, it is a habit.", "Will Durant"],
-    ["Little by little, one travels far.", "Proverb"],
-    ["The expert in anything was once a beginner.", "Helen Hayes"],
-    ["Success is the sum of small efforts, repeated day in and day out.", "Robert Collier"],
-    ["You don't have to see the whole staircase, just take the first step.", "Martin Luther King Jr."],
-    ["Concentrate all your thoughts upon the work at hand.", "Alexander Graham Bell"],
-    ["The beautiful thing about learning is that nobody can take it away from you.", "B.B. King"],
-    ["What we learn with pleasure we never forget.", "Alfred Mercier"],
-    ["Learning never exhausts the mind.", "Leonardo da Vinci"],
-    ["Start where you are. Use what you have. Do what you can.", "Arthur Ashe"],
-    ["Discipline is choosing between what you want now and what you want most.", "Abraham Lincoln (attributed)"],
-    ["Energy and persistence conquer all things.", "Benjamin Franklin"],
-    ["It does not matter how slowly you go as long as you do not stop.", "Confucius"],
-    ["One hour of focus beats a day of distraction.", ""],
-    ["Close the other tabs. This is the one that matters.", ""],
-    ["Future you is counting on the next 25 minutes.", ""],
-    ["You don't need more time. You need fewer distractions.", ""],
-    ["Read it once more. Then explain it to yourself.", ""],
-    ["Progress, not perfection.", ""],
-    ["The pain of studying is temporary. Not knowing lasts longer.", ""],
-    ["Do the hard chapter first.", ""],
-  ];
+  // Built-in quotes, in collections you can switch on and off (Settings > Extras > Study quotes).
+  // Bhagavad Gita lines are our own plain-English renderings of the verses cited.
+  const COLLECTIONS = {
+    classic: [
+      ["The secret of getting ahead is getting started.", "Mark Twain"],
+      ["It always seems impossible until it's done.", "Nelson Mandela"],
+      ["Well begun is half done.", "Aristotle"],
+      ["Don't watch the clock; do what it does. Keep going.", "Sam Levenson"],
+      ["Quality is not an act, it is a habit.", "Will Durant"],
+      ["Little by little, one travels far.", "Proverb"],
+      ["The expert in anything was once a beginner.", "Helen Hayes"],
+      ["Success is the sum of small efforts, repeated day in and day out.", "Robert Collier"],
+      ["You don't have to see the whole staircase, just take the first step.", "Martin Luther King Jr."],
+      ["Concentrate all your thoughts upon the work at hand.", "Alexander Graham Bell"],
+      ["The beautiful thing about learning is that nobody can take it away from you.", "B.B. King"],
+      ["What we learn with pleasure we never forget.", "Alfred Mercier"],
+      ["Learning never exhausts the mind.", "Leonardo da Vinci"],
+      ["Start where you are. Use what you have. Do what you can.", "Arthur Ashe"],
+      ["Discipline is choosing between what you want now and what you want most.", "Abraham Lincoln (attributed)"],
+      ["Energy and persistence conquer all things.", "Benjamin Franklin"],
+      ["It does not matter how slowly you go as long as you do not stop.", "Confucius"],
+      ["One hour of focus beats a day of distraction.", ""],
+      ["Close the other tabs. This is the one that matters.", ""],
+      ["Future you is counting on the next 25 minutes.", ""],
+      ["You don't need more time. You need fewer distractions.", ""],
+      ["Read it once more. Then explain it to yourself.", ""],
+      ["Progress, not perfection.", ""],
+      ["The pain of studying is temporary. Not knowing lasts longer.", ""],
+      ["Do the hard chapter first.", ""],
+    ],
+    kobe: [
+      ["Everything negative, pressure, challenges, is all an opportunity for me to rise.", "Kobe Bryant"],
+      ["Rest at the end, not in the middle.", "Kobe Bryant"],
+      ["Great things come from hard work and perseverance. No excuses.", "Kobe Bryant"],
+      ["I can't relate to lazy people. We don't speak the same language.", "Kobe Bryant"],
+      ["If you're afraid to fail, then you're probably going to fail.", "Kobe Bryant"],
+      ["Dedication makes dreams come true.", "Kobe Bryant"],
+      ["Once you know what failure feels like, determination chases success.", "Kobe Bryant"],
+      ["The most important thing is to try and inspire people so that they can be great in whatever they want to do.", "Kobe Bryant"],
+      ["Have a good time. Life is too short to get bogged down and be discouraged.", "Kobe Bryant"],
+      ["Mamba mentality: be the best version of yourself, every single day.", "Kobe Bryant (paraphrased)"],
+    ],
+    gita: [
+      ["You have a right to your work, but never to its fruits. Don't work for the reward, and don't fall into doing nothing.", "Bhagavad Gita 2.47"],
+      ["Do your work steady in mind, letting go of attachment, the same in success and failure. That evenness is yoga.", "Bhagavad Gita 2.48"],
+      ["Yoga is skill in action.", "Bhagavad Gita 2.50"],
+      ["Heat and cold, pleasure and pain come and go. They don't last, so learn to endure them.", "Bhagavad Gita 2.14"],
+      ["Treat pleasure and pain, gain and loss, victory and defeat the same, and then do your work.", "Bhagavad Gita 2.38"],
+      ["On this path no effort is ever wasted, and no step backward is lost. Even a little of it protects you from great fear.", "Bhagavad Gita 2.40"],
+      ["Shake off this small weakness of heart and stand up.", "Bhagavad Gita 2.3"],
+      ["Not shaken by sorrow, not craving pleasure, free of fear and anger: that is a person of steady mind.", "Bhagavad Gita 2.56"],
+      ["Dwelling on distractions breeds attachment, attachment breeds desire, and desire breeds anger.", "Bhagavad Gita 2.62"],
+      ["From anger comes confusion, from confusion lost memory, and from lost memory lost judgment.", "Bhagavad Gita 2.63"],
+      ["Rivers keep flowing into the ocean, yet it stays still. So too the one who stays calm while desires flow in.", "Bhagavad Gita 2.70"],
+      ["Peace comes to the one who lets go of cravings and moves through life free of longing and ego.", "Bhagavad Gita 2.71"],
+      ["Do the work in front of you. Action is better than inaction.", "Bhagavad Gita 3.8"],
+      ["Without clinging to results, always do the work that has to be done.", "Bhagavad Gita 3.19"],
+      ["Whatever a great person does, others follow. The standard they set, the world pursues.", "Bhagavad Gita 3.21"],
+      ["Better your own path done imperfectly than someone else's done perfectly.", "Bhagavad Gita 3.35"],
+      ["Nothing in this world purifies like knowledge.", "Bhagavad Gita 4.38"],
+      ["The one with faith and dedication, who masters the senses, gains knowledge.", "Bhagavad Gita 4.39"],
+      ["Lift yourself up by your own effort. Don't pull yourself down.", "Bhagavad Gita 6.5"],
+      ["The mind can be your best friend or your worst enemy.", "Bhagavad Gita 6.5"],
+      ["For one who has conquered the mind, it is the best of friends. For one who hasn't, it stays the greatest enemy.", "Bhagavad Gita 6.6"],
+      ["Balance is everything: not too much food or too little, not too much sleep or too little.", "Bhagavad Gita 6.16"],
+      ["Be moderate in eating, rest, work, sleep and waking, and discipline ends your sorrow.", "Bhagavad Gita 6.17"],
+      ["Like a lamp in a windless place that does not flicker: that is the focused mind.", "Bhagavad Gita 6.19"],
+      ["Wherever the restless mind wanders, gently bring it back.", "Bhagavad Gita 6.26"],
+      ["The mind is restless and hard to hold, but it is trained by practice and letting go.", "Bhagavad Gita 6.35"],
+      ["One who does good never comes to a bad end.", "Bhagavad Gita 6.40"],
+      ["Desire, anger and greed are three gates to self-destruction. Leave them behind.", "Bhagavad Gita 16.21"],
+      ["Don't give up your work because it has flaws. Every effort has some, as fire has smoke.", "Bhagavad Gita 18.48"],
+      ["The doubter finds no happiness, in this world or the next.", "Bhagavad Gita 4.40"],
+      ["You are what your faith is. As your conviction, so you become.", "Bhagavad Gita 17.3"],
+      ["Set your heart on the work, not the reward, and you'll find freedom in doing it.", "Bhagavad Gita 2.47"],
+    ],
+    legends: [
+      ["Don't count the days. Make the days count.", "Muhammad Ali"],
+      ["I've failed over and over and over again in my life. And that is why I succeed.", "Michael Jordan"],
+      ["The successful warrior is the average man, with laser-like focus.", "Bruce Lee"],
+      ["You have power over your mind, not outside events. Realize this, and you will find strength.", "Marcus Aurelius (attributed)"],
+      ["First say to yourself what you would be; then do what you have to do.", "Epictetus"],
+      ["Luck is what happens when preparation meets opportunity.", "Seneca (attributed)"],
+      ["Arise, awake, and stop not till the goal is reached.", "Swami Vivekananda"],
+      ["Dream is not that which you see while sleeping; it is something that does not let you sleep.", "A. P. J. Abdul Kalam"],
+      ["Hard work beats talent when talent doesn't work hard.", "Tim Notke"],
+      ["Champions keep playing until they get it right.", "Billie Jean King"],
+    ],
+  };
+  const COLLECTION_NAMES = { classic: "Classic", kobe: "Kobe Bryant", gita: "Bhagavad Gita", legends: "Legends & Stoics" };
+  const builtIn = () => { const on = Object.keys(COLLECTIONS).filter((k) => x.sets?.[k] !== false); return (on.length ? on : ["classic"]).flatMap((k) => COLLECTIONS[k]); };
 
   let x;
   try { x = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { x = {}; }
@@ -52,8 +116,8 @@
       const m = l.match(/^(.*?)\s+[-–—]\s+([^-–—]+)$/);
       return m ? [m[1].trim(), m[2].trim()] : [l, ""];
     });
-    const all = (x.builtin ? BUILT_IN : []).concat(mine);
-    return all.length ? all : BUILT_IN;
+    const all = (x.builtin ? builtIn() : []).concat(mine);
+    return all.length ? all : builtIn();
   }
   function renderQuote() {
     box.hidden = !x.show;
@@ -276,6 +340,13 @@
   bind("q-size", "size", "num"); bind("q-width", "width", "num"); bind("q-opacity", "opacity", "num");
   bind("q-align", "align"); bind("q-author", "author", "check"); bind("q-builtin", "builtin", "check");
   bind("q-custom", "custom");
+  { const box = $("#q-sets");
+    if (box) {
+      x.sets = x.sets || {};
+      const draw = () => { box.innerHTML = Object.entries(COLLECTION_NAMES).map(([k, n]) => `<button type="button" class="q-set${x.sets[k] !== false ? " on" : ""}" data-set="${k}" aria-pressed="${x.sets[k] !== false}">${n} <small>${COLLECTIONS[k].length}</small></button>`).join(""); };
+      box.onclick = (e) => { const b = e.target.closest("[data-set]"); if (!b) return; const k = b.dataset.set; x.sets[k] = x.sets[k] === false; if (!Object.keys(COLLECTIONS).some((c) => x.sets[c] !== false)) x.sets[k] = true; save(); draw(); nextQuote(); };
+      draw();
+    } }
   $("#q-side").value = x.side;
   $("#q-side").addEventListener("input", (e) => { x.side = e.target.value; x.pos = null; save(); renderQuote(); });
   $("#q-next").onclick = nextQuote;
