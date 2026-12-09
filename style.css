@@ -1301,3 +1301,12 @@ body.light .ml-row:hover { background: rgba(0,0,0,.05); }
 .ml-msg { margin: 4px 2px 10px; font-size: 12.5px; line-height: 1.45; opacity: .7; }
 .ml-body .btn { align-self: flex-start; margin: 0 2px 4px; font-size: 12.5px; padding: 7px 12px; }
 .music.lib-open .music-form { display: none; }
+
+/* quote collections */
+.q-sets-row { padding: 7px 0; font-size: 14px; }
+.q-sets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.q-set { border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: inherit; border-radius: 999px; padding: 6px 11px; font: 500 12.5px/1 Inter, system-ui, sans-serif; cursor: pointer; opacity: .6; transition: all .2s; }
+.q-set small { opacity: .6; margin-left: 3px; font-size: 11px; }
+.q-set.on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+body.light .q-set { border-color: rgba(0,0,0,.12); background: rgba(255,255,255,.6); }
+body.light .q-set.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, #fff); }
