@@ -985,3 +985,12 @@ body.light .modes { background: rgba(8,8,10,.92); border-color: rgba(0,0,0,.2); 
 .modes.jelly .mode-pill .shine, .modes.jelly .mode-pill .fringe { display: none !important; }
 .modes.jelly .mode-pill .lens { text-shadow: none; font-weight: 500; color: rgba(255,255,255,.92);
   transform: scale(calc(1.05 / var(--sx, 1)), calc(1.05 / var(--sy, 1))); }
+
+/* ---- Logo: centered at the top, above the timer column (follows it when the dock opens) ---- */
+@media (min-width: 601px) {
+  .topbar { position: relative; }
+  .topbar .brand { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    font-size: 15px; letter-spacing: .08em; transition: left .3s ease; }
+  .topbar .brand .logo { width: 19px; height: 19px; }
+}
+@media (min-width: 1000px) { body.dock-open .topbar .brand { left: calc(50% + 175px); } }
