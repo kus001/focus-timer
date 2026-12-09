@@ -946,3 +946,30 @@ body.light .modes { background: rgba(8,8,10,.92); border-color: rgba(0,0,0,.2); 
   transform: scale(calc(1.12 / var(--sx, 1)), calc(1.12 / var(--sy, 1)));
 }
 .mode-pill .lens span { color: #fff; }
+
+
+/* ---- Drag lens, refined: smaller, clear bubble glass (overrides the block above) ---- */
+.modes.jelly .mode-pill {
+  top: -9px; bottom: -9px; left: -8px; width: calc(var(--w, 0px) + 16px); border-radius: 26px;
+  background: transparent;
+  -webkit-backdrop-filter: brightness(1.08) saturate(1.3); backdrop-filter: brightness(1.08) saturate(1.3);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.75),           /* thin bright rim */
+    inset 0 1px 1px rgba(255,255,255,.9),            /* top edge catch-light */
+    inset 0 0 10px rgba(255,255,255,.28),            /* soft glow just inside the rim */
+    inset 0 -6px 10px -8px rgba(255,255,255,.45),
+    0 10px 24px -12px rgba(0,0,0,.5);
+}
+/* real refraction where the browser supports it */
+.modes.refract.jelly .mode-pill {
+  -webkit-backdrop-filter: url(#lens-refract) brightness(1.08) saturate(1.3);
+  backdrop-filter: url(#lens-refract) brightness(1.08) saturate(1.3);
+}
+/* soft curved highlight near the top, like light on a bubble; no tint in the middle */
+.modes.jelly .mode-pill .shine { display: none; }
+.modes.jelly .mode-pill { background:
+  radial-gradient(55% 22% at 50% 7%, rgba(255,255,255,.42), rgba(255,255,255,0) 100%),
+  radial-gradient(70% 30% at 50% 100%, rgba(255,255,255,.14), rgba(255,255,255,0) 100%); }
+.modes.jelly .mode-pill .fringe { display: none; }
+.modes.jelly .mode-pill .lens { top: 9px; height: calc(100% - 18px); left: calc(8px - var(--x, 0px));
+  transform: scale(calc(1.08 / var(--sx, 1)), calc(1.08 / var(--sy, 1))); text-shadow: 0 1px 4px rgba(0,0,0,.5); }
