@@ -719,25 +719,23 @@
   function bindPillDrag() {
     const nav = $("#modes");
     $("#lens").innerHTML = $$(".mode", nav).map((b) => `<span>${b.textContent}</span>`).join("");
-    let drag = null;
+    let drag = null, hovering = false, hoverOff = null;
     const btns = () => $$(".mode", nav);
-    nav.addEventListener("pointerdown", (e) => {
-      const act = e.target.closest(".mode.active");
-      if (!act || e.button > 0) return;
-      clearTimeout(snapTimer); nav.classList.remove("snapping");
-      drag = { startX: e.clientX, x0: act.offsetLeft, w0: act.offsetWidth, moved: false, id: e.pointerId };
+    const zoomOf = () => nav.getBoundingClientRect().width / (nav.offsetWidth || 1) || 1; // CSS zoom on big screens
+    // match the magnified labels inside the lens to the real ones
+    function prepLens() {
       const lensSpans = $$("#lens span");
-      $$(".mode", nav).forEach((b, i) => { if (lensSpans[i]) { lensSpans[i].style.width = b.offsetWidth + "px"; lensSpans[i].style.padding = "0"; lensSpans[i].style.textAlign = "center"; lensSpans[i].style.fontWeight = getComputedStyle(b).fontWeight; lensSpans[i].style.fontSize = getComputedStyle(b).fontSize; } });
+      btns().forEach((b, i) => {
+        const sp = lensSpans[i]; if (!sp) return;
+        sp.style.width = b.offsetWidth + "px"; sp.style.padding = "0"; sp.style.textAlign = "center";
+        sp.style.fontWeight = getComputedStyle(b).fontWeight; sp.style.fontSize = getComputedStyle(b).fontSize;
+        sp.classList.toggle("on", b.classList.contains("active"));
+      });
       $("#lens").style.paddingLeft = btns()[0].offsetLeft + "px";
-      nav.setPointerCapture(e.pointerId);
-    });
-    nav.addEventListener("pointermove", (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const z = nav.getBoundingClientRect().width / (nav.offsetWidth || 1) || 1; // CSS zoom on big screens
-      const dx = (e.clientX - drag.startX) / z;
-      if (!drag.moved && Math.abs(dx) < 4) return;
+    }
+    // put the crystal lens centered at `center` (px inside the bar); labels under it stay clear
+    function lensTo(center) {
       const b = btns();
-      const center = drag.x0 + dx + drag.w0 / 2;
       let w = b[0].offsetWidth;
       for (let i = 0; i < b.length - 1; i++) {
         const c1 = b[i].offsetLeft + b[i].offsetWidth / 2, c2 = b[i + 1].offsetLeft + b[i + 1].offsetWidth / 2;
@@ -754,7 +752,45 @@
         btn.style.webkitMaskImage = btn.style.maskImage =
           `linear-gradient(90deg, #000 ${l}px, transparent ${l}px, transparent ${r}px, #000 ${r}px)`;
       });
-      if (!drag.moved) { drag.moved = true; nav.classList.add("dragging"); }
+    }
+    const clearMasks = () => btns().forEach((btn) => (btn.style.webkitMaskImage = btn.style.maskImage = ""));
+
+    // ---- hover (mouse only): the lens follows the pointer, everything else is frosted ----
+    const pointerX = (e) => (e.clientX - nav.getBoundingClientRect().left) / zoomOf();
+    nav.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse" || drag || nav.classList.contains("snapping")) return;
+      clearTimeout(hoverOff);
+      if (!hovering) {
+        hovering = true; prepLens();
+        nav.classList.add("hover-start"); lensTo(pointerX(e));
+        void nav.offsetWidth; nav.classList.remove("hover-start"); // first placement without sliding in
+        nav.classList.add("hovering");
+      }
+      lensTo(pointerX(e));
+    });
+    const leave = () => {
+      if (!hovering || drag) return;
+      hovering = false;
+      nav.classList.remove("hovering");
+      hoverOff = setTimeout(clearMasks, 220); // after the lens fades out
+    };
+    nav.addEventListener("pointerleave", leave);
+
+    // ---- drag: grab the active highlight and slide it to another mode ----
+    nav.addEventListener("pointerdown", (e) => {
+      const act = e.target.closest(".mode.active");
+      if (!act || e.button > 0) return;
+      clearTimeout(snapTimer); clearTimeout(hoverOff); nav.classList.remove("snapping");
+      drag = { startX: e.clientX, x0: act.offsetLeft, w0: act.offsetWidth, moved: false, id: e.pointerId };
+      prepLens();
+      nav.setPointerCapture(e.pointerId);
+    });
+    nav.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = (e.clientX - drag.startX) / zoomOf();
+      if (!drag.moved && Math.abs(dx) < 4) return;
+      lensTo(drag.x0 + dx + drag.w0 / 2);
+      if (!drag.moved) { drag.moved = true; nav.classList.remove("hovering"); hovering = false; nav.classList.add("dragging"); }
     });
     const end = (e) => {
       if (!drag || e.pointerId !== drag.id) return;
@@ -766,7 +802,7 @@
       const center = parseFloat(pill.style.getPropertyValue("--x")) + parseFloat(pill.style.getPropertyValue("--w")) / 2;
       let best = null, bestD = Infinity;
       for (const b of btns()) { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - center); if (d < bestD) { bestD = d; best = b; } }
-      btns().forEach((btn) => (btn.style.webkitMaskImage = btn.style.maskImage = ""));
+      clearMasks();
       nav.classList.remove("dragging");
       nav.classList.add("snapping");
       if (best.dataset.mode !== timer.mode) {
@@ -778,6 +814,8 @@
     };
     nav.addEventListener("pointerup", end);
     nav.addEventListener("pointercancel", end);
+    // clicking a mode while hovering: keep the lens labels in sync with the new active mode
+    nav.addEventListener("click", () => { if (hovering) requestAnimationFrame(prepLens); });
   }
 
   // ---------- Timer ----------
