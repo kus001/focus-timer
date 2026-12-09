@@ -827,7 +827,7 @@
       bar.innerHTML = `<button class="lb-zone" type="button" title="Change time zone"></button><button class="lb-timer" type="button" title="Back to the timer (C)"></button>`;
       $("#clock").after(bar);
       $(".lb-zone", bar).onclick = () => { openPanel(true); $('.tab[data-tab="clock"]')?.click(); setTimeout(() => $("#live-tz")?.focus(), 250); };
-      $(".lb-timer", bar).onclick = () => setLive(false);
+      $(".lb-timer", bar).onclick = () => setLiveClock(false);
     }
     bar.hidden = false;
     const z = tzOf();
@@ -835,7 +835,7 @@
     $(".lb-timer", bar).textContent = isRunning() ? `${label} · ${fmt(left)} left` : "Back to timer";
   }
   let liveTick = null;
-  function setLive(on) {
+  function setLiveClock(on) {
     state.clock.live = !!on; save();
     clearTimeout(liveTick);
     const tick = () => { if (!state.clock.live) return; if (!isRunning()) renderClock(); liveTick = setTimeout(tick, 1000 - (Date.now() % 1000) + 5); };
@@ -856,8 +856,8 @@
     }
     const h = $("#live-24");
     if (h) { h.value = state.clock.h24 == null ? "" : state.clock.h24 ? "24" : "12"; h.onchange = () => { state.clock.h24 = h.value === "" ? null : h.value === "24"; save(); renderClock(); }; }
-    const on = $("#live-on"); if (on) on.onchange = () => setLive(on.checked);
-    setLive(state.clock.live);
+    const on = $("#live-on"); if (on) on.onchange = () => setLiveClock(on.checked);
+    setLiveClock(state.clock.live);
   }
 
   function renderClockStyles() {
@@ -1482,7 +1482,7 @@
       else if (k === "p") fire("music-toggle");
       else if (k === "h") fire("toggle-stats");
       else if (k === "l") fire("toggle-light");
-      else if (k === "c") setLive(!state.clock.live);
+      else if (k === "c") setLiveClock(!state.clock.live);
       else if (k === "a") fire("toggle-ambient");
       else if (k === "?" || k === "/") fire("toggle-help");
       else if (k === "Escape") { openPanel(false); fire("close-overlays"); }
