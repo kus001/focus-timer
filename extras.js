@@ -250,7 +250,7 @@
   const ZONE_PAD = 24;
   function timerZone() {
     let z = null;
-    for (const sel of [".modes", "#clock", ".task", ".controls", "#sessions", "#goal"]) {
+    for (const sel of [".modes", "#clock", "#live-bar", ".task", ".controls", "#sessions", "#goal"]) {
       const el = document.querySelector(sel);
       if (!el || el.hidden || !el.offsetParent) continue;
       const r = el.getBoundingClientRect();
@@ -355,6 +355,7 @@
   window.addEventListener("next-quote", () => { if (x.show) nextQuote(); });
   addEventListener("resize", () => { if (!drag) placeQuote(); });
   addEventListener("music-placed", () => { if (!drag) placeQuote(); });
+  addEventListener("live-clock", () => setTimeout(() => { if (!drag) placeQuote(); }, 60));
   addEventListener("toggle-dock", () => setTimeout(() => { if (!drag) placeQuote(); }, 350));
 
   let timer = null;
