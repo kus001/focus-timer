@@ -1134,6 +1134,17 @@
       $$(".tab-body").forEach((b) => (b.hidden = b.dataset.body !== t.dataset.tab));
     }));
 
+    // Simple shows the essentials; Advanced shows every option
+    const setPanelMode = (m) => {
+      localStorage.setItem("focus-timer:settings-mode", m);
+      $("#panel").classList.toggle("simple", m === "simple");
+      $$(".set-mode button").forEach((b) => { b.classList.toggle("active", b.dataset.setmode === m); b.setAttribute("aria-pressed", b.dataset.setmode === m); });
+    };
+    $$(".set-mode button").forEach((b) => (b.onclick = () => setPanelMode(b.dataset.setmode)));
+    $$(".tab-body").forEach((b) => b.insertAdjacentHTML("beforeend", '<p class="hint simple-only more-hint">Looking for more? Switch to <button type="button" class="link-btn" data-goadv>Advanced</button> at the top to see every option.</p>'));
+    $$("[data-goadv]").forEach((b) => (b.onclick = () => { setPanelMode("advanced"); $("#panel").scrollTop = 0; }));
+    setPanelMode(localStorage.getItem("focus-timer:settings-mode") || "simple");
+
     const task = $("#task-input");
     task.value = state.task;
     task.oninput = () => {
