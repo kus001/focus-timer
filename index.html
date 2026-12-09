@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..800&family=Playfair+Display:wght@400..900&family=Space+Grotesk:wght@300..700&family=Bebas+Neue&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=49" />
+  <link rel="stylesheet" href="style.css?v=50" />
 </head>
 <body>
   <!-- Background layers -->
@@ -142,6 +142,10 @@
       <h2>Settings</h2>
       <button class="icon-btn" id="close-panel" title="Close" data-icon="close"></button>
     </div>
+    <div class="set-mode" role="group" aria-label="Settings detail">
+      <button type="button" data-setmode="simple">Simple</button>
+      <button type="button" data-setmode="advanced">Advanced</button>
+    </div>
     <div class="tabs">
       <button class="tab active" data-tab="timer">Timer</button>
       <button class="tab" data-tab="theme">Theme</button>
@@ -151,20 +155,21 @@
     </div>
 
     <div class="tab-body" data-body="theme" hidden>
-      <h3>My themes</h3>
+      <div class="adv"><h3>My themes</h3>
       <div id="my-themes" class="preset-grid"></div>
       <p id="my-themes-empty" class="hint">Save the look you have now, or import a theme link, and it shows up here.</p>
       <div class="row-btns"><button class="btn btn-ic" id="save-theme-btn" type="button"><span data-icon="plus"></span>Save current theme</button></div>
+      </div>
 
       <h3>Presets</h3>
       <div id="theme-presets" class="preset-grid"></div>
 
       <h3>Customize</h3>
       <label class="row">Accent <input type="color" id="c-accent" /></label>
-      <label class="row">Text <input type="color" id="c-text" /></label>
-      <label class="row">Gradient start <input type="color" id="c-bg1" /></label>
-      <label class="row">Gradient end <input type="color" id="c-bg2" /></label>
-      <label class="row">Font
+      <label class="row adv">Text <input type="color" id="c-text" /></label>
+      <label class="row adv">Gradient start <input type="color" id="c-bg1" /></label>
+      <label class="row adv">Gradient end <input type="color" id="c-bg2" /></label>
+      <label class="row adv">Font
         <select id="c-font">
           <option value="Inter">Inter</option>
           <option value="Space Grotesk">Space Grotesk</option>
@@ -173,9 +178,9 @@
           <option value="Bebas Neue">Bebas Neue</option>
         </select>
       </label>
-      <label class="row">Panel blur <input type="range" id="c-blur" min="0" max="30" /></label>
+      <label class="row adv">Panel blur <input type="range" id="c-blur" min="0" max="30" /></label>
 
-      <h3>Share / import theme</h3>
+      <div class="adv"><h3>Share / import theme</h3>
       <p class="hint">A theme link holds your colors, font, clock style and background. Themes you import are saved to My themes.</p>
       <div class="row-btns">
         <button class="btn" id="copy-theme-link">Copy theme link</button>
@@ -183,15 +188,16 @@
       <input id="import-theme-input" class="text" type="text" placeholder="Paste a theme link or a YouTube link" />
       <div class="row-btns"><button class="btn primary" id="import-theme-btn">Import</button></div>
       <p id="import-msg" class="hint"></p>
+      </div>
     </div>
 
     <div class="tab-body" data-body="clock" hidden>
       <h3>Time style</h3>
       <div id="clock-styles" class="style-grid"></div>
       <label class="row">Size <input type="range" id="clock-size" min="50" max="160" /></label>
-      <label class="row">Show seconds <input type="checkbox" id="clock-seconds" /></label>
-      <h3>Numbers</h3>
-      <label class="row">Font
+      <label class="row adv">Show seconds <input type="checkbox" id="clock-seconds" /></label>
+      <h3 class="adv">Numbers</h3>
+      <label class="row adv">Font
         <select id="clock-font">
           <option value="">Same as theme</option>
           <option value="Inter">Inter</option>
@@ -201,7 +207,7 @@
           <option value="Bebas Neue">Bebas Neue</option>
         </select>
       </label>
-      <label class="row">Weight
+      <label class="row adv">Weight
         <select id="clock-weight">
           <option value="">Style default</option>
           <option value="300">Light</option>
@@ -210,15 +216,15 @@
           <option value="800">Heavy</option>
         </select>
       </label>
-      <label class="row">Color
+      <label class="row adv">Color
         <select id="clock-color"><option value="">Text color</option><option value="accent">Theme accent</option><option value="custom">Custom</option></select>
       </label>
-      <label class="row">Custom color <input type="color" id="clock-color-custom" /></label>
-      <label class="row">Letter spacing <input type="range" id="clock-spacing" min="-8" max="20" /></label>
+      <label class="row adv">Custom color <input type="color" id="clock-color-custom" /></label>
+      <label class="row adv">Letter spacing <input type="range" id="clock-spacing" min="-8" max="20" /></label>
 
       <h3>Progress bar</h3>
       <label class="row">Show progress bar <input type="checkbox" id="clock-progress" /></label>
-      <div id="pb-options">
+      <div id="pb-options" class="adv">
         <label class="row">Style
           <select id="pb-style">
             <option value="line">Line</option>
@@ -273,15 +279,16 @@
       <h3>Your scenes</h3>
       <div id="scene-list" class="scene-list"></div>
 
-      <h3>Image background</h3>
+      <div class="adv"><h3>Image background</h3>
       <input id="img-input" class="text" type="text" placeholder="https://.../image.jpg" />
       <div class="row-btns">
         <button class="btn" id="img-add">Use image</button>
         <button class="btn" id="bg-clear">Gradient only</button>
       </div>
+      </div>
 
       <label class="row">Dim <input type="range" id="bg-dim-range" min="0" max="85" /></label>
-      <label class="row">Video volume <input type="range" id="yt-volume" min="0" max="100" /></label>
+      <label class="row adv">Video volume <input type="range" id="yt-volume" min="0" max="100" /></label>
     </div>
 
     <div class="tab-body" data-body="timer">
@@ -295,17 +302,17 @@
       <div class="row">Focus <span class="stepper"><button data-step="focus,-1" title="Less" data-icon="minus"></button><input type="number" id="d-focus" min="1" max="240" /><button data-step="focus,1" title="More" data-icon="plus"></button></span></div>
       <div class="row">Short break <span class="stepper"><button data-step="short,-1" title="Less" data-icon="minus"></button><input type="number" id="d-short" min="1" max="120" /><button data-step="short,1" title="More" data-icon="plus"></button></span></div>
       <div class="row">Long break <span class="stepper"><button data-step="long,-1" title="Less" data-icon="minus"></button><input type="number" id="d-long" min="1" max="120" /><button data-step="long,1" title="More" data-icon="plus"></button></span></div>
-      <div class="row">Long break every <span class="stepper"><button data-step="interval,-1" title="Less" data-icon="minus"></button><input type="number" id="d-interval" min="2" max="10" /><button data-step="interval,1" title="More" data-icon="plus"></button></span></div>
-      <p class="hint">Focus sessions before a long break. Changes apply right away unless that timer is running.</p>
+      <div class="row adv">Long break every <span class="stepper"><button data-step="interval,-1" title="Less" data-icon="minus"></button><input type="number" id="d-interval" min="2" max="10" /><button data-step="interval,1" title="More" data-icon="plus"></button></span></div>
+      <p class="hint adv">Focus sessions before a long break. Changes apply right away unless that timer is running.</p>
       <h3>Behavior</h3>
       <label class="row">Auto-start next session <input type="checkbox" id="auto-start" /></label>
       <h3>Daily goal</h3>
       <div class="row">Hours of focus a day <span class="stepper"><button data-goal="-0.5" title="Less" data-icon="minus"></button><input type="number" id="goal-h" min="0" max="16" step="0.5" /><button data-goal="0.5" title="More" data-icon="plus"></button></span></div>
-      <label class="row">Show goal under the timer <input type="checkbox" id="goal-show" /></label>
-      <p class="hint">Set it to 0 to turn the goal off.</p>
+      <label class="row adv">Show goal under the timer <input type="checkbox" id="goal-show" /></label>
+      <p class="hint adv">Set it to 0 to turn the goal off.</p>
       <h3>Alerts</h3>
       <label class="row">Sound when a session ends <input type="checkbox" id="chime" /></label>
-      <label class="row">Sound
+      <label class="row adv">Sound
         <select id="alert-sound">
           <option value="chime">Chime</option>
           <option value="bell">Bell</option>
@@ -313,27 +320,27 @@
           <option value="soft">Soft</option>
         </select>
       </label>
-      <label class="row">Alert volume <input type="range" id="alert-vol" min="0" max="100" /></label>
-      <label class="row">Heads-up 1 minute before the end <input type="checkbox" id="alert-warn" /></label>
-      <label class="row">Countdown in the tab title <input type="checkbox" id="alert-title" /></label>
-      <label class="row">Desktop notification <input type="checkbox" id="notify" /></label>
+      <label class="row adv">Alert volume <input type="range" id="alert-vol" min="0" max="100" /></label>
+      <label class="row adv">Heads-up 1 minute before the end <input type="checkbox" id="alert-warn" /></label>
+      <label class="row adv">Countdown in the tab title <input type="checkbox" id="alert-title" /></label>
+      <label class="row adv">Desktop notification <input type="checkbox" id="notify" /></label>
       <p class="hint" id="notify-msg" hidden></p>
-      <div class="row-btns"><button class="btn" id="alert-test">Test alert</button></div>
+      <div class="row-btns adv"><button class="btn" id="alert-test">Test alert</button></div>
       <h3>Strict mode</h3>
       <label class="row">Lock focus sessions <input type="checkbox" id="strict" /></label>
-      <label class="row" id="strict-nudge-row">Nudge me when I switch tabs <input type="checkbox" id="strict-nudge" /></label>
-      <p class="hint">While a focus session runs you can't pause, skip, reset or switch modes. Press pause twice to give up; given-up sessions don't count.</p>
-      <div class="row-btns"><button class="btn" id="reset-all">Reset all settings</button></div>
+      <label class="row adv" id="strict-nudge-row">Nudge me when I switch tabs <input type="checkbox" id="strict-nudge" /></label>
+      <p class="hint adv">While a focus session runs you can't pause, skip, reset or switch modes. Press pause twice to give up; given-up sessions don't count.</p>
+      <div class="row-btns adv"><button class="btn" id="reset-all">Reset all settings</button></div>
     </div>
 
     <div class="tab-body" data-body="extras" hidden>
       <h3>Study quotes</h3>
       <label class="row">Show quotes <input type="checkbox" id="q-show" /></label>
-      <p class="hint">Drag the quote anywhere on the screen. It stays where you drop it.</p>
-      <label class="row">Default spot
+      <p class="hint adv">Drag the quote anywhere on the screen. It stays where you drop it.</p>
+      <label class="row adv">Default spot
         <select id="q-side"><option value="right">Right of the timer</option><option value="left">Left of the timer</option></select>
       </label>
-      <label class="row">New quote
+      <label class="row adv">New quote
         <select id="q-every">
           <option value="session">After each session</option>
           <option value="1">Every minute</option>
@@ -343,7 +350,7 @@
           <option value="never">Never (click to change)</option>
         </select>
       </label>
-      <label class="row">Style
+      <label class="row adv">Style
         <select id="q-style">
           <option value="condensed">Condensed</option>
           <option value="plain">Plain text</option>
@@ -352,39 +359,40 @@
           <option value="mono">Typewriter</option>
         </select>
       </label>
-      <label class="row">Size <input type="range" id="q-size" min="11" max="32" /></label>
-      <label class="row">Max width <input type="range" id="q-width" min="160" max="600" step="10" /></label>
-      <label class="row">Opacity <input type="range" id="q-opacity" min="20" max="100" /></label>
-      <label class="row">Align
+      <label class="row adv">Size <input type="range" id="q-size" min="11" max="32" /></label>
+      <label class="row adv">Max width <input type="range" id="q-width" min="160" max="600" step="10" /></label>
+      <label class="row adv">Opacity <input type="range" id="q-opacity" min="20" max="100" /></label>
+      <label class="row adv">Align
         <select id="q-align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
       </label>
-      <label class="row">Show author <input type="checkbox" id="q-author" /></label>
-      <label class="row">Use built-in quotes <input type="checkbox" id="q-builtin" /></label>
-      <h3>Your own quotes</h3>
+      <label class="row adv">Show author <input type="checkbox" id="q-author" /></label>
+      <label class="row adv">Use built-in quotes <input type="checkbox" id="q-builtin" /></label>
+      <div class="adv"><h3>Your own quotes</h3>
       <p class="hint">One per line. Add the author after a dash, like: Small steps count. - Me</p>
       <textarea id="q-custom" class="text" rows="5" placeholder="Done is better than perfect. - Sheryl Sandberg"></textarea>
       <div class="row-btns">
         <button class="btn" id="q-next">Show next quote</button>
         <button class="btn" id="q-reset">Move back beside timer</button>
       </div>
+      </div>
 
       <h3>Music</h3>
       <label class="row">Show music player <input type="checkbox" id="mu-show" /></label>
-      <p class="hint">Paste a Spotify, YouTube / YouTube Music, SoundCloud or Apple Music link (song, album or playlist). Drag the player by its top bar.</p>
+      <p class="hint adv">Paste a Spotify, YouTube / YouTube Music, SoundCloud or Apple Music link (song, album or playlist). Drag the player by its top bar.</p>
       <input id="mu-link" class="text" type="url" placeholder="https://open.spotify.com/playlist/..." />
       <div class="row-btns">
         <button class="btn primary" id="mu-load">Load</button>
-        <button class="btn" id="mu-reset">Move player back to corner</button>
+        <button class="btn adv" id="mu-reset">Move player back to corner</button>
       </div>
 
       <h3>Interface</h3>
       <label class="row">Show logo <input type="checkbox" id="ui-brand" /></label>
       <div class="row">Logo shape <div class="logo-pick" id="logo-pick" role="group" aria-label="Logo shape"></div></div>
-      <label class="row">Show "focusing on" box <input type="checkbox" id="ui-task" /></label>
-      <label class="row">Show session dots <input type="checkbox" id="ui-dots" /></label>
-      <label class="row">Hide extras while timer runs <input type="checkbox" id="ui-zen" /></label>
-      <label class="row">Buttons opacity <input type="range" id="ui-opacity" min="30" max="100" /></label>
-      <h3>Backup</h3>
+      <label class="row adv">Show "focusing on" box <input type="checkbox" id="ui-task" /></label>
+      <label class="row adv">Show session dots <input type="checkbox" id="ui-dots" /></label>
+      <label class="row adv">Hide extras while timer runs <input type="checkbox" id="ui-zen" /></label>
+      <label class="row adv">Buttons opacity <input type="range" id="ui-opacity" min="30" max="100" /></label>
+      <div class="adv"><h3>Backup</h3>
       <p class="hint">Save your settings, themes, to-dos, calendar, stats and sounds to a file. Load it on another browser or computer to pick up where you left off.</p>
       <div class="row-btns">
         <button class="btn btn-ic" id="backup-export" type="button"><span data-icon="download"></span>Export backup</button>
@@ -396,18 +404,19 @@
         <div class="row-btns"><button class="btn" id="backup-yes" type="button">Replace my data</button><button class="btn ghost" id="backup-no" type="button">Cancel</button></div>
       </div>
       <p class="hint" id="backup-status" hidden></p>
+      </div>
     </div>
   </aside>
 
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=49"></script>
-  <script src="app.js?v=49"></script>
-  <script src="widgets.js?v=49"></script>
-  <script src="extras.js?v=49"></script>
-  <script src="music.js?v=49"></script>
-  <script src="stats.js?v=49"></script>
-  <script src="ambient.js?v=49"></script>
+  <script src="icons.js?v=50"></script>
+  <script src="app.js?v=50"></script>
+  <script src="widgets.js?v=50"></script>
+  <script src="extras.js?v=50"></script>
+  <script src="music.js?v=50"></script>
+  <script src="stats.js?v=50"></script>
+  <script src="ambient.js?v=50"></script>
 </body>
 </html>
