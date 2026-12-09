@@ -158,6 +158,10 @@
     }
     return z && { l: z.l - ZONE_PAD, t: z.t - ZONE_PAD, r: z.r + ZONE_PAD, b: z.b + ZONE_PAD };
   }
+  function overTimer(left, top, w, h) {
+    const z = timerZone();
+    return !!z && !(left + w <= z.l || left >= z.r || top + h <= z.t || top >= z.b);
+  }
   function keepOut(left, top, w, h) {
     const z = timerZone();
     if (!z || left + w <= z.l || left >= z.r || top + h <= z.t || top >= z.b) return [left, top];
@@ -181,7 +185,8 @@
     if (e.button > 0) return;
     e.preventDefault(); // stop the browser from starting a text selection or native drag
     const r = box.getBoundingClientRect();
-    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, sx: e.clientX, sy: e.clientY };
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, sx: e.clientX, sy: e.clientY, from: [r.left, r.top] };
+    box.classList.remove("returning");
     box.setPointerCapture(e.pointerId);
   });
   box.addEventListener("pointermove", (e) => {
@@ -190,18 +195,29 @@
     drag.moved = true;
     box.classList.add("dragging");
     const w = box.offsetWidth, h = box.offsetHeight;
-    let left = Math.max(8, Math.min(innerWidth - w - 8, e.clientX - drag.dx));
-    let top = Math.max(8, Math.min(innerHeight - h - 8, e.clientY - drag.dy));
-    [left, top] = keepOut(left, top, w, h) || [left, top];
+    const left = Math.max(8, Math.min(innerWidth - w - 8, e.clientX - drag.dx));
+    const top = Math.max(8, Math.min(innerHeight - h - 8, e.clientY - drag.dy));
     box.style.left = left + "px"; box.style.top = top + "px";
+    // over the timer: the timer frosts over and the quote stays crisp on top
+    document.body.classList.toggle("quote-over", overTimer(left, top, w, h));
   });
   const endDrag = () => {
     if (!drag) return;
-    const moved = drag.moved;
+    const moved = drag.moved, from = drag.from;
     drag = null;
     box.classList.remove("dragging");
+    document.body.classList.remove("quote-over");
     if (moved) {
-      const r = box.getBoundingClientRect();
+      const w = box.offsetWidth, h = box.offsetHeight;
+      const l0 = parseFloat(box.style.left), t0 = parseFloat(box.style.top);
+      if (overTimer(l0, t0, w, h)) {
+        // can't stay on the timer: glide back where it came from, or to the closest free spot
+        const back = !overTimer(from[0], from[1], w, h) ? from : keepOut(l0, t0, w, h) || from;
+        box.classList.add("returning");
+        box.style.left = back[0] + "px"; box.style.top = back[1] + "px";
+        setTimeout(() => box.classList.remove("returning"), 520);
+      }
+      const r = { left: parseFloat(box.style.left), top: parseFloat(box.style.top), width: w, height: h };
       x.pos = { x: ((r.left + r.width / 2) / innerWidth) * 100, y: ((r.top + r.height / 2) / innerHeight) * 100 };
       save();
     } else if (x.every === "never") nextQuote();
