@@ -147,7 +147,10 @@
   window.addEventListener("music-toggle", () => player && player.toggle && player.toggle());
   nextBtn.onclick = () => player && player.next && player.next();
   prevBtn.onclick = () => player && player.prev && player.prev();
-  $("#music-collapse").onclick = () => { m.collapsed = !m.collapsed; save(); applyShell(); };
+  $("#music-collapse").onclick = () => {
+    if (box.classList.contains("squeezed")) { userOpened = true; box.classList.remove("squeezed"); m.collapsed = false; save(); applyShell(); return; }
+    m.collapsed = !m.collapsed; save(); applyShell();
+  };
   $("#music-close").onclick = () => { m.show = false; save(); applyShell(); syncSettings(); };
   $("#music-form").onsubmit = (e) => { e.preventDefault(); setLink($("#music-input").value.trim()); };
   $("#music-change").onclick = () => { box.classList.add("editing"); $("#music-input").focus(); };
@@ -167,12 +170,42 @@
     if (box.hidden) return;
     box.classList.toggle("docked", phone());
     if (phone()) { box.style.left = box.style.top = ""; return; } // phones: a bar along the bottom
+    if (!m.pos && window.layout) return placeDefault();
+    box.classList.remove("squeezed");
     const w = box.offsetWidth, h = box.offsetHeight;
-    const p = m.pos || { x: (innerWidth - w / 2 - 24) / innerWidth * 100, y: (innerHeight - h / 2 - 24) / innerHeight * 100 };
+    const p = m.pos;
     const cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, (p.x / 100) * innerWidth));
     const cy = Math.max(h / 2 + 8, Math.min(innerHeight - h / 2 - 8, (p.y / 100) * innerHeight));
     box.style.left = cx - w / 2 + "px"; box.style.top = cy - h / 2 + "px";
+    dispatchEvent(new Event("music-placed"));
   }
+  // Default spot: a corner that doesn't cover the timer or the open dock (bottom-right first).
+  // If no corner is free, shrink to just its bar in the bottom-right until there is room again.
+  let userOpened = false;
+  function placeDefault() {
+    const obs = window.layout.obstacles("music");
+    const corners = (w, h) => [[innerWidth - w - 24, innerHeight - h - 24], [24, innerHeight - h - 24], [innerWidth - w - 24, 84], [24, 84]];
+    const clear = (x, y, w, h) => x >= 8 && y >= 8 && x + w <= innerWidth - 8 && y + h <= innerHeight - 8 && !obs.some((o) => x < o.r && x + w > o.l && y < o.b && y + h > o.t);
+    box.classList.remove("squeezed");
+    let w = box.offsetWidth, h = box.offsetHeight;
+    let spot = corners(w, h).find(([x, y]) => clear(x, y, w, h));
+    if (!spot && !userOpened) {
+      box.classList.add("squeezed"); w = box.offsetWidth; h = box.offsetHeight;
+      spot = corners(w, h).find(([x, y]) => clear(x, y, w, h));
+    }
+    spot = spot || corners(w, h)[0];
+    box.style.left = spot[0] + "px"; box.style.top = spot[1] + "px";
+    syncCollapseBtn();
+    dispatchEvent(new Event("music-placed"));
+  }
+  function syncCollapseBtn() {
+    const c = m.collapsed || box.classList.contains("squeezed");
+    $("#music-collapse").innerHTML = icon(c ? "expandv" : "collapsev");
+    $("#music-collapse").title = c ? "Show player" : "Hide player";
+  }
+  // re-check when the dock opens or closes (the timer slides over)
+  $("#dock-btn")?.addEventListener("click", () => setTimeout(place, 360));
+  window.addEventListener("toggle-dock", () => setTimeout(place, 360));
   const grip = $("#music-bar");
   let drag = null;
   grip.addEventListener("pointerdown", (e) => {
