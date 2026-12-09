@@ -105,7 +105,7 @@
     theme: { preset: "graphite", accent: THEMES.graphite.accent, text: THEMES.graphite.text, bg1: THEMES.graphite.bg1, bg2: THEMES.graphite.bg2, font: THEMES.graphite.font, blur: 14 },
     clock: { style: "digital", size: 100, seconds: true, progress: true, font: "", weight: "", color: "", colorCustom: "#ffffff", spacing: 0,
       bar: { style: "line", position: "under", thickness: 4, width: 100, color: "accent", custom: "#ffffff", track: 20, direction: "fill" } },
-    bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true, live: "aurora", liveDim: 12, liveSpeed: 1, liveBlur: 60 },
+    bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true, live: "aurora", liveDim: 12, liveSpeed: 1 },
     scenes: DEFAULT_SCENES,
     durations: { focus: 25, short: 5, long: 15, interval: 4 },
     behavior: { autoStart: false, chime: true, notify: false, strict: false, strictNudge: true, sound: "chime", volume: 70, warn: false, title: true },
@@ -573,7 +573,6 @@
     document.body.classList.toggle("live-bg", !!on);
     el.classList.toggle("on", !!on);
     root.style.setProperty("--live-speed", state.bg.liveSpeed || 1);
-    applyLiveBlur();
     if (!on) return;
     const mode = nativeMode(state.theme), sig = state.bg.live + mode;
     if (sig === liveShown) return;
@@ -581,12 +580,6 @@
     const look = liveLook(state.bg.live, mode);
     el.style.setProperty("--live-base", look.base);
     $(".live-swirl", el).innerHTML = liveLayers(look);
-  }
-  // Blur 0-60 sharpens or softens the color fields themselves; above 60 adds real blur on top.
-  function applyLiveBlur() {
-    const v = Number.isFinite(state.bg.liveBlur) ? state.bg.liveBlur : 60;
-    root.style.setProperty("--live-soft", Math.min(v, 60) / 60);
-    root.style.setProperty("--live-blur", Math.max(0, v - 60) * 1.5 + "px");
   }
   function renderLiveList() {
     const list = $("#live-list"); if (!list) return;
@@ -1296,8 +1289,6 @@
     $("#bg-clear").onclick = () => { state.bg.type = "gradient"; save(); applyBackground(); };
     $("#bg-dim-range").oninput = (e) => { state.bg[state.bg.type === "live" ? "liveDim" : "dim"] = +e.target.value; root.style.setProperty("--dim", dimFor()); save(); };
     $("#live-speed").value = state.bg.liveSpeed || 1;
-    $("#live-blur").value = Number.isFinite(state.bg.liveBlur) ? state.bg.liveBlur : 60;
-    $("#live-blur").oninput = (e) => { state.bg.liveBlur = +e.target.value; applyLiveBlur(); save(); };
     $("#live-speed").onchange = (e) => { state.bg.liveSpeed = +e.target.value; save(); root.style.setProperty("--live-speed", state.bg.liveSpeed); };
     $("#yt-volume").oninput = (e) => { state.bg.volume = +e.target.value; save(); if (ytPlayer?.setVolume) ytPlayer.setVolume(state.bg.volume); };
 
