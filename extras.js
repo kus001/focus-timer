@@ -268,7 +268,7 @@
     if (document.body.classList.contains("dock-open") && innerWidth >= 600)
       document.querySelectorAll(".dock .widget").forEach((el) => { const r = el.getBoundingClientRect(); if (r.width && r.height) list.push({ l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad }); });
     const mu = document.querySelector("#music");
-    if (skip !== "music" && mu && !mu.hidden && !mu.classList.contains("docked")) { const r = mu.getBoundingClientRect(); if (r.width) list.push({ l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad }); }
+    if (skip !== "music" && mu && !mu.hidden) { const r = mu.getBoundingClientRect(); if (r.width) list.push({ l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad }); }
     return list;
   }
   // nearest spot to (left, top) that is on screen and clear of every obstacle; null if there is none

@@ -1388,3 +1388,18 @@ body.light { --dd-bg: color-mix(in srgb, var(--accent) 6%, #fbfaf8); --dd-hover:
   .row select option::checkmark { display: none; }
   body.light .row select::picker(select) { box-shadow: 0 14px 30px -14px rgba(0,0,0,.25); }
 }
+
+/* ---- Mobile pass ---- */
+/* the dock scrolls by touch when its widgets don't fit (it ignores the pointer only to keep the quote draggable behind it) */
+.dock.open.scrolls { pointer-events: auto; }
+.dock, .tab-body, .sheet, .mixer, .todo-list, .day-tasks, .notes, .ml-body, .task-menu, .music-lib { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.mixer { overflow-y: auto; }
+.tab-body { padding-top: 10px; }
+@media (max-width: 600px) { .sheet { max-height: 92dvh; } .mixer { max-height: calc(100dvh - 80px); } }
+/* where popups and the dock sit on top of the timer (phones, tablets, landscape), make them solid enough
+   that the timer doesn't show through; tinted with the theme background */
+@media (max-width: 999px), (max-height: 560px) {
+  .dock { z-index: 9; }
+  .dock .widget, .mixer, .panel, .task-menu { background: linear-gradient(rgba(255,255,255,.035), rgba(255,255,255,.035)), var(--bg1) !important; }
+  body.light .dock .widget, body.light .mixer, body.light .panel, body.light .task-menu { background: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,.55)), var(--bg1) !important; }
+}

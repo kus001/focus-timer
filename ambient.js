@@ -224,6 +224,7 @@
   function place() {
     const r = btn.getBoundingClientRect();
     box.style.top = r.bottom + 8 + "px";
+    box.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 16)}px)`; // short screens: the list scrolls instead of running off the bottom
     if (innerWidth < 600) { box.style.left = "8px"; box.style.right = "8px"; box.style.width = "auto"; return; }
     box.style.left = ""; box.style.width = "";
     box.style.right = Math.max(8, innerWidth - r.right) + "px";

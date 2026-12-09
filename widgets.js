@@ -27,8 +27,13 @@
 
   // ---------- Dock open / collapse ----------
   const dock = $("#dock");
+  // When the widgets are taller than the screen the dock itself must catch touches, or it can't be scrolled
+  function markDockScroll() { dock.classList.toggle("scrolls", dock.scrollHeight > dock.clientHeight + 2); }
+  addEventListener("resize", () => markDockScroll());
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => markDockScroll()); ro.observe(dock); [...dock.children].forEach((c) => ro.observe(c)); }
   function applyDock() {
     dock.classList.toggle("open", w.open);
+    requestAnimationFrame(markDockScroll);
     document.body.classList.toggle("dock-open", w.open);
     for (const k of ["todo", "cal"]) {
       const sec = k === "todo" ? $("#w-todo") : $("#w-cal");
