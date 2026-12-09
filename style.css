@@ -1028,3 +1028,6 @@ body.zen .credit { opacity: 0; pointer-events: none; }
 .credit { transition: opacity .2s, left .3s ease; }
 @media (min-width: 1000px) { body.dock-open .credit { left: calc(50% + 175px); } }
 .credit { bottom: calc(14px + var(--music-dock-h, 0px) + env(safe-area-inset-bottom)); }
+/* credit: even quieter */
+.credit { font-size: 9.5px; font-weight: 400; letter-spacing: .06em; opacity: .1; bottom: calc(6px + var(--music-dock-h, 0px) + env(safe-area-inset-bottom)); }
+.credit:hover { opacity: .4; }
