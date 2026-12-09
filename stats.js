@@ -120,7 +120,7 @@
     noteCard.hidden = false; requestAnimationFrame(() => noteCard.classList.add("show"));
     clearTimeout(noteTimer); noteTimer = setTimeout(hideNote, 120000);
   }
-  function hideNote() { noteCard.classList.remove("show"); clearTimeout(noteTimer); setTimeout(() => { if (!noteCard.classList.contains("show")) noteCard.hidden = true; }, 250); noteFor = null; }
+  function hideNote() { if (noteCard.contains(document.activeElement)) document.activeElement.blur(); noteCard.classList.remove("show"); clearTimeout(noteTimer); setTimeout(() => { if (!noteCard.classList.contains("show")) noteCard.hidden = true; }, 250); noteFor = null; }
   $("form", noteCard).onsubmit = (e) => {
     e.preventDefault();
     const v = $("input", noteCard).value.trim();
