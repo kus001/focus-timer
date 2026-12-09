@@ -1403,3 +1403,56 @@ body.light { --dd-bg: color-mix(in srgb, var(--accent) 6%, #fbfaf8); --dd-hover:
   .dock .widget, .mixer, .panel, .task-menu { background: linear-gradient(rgba(255,255,255,.035), rgba(255,255,255,.035)), var(--bg1) !important; }
   body.light .dock .widget, body.light .mixer, body.light .panel, body.light .task-menu { background: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,.55)), var(--bg1) !important; }
 }
+
+/* ---------- Day view (timeline of one day) ---------- */
+.dayview .sheet { width: min(560px, 100%); }
+.dv-nav { display: flex; align-items: center; gap: 4px; }
+.dv-nav .icon-btn { width: 34px; height: 34px; }
+.dv-nav .dv-prev .ic { transform: rotate(180deg); }
+.dv-nav .btn { padding: 6px 12px; font-size: 13px; }
+.dv-sum { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; opacity: .75; margin: 0 0 14px; }
+.dv-sum b { font-weight: 600; opacity: 1; }
+.dv-empty { font-size: 13px; opacity: .55; margin: 0 0 10px; }
+.dv-grid { position: relative; margin: 8px 0 18px; }
+.dv-hour { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid rgba(255,255,255,.07); }
+.dv-hour span { position: absolute; left: 0; top: -8px; width: 52px; font-size: 11px; opacity: .5; font-variant-numeric: tabular-nums; }
+.dv-lanes { position: absolute; top: 0; bottom: 0; left: 60px; right: 0; }
+.dv-block { position: absolute; display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 5px 8px; text-align: left; overflow: hidden;
+  border: 0; border-left: 3px solid var(--c); border-radius: 6px; color: inherit; cursor: pointer;
+  background: color-mix(in srgb, var(--c) 22%, transparent); transition: background .15s, box-shadow .15s; }
+.dv-block:hover { background: color-mix(in srgb, var(--c) 32%, transparent); }
+.dv-block.sel { box-shadow: 0 0 0 1.5px var(--c); background: color-mix(in srgb, var(--c) 36%, transparent); }
+.dv-block b { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.dv-block b i { font-style: normal; font-weight: 500; font-size: 10.5px; opacity: .65; margin-left: 4px; }
+.dv-block small { font-size: 11px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-block.short { flex-direction: row; align-items: center; gap: 8px; padding-top: 0; padding-bottom: 0; }
+.dv-now { position: absolute; left: 54px; right: 0; height: 2px; background: var(--accent); border-radius: 2px; pointer-events: none; }
+.dv-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.dv-detail { position: sticky; top: 64px; z-index: 2; margin: 0 0 12px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); background: color-mix(in srgb, var(--c) 10%, rgb(24,24,27)); }
+.dv-d-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.dv-d-head b { font-size: 15px; font-weight: 600; }
+.dv-d-head .icon-btn { width: 28px; height: 28px; }
+.dv-detail dl { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; margin: 0; font-size: 13px; }
+.dv-detail dt { opacity: .55; }
+.dv-detail dd { margin: 0; }
+.dv-note { white-space: pre-wrap; line-height: 1.45; }
+.dv-muted { opacity: .45; }
+body.light .dv-hour { border-top-color: rgba(0,0,0,.08); }
+body.light .dv-detail { background: color-mix(in srgb, var(--c) 10%, #fff); }
+.day-head { display: flex; align-items: center; gap: 8px; }
+.day-head .focus-stat { margin-left: auto; }
+.day-view-btn { display: inline-flex; align-items: center; gap: 5px; width: auto !important; height: 24px !important; padding: 0 8px !important; font-size: 11.5px; opacity: .75 !important; background: rgba(127,127,127,.12) !important; color: inherit; cursor: pointer; }
+.day-view-btn:hover { opacity: 1 !important; }
+.day-view-btn .ic { width: 14px; height: 14px; }
+.dv-hour { left: 0; }
+.dv-hour::after { content: ""; position: absolute; left: 56px; right: 0; top: -1px; border-top: 1px solid rgba(255,255,255,.07); }
+body.light .dv-hour::after { border-top-color: rgba(0,0,0,.08); }
+.dv-hour, body.light .dv-hour { border-top: 0; }
+.dv-lanes { z-index: 1; }
+.dv-now { z-index: 0; }
+.dv-block { background: color-mix(in srgb, var(--c) 22%, rgb(24,24,27)); }
+.dv-block:hover { background: color-mix(in srgb, var(--c) 32%, rgb(24,24,27)); }
+.dv-block.sel { background: color-mix(in srgb, var(--c) 36%, rgb(24,24,27)); }
+body.light .dv-block { background: color-mix(in srgb, var(--c) 22%, #fff); }
+body.light .dv-block:hover, body.light .dv-block.sel { background: color-mix(in srgb, var(--c) 32%, #fff); }
