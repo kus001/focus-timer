@@ -812,22 +812,22 @@
 
     function step() {
       // position: under-damped spring toward the pointer (or the chosen mode after release)
-      const k = sp.released ? 0.14 : 0.28, d = sp.released ? 0.66 : 0.62;
+      const k = sp.released ? 0.22 : 0.28, d = sp.released ? 0.6 : 0.62;
       sp.v = (sp.v + (sp.target - sp.x) * k) * d;
       sp.x += sp.v;
       // "grab" pop: swells when picked up, relaxes after release
       const gTarget = sp.released ? 0 : 1;
-      sp.grabV = (sp.grabV + (gTarget - sp.grab) * 0.18) * 0.72; sp.grab += sp.grabV;
+      sp.grabV = (sp.grabV + (gTarget - sp.grab) * (sp.released ? 0.3 : 0.18)) * (sp.released ? 0.6 : 0.72); sp.grab += sp.grabV;
       // jelly: speed stretches it wide and thin; sudden stops kick a wobble
       const speed = Math.max(-40, Math.min(40, sp.v));
-      sp.wobV = (sp.wobV - sp.wob * 0.3 - speed * 0.0016) * 0.76; sp.wob += sp.wobV;
+      sp.wobV = (sp.wobV - sp.wob * 0.3 - speed * 0.0016) * (sp.released ? 0.64 : 0.76); sp.wob += sp.wobV;
       const stretch = Math.min(0.05, Math.abs(speed) * 0.0025);
       const sx = 1 + stretch + sp.wob * 0.2 + sp.grab * 0.012;
       const sy = 1 - stretch * 0.5 - sp.wob * 0.16 + sp.grab * 0.02;
       sp.w += (widthAt(sp.x) - sp.w) * 0.35;
       pillEl().style.setProperty("--spd", Math.min(1, Math.abs(speed) / 18 + Math.abs(sp.wob) * 4).toFixed(3)); // drives the light-mode film
       renderLens(sp.x, sp.w, Math.max(.85, sx), Math.max(.85, sy));
-      const settled = sp.released && Math.abs(sp.target - sp.x) < 0.4 && Math.abs(sp.v) < 0.08 && Math.abs(sp.wob) < 0.004 && Math.abs(sp.grab) < 0.02;
+      const settled = sp.released && ((performance.now() - sp.relT > 240 && Math.abs(sp.target - sp.x) < 3) || Math.abs(sp.target - sp.x) < 0.8 && Math.abs(sp.v) < 0.25 && Math.abs(sp.wob) < 0.012 && Math.abs(sp.grab) < 0.06);
       if (settled) return land();
       sp.raf = requestAnimationFrame(step);
     }
@@ -835,7 +835,7 @@
       cancelAnimationFrame(sp.raf); sp.active = false;
       renderLens(sp.target, widthAt(sp.target), 1, 1);
       nav.classList.add("landing"); // crystal fades, solid highlight fades in under it
-      setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", "landing"); clearMasks(); }, 230);
+      setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", "landing"); clearMasks(); }, 150);
     }
 
     nav.addEventListener("pointerdown", (e) => {
@@ -878,7 +878,7 @@
         else setMode(best.dataset.mode);
       }
       sp.target = best.offsetLeft + best.offsetWidth / 2;
-      sp.released = true;
+      sp.released = true; sp.relT = performance.now();
       if (reduce) { sp.x = sp.target; sp.v = 0; sp.grab = 0; }
     };
     nav.addEventListener("pointerup", end);
