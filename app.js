@@ -812,7 +812,7 @@
 
     function step() {
       // position: under-damped spring toward the pointer (or the chosen mode after release)
-      const k = sp.released ? 0.13 : 0.24, d = sp.released ? 0.7 : 0.66;
+      const k = sp.released ? 0.14 : 0.28, d = sp.released ? 0.66 : 0.62;
       sp.v = (sp.v + (sp.target - sp.x) * k) * d;
       sp.x += sp.v;
       // "grab" pop: swells when picked up, relaxes after release
@@ -821,9 +821,9 @@
       // jelly: speed stretches it wide and thin; sudden stops kick a wobble
       const speed = Math.max(-40, Math.min(40, sp.v));
       sp.wobV = (sp.wobV - sp.wob * 0.3 - speed * 0.0016) * 0.76; sp.wob += sp.wobV;
-      const stretch = Math.min(0.12, Math.abs(speed) * 0.006);
-      const sx = 1 + stretch + sp.wob * 0.45 + sp.grab * 0.03;
-      const sy = 1 - stretch * 0.5 - sp.wob * 0.35 + sp.grab * 0.05;
+      const stretch = Math.min(0.05, Math.abs(speed) * 0.0025);
+      const sx = 1 + stretch + sp.wob * 0.2 + sp.grab * 0.012;
+      const sy = 1 - stretch * 0.5 - sp.wob * 0.16 + sp.grab * 0.02;
       sp.w += (widthAt(sp.x) - sp.w) * 0.35;
       renderLens(sp.x, sp.w, Math.max(.85, sx), Math.max(.85, sy));
       const settled = sp.released && Math.abs(sp.target - sp.x) < 0.4 && Math.abs(sp.v) < 0.08 && Math.abs(sp.wob) < 0.004 && Math.abs(sp.grab) < 0.02;
