@@ -26,6 +26,7 @@
     const entry = { t: Date.now(), min: d.minutes || 0, task: d.task || "", todo: d.todoId || "", leaves: d.leaves || 0, subject };
     if (lap) entry.lap = true;
     st.log.push(entry);
+    window.dispatchEvent(new CustomEvent("session-logged", { detail: { entry, taskText: todo ? todo.text : d.task || "" } }));
     if (st.log.length > 5000) st.log = st.log.slice(-5000);
     save(); renderBadge(); if (isOpen("stats")) renderStats();
     if (lap || st.askNote !== false) askNote(entry, todo ? todo.text : d.task, lap);
@@ -132,7 +133,7 @@
   $("form", noteCard).onsubmit = (e) => {
     e.preventDefault();
     const v = $("input", noteCard).value.trim();
-    if (noteFor && v) { noteFor.note = v; save(); window.toast?.("Note saved"); if (isOpen("stats")) renderStats(); }
+    if (noteFor && v) { noteFor.note = v; save(); window.dispatchEvent(new CustomEvent("session-note", { detail: { t: noteFor.t, note: v } })); window.toast?.("Note saved"); if (isOpen("stats")) renderStats(); }
     hideNote();
   };
   $(".note-skip", noteCard).onclick = hideNote;

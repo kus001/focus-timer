@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Manrope:wght@200..800&family=Plus+Jakarta+Sans:wght@200..800&family=IBM+Plex+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=68" />
+  <link rel="stylesheet" href="style.css?v=69" />
 </head>
 <body>
   <!-- Background layers -->
@@ -414,6 +414,15 @@
         <p class="hint">Lets the playlist button in the music player show your own YouTube and YouTube Music playlists. Make one for free in Google Cloud (YouTube Data API v3, a web OAuth client with this site as an allowed origin).</p>
       </div>
 
+      <h3>Google Calendar</h3>
+      <p class="hint">Add each focus session and lap to a "Focus sessions" calendar in your Google Calendar: when it started and ended, what you worked on, and your note. The app can only see that one calendar.</p>
+      <label class="row">Add sessions to Google Calendar <input type="checkbox" id="gc-on" /></label>
+      <div class="gc-box" id="gc-box" hidden>
+        <label class="row" id="gc-gid-row">Google client ID <input id="gc-gid" class="text" type="text" placeholder="1234-abc.apps.googleusercontent.com" style="width:200px" /></label>
+        <div class="row-btns"><button class="btn primary" id="gc-connect" type="button">Connect Google Calendar</button><button class="btn" id="gc-sync" type="button" hidden>Sync now</button><button class="btn ghost" id="gc-out" type="button" hidden>Disconnect</button></div>
+        <p class="hint" id="gc-status"></p>
+      </div>
+
       <h3>Interface</h3>
       <label class="row">Show logo <input type="checkbox" id="ui-brand" /></label>
       <div class="row">Logo shape <div class="logo-pick" id="logo-pick" role="group" aria-label="Logo shape"></div></div>
@@ -448,13 +457,14 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=68"></script>
-  <script src="app.js?v=68"></script>
-  <script src="widgets.js?v=68"></script>
-  <script src="extras.js?v=68"></script>
-  <script src="music.js?v=68"></script>
-  <script src="stats.js?v=68"></script>
-  <script src="ambient.js?v=68"></script>
-  <script src="ytlib.js?v=68"></script>
+  <script src="icons.js?v=69"></script>
+  <script src="app.js?v=69"></script>
+  <script src="widgets.js?v=69"></script>
+  <script src="extras.js?v=69"></script>
+  <script src="music.js?v=69"></script>
+  <script src="stats.js?v=69"></script>
+  <script src="ambient.js?v=69"></script>
+  <script src="ytlib.js?v=69"></script>
+  <script src="gcal.js?v=69"></script>
 </body>
 </html>
