@@ -163,6 +163,10 @@
 
   // ---------- Drag (by the top bar) ----------
   const phone = () => innerWidth < 600 || innerHeight < 560; // phones, incl. landscape
+  // keep the "made by" credit just above the docked music bar on phones
+  const credit = () => document.body.style.setProperty("--music-dock-h", (!box.hidden && box.classList.contains("docked") ? box.offsetHeight + 8 : 0) + "px");
+  if (window.ResizeObserver) new ResizeObserver(credit).observe(box);
+  new MutationObserver(credit).observe(box, { attributes: true, attributeFilter: ["hidden", "class"] });
   function place() {
     if (box.hidden) return;
     box.classList.toggle("docked", phone());
