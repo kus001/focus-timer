@@ -1019,18 +1019,12 @@ body.quote-over .quote { opacity: 1 !important; }
 .sheet { background: rgba(18,18,22,.86) !important; }
 .overlay { background: rgba(0,0,0,.45) !important; -webkit-backdrop-filter: blur(12px) !important; backdrop-filter: blur(12px) !important; }
 
-/* subtle credit, bottom center */
-.credit { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1;
-  font: 500 11px/1 Inter, system-ui, sans-serif; letter-spacing: .04em; color: var(--text, #fff); opacity: .22; text-decoration: none;
-  transition: opacity .2s; white-space: nowrap; }
-.credit:hover { opacity: .6; }
-body.zen .credit { opacity: 0; pointer-events: none; }
-.credit { transition: opacity .2s, left .3s ease; }
-@media (min-width: 1000px) { body.dock-open .credit { left: calc(50% + 175px); } }
-.credit { bottom: calc(14px + var(--music-dock-h, 0px) + env(safe-area-inset-bottom)); }
-/* credit: even quieter */
-.credit { font-size: 9.5px; font-weight: 400; letter-spacing: .06em; opacity: .1; bottom: calc(6px + var(--music-dock-h, 0px) + env(safe-area-inset-bottom)); }
-.credit:hover { opacity: .4; }
-/* credit: bottom-left corner */
-.credit, body.dock-open .credit { left: 16px !important; transform: none; }
-.credit, body.dock-open .credit { left: 14px !important; bottom: calc(12px + var(--music-dock-h, 0px) + env(safe-area-inset-bottom)); line-height: 1; }
+/* logo: links to GitHub; on hover the mark turns a half-turn and the wordmark opens up slightly */
+a.brand { color: inherit; text-decoration: none; cursor: pointer; transition: opacity .3s ease; }
+a.brand .logo { transition: transform .6s cubic-bezier(.3,1.4,.5,1); }
+a.brand span { transition: letter-spacing .4s ease; }
+a.brand:hover { opacity: 1; }
+a.brand:hover .logo { transform: rotate(180deg); }
+a.brand:hover span { letter-spacing: .09em; }
+a.brand:active .logo { transform: rotate(180deg) scale(.88); transition-duration: .15s; }
+a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
