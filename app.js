@@ -749,7 +749,7 @@
     pill.style.setProperty("--sx", sx.toFixed(4));
     pill.style.setProperty("--sy", sy.toFixed(4));
     // hide the real labels under the crystal; the magnified copy inside it takes their place
-    const half = (w + 24) * sx / 2 - 6, L = center - half, R = center + half;
+    const half = (w + 16) * sx / 2 - 6, L = center - half, R = center + half;
     modeBtns().forEach((btn) => {
       const l = L - btn.offsetLeft, r = R - btn.offsetLeft;
       btn.style.webkitMaskImage = btn.style.maskImage =
@@ -759,8 +759,50 @@
   const clearMasks = () => modeBtns().forEach((btn) => (btn.style.webkitMaskImage = btn.style.maskImage = ""));
   function placePill() { /* nothing to place at rest: the solid highlight is the .active button */ }
 
+  // Displacement map for a glass bubble: the middle is clear and gently magnified,
+  // toward the rim the background is pulled inward and bent, like looking through a lens.
+  function buildRefraction() {
+    const W = 240, H = 96, r = H / 2, cx = W / 2, cy = H / 2;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d"), img = ctx.createImageData(W, H), d = img.data;
+    const sdf = (x, y) => {
+      const qx = Math.abs(x - cx) - (W / 2 - r), qy = Math.abs(y - cy) - (H / 2 - r);
+      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+    };
+    const edge = H * 0.42;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const dist = sdf(x + .5, y + .5);
+      let ox = 0, oy = 0;
+      if (dist < 0) {
+        // outward normal from the shape's gradient
+        const nx = sdf(x + 1.5, y + .5) - sdf(x - .5, y + .5), ny = sdf(x + .5, y + 1.5) - sdf(x + .5, y - .5);
+        const nl = Math.hypot(nx, ny) || 1;
+        const t = Math.max(0, Math.min(1, 1 + dist / edge)); // 0 in the core, 1 at the rim
+        const m = t * t * t;                                   // bends hard only near the rim
+        ox = (nx / nl) * m; oy = (ny / nl) * m;          // the rim shows a wider, squeezed view, like a real bubble
+        // gentle magnification across the whole bubble
+        ox -= ((x - cx) / (W / 2)) * 0.12; oy -= ((y - cy) / (H / 2)) * 0.12;
+      }
+      const i = (y * W + x) * 4;
+      d[i] = 128 + ox * 127; d[i + 1] = 128 + oy * 127; d[i + 2] = 128; d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.setAttribute("aria-hidden", "true");
+    svg.style.position = "absolute";
+    svg.innerHTML = `<filter id="lens-refract" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage href="${cv.toDataURL()}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="0.32" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`;
+    document.body.appendChild(svg);
+  }
+  // only Chromium browsers draw SVG filters behind an element; Safari and Firefox keep the plain clear glass
+  const canRefract = /Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
+
   function bindPillDrag() {
     const nav = navEl();
+    if (canRefract) { buildRefraction(); nav.classList.add("refract"); }
     $("#lens").innerHTML = modeBtns().map((b) => `<span>${b.textContent}</span>`).join("");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // spring state (all in px inside the bar)
@@ -770,7 +812,7 @@
 
     function step() {
       // position: under-damped spring toward the pointer (or the chosen mode after release)
-      const k = sp.released ? 0.085 : 0.22, d = sp.released ? 0.78 : 0.68;
+      const k = sp.released ? 0.13 : 0.24, d = sp.released ? 0.7 : 0.66;
       sp.v = (sp.v + (sp.target - sp.x) * k) * d;
       sp.x += sp.v;
       // "grab" pop: swells when picked up, relaxes after release
@@ -778,12 +820,12 @@
       sp.grabV = (sp.grabV + (gTarget - sp.grab) * 0.18) * 0.72; sp.grab += sp.grabV;
       // jelly: speed stretches it wide and thin; sudden stops kick a wobble
       const speed = Math.max(-40, Math.min(40, sp.v));
-      sp.wobV = (sp.wobV - sp.wob * 0.28 - speed * 0.004) * 0.82; sp.wob += sp.wobV;
-      const stretch = Math.min(0.42, Math.abs(speed) * 0.018);
-      const sx = 1 + stretch + sp.wob * 0.9 + sp.grab * 0.06;
-      const sy = 1 - stretch * 0.55 - sp.wob * 0.7 + sp.grab * 0.1;
+      sp.wobV = (sp.wobV - sp.wob * 0.3 - speed * 0.0016) * 0.76; sp.wob += sp.wobV;
+      const stretch = Math.min(0.12, Math.abs(speed) * 0.006);
+      const sx = 1 + stretch + sp.wob * 0.45 + sp.grab * 0.03;
+      const sy = 1 - stretch * 0.5 - sp.wob * 0.35 + sp.grab * 0.05;
       sp.w += (widthAt(sp.x) - sp.w) * 0.35;
-      renderLens(sp.x, sp.w, Math.max(.6, sx), Math.max(.6, sy));
+      renderLens(sp.x, sp.w, Math.max(.85, sx), Math.max(.85, sy));
       const settled = sp.released && Math.abs(sp.target - sp.x) < 0.4 && Math.abs(sp.v) < 0.08 && Math.abs(sp.wob) < 0.004 && Math.abs(sp.grab) < 0.02;
       if (settled) return land();
       sp.raf = requestAnimationFrame(step);
@@ -809,7 +851,7 @@
       const [lo, hi] = bounds();
       // past the ends it resists like stretched rubber
       let t = drag.c0 + dx;
-      if (t < lo) t = lo - Math.sqrt(lo - t) * 2.2; else if (t > hi) t = hi + Math.sqrt(t - hi) * 2.2;
+      if (t < lo) t = lo - Math.sqrt(lo - t) * 1.3; else if (t > hi) t = hi + Math.sqrt(t - hi) * 1.3;
       if (!drag.moved) {
         drag.moved = true;
         cancelAnimationFrame(sp.raf);
