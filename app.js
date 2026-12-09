@@ -825,6 +825,7 @@
       const sx = 1 + stretch + sp.wob * 0.2 + sp.grab * 0.012;
       const sy = 1 - stretch * 0.5 - sp.wob * 0.16 + sp.grab * 0.02;
       sp.w += (widthAt(sp.x) - sp.w) * 0.35;
+      pillEl().style.setProperty("--spd", Math.min(1, Math.abs(speed) / 18 + Math.abs(sp.wob) * 4).toFixed(3)); // drives the light-mode film
       renderLens(sp.x, sp.w, Math.max(.85, sx), Math.max(.85, sy));
       const settled = sp.released && Math.abs(sp.target - sp.x) < 0.4 && Math.abs(sp.v) < 0.08 && Math.abs(sp.wob) < 0.004 && Math.abs(sp.grab) < 0.02;
       if (settled) return land();
