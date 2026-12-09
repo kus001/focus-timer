@@ -973,3 +973,15 @@ body.light .modes { background: rgba(8,8,10,.92); border-color: rgba(0,0,0,.2); 
 .modes.jelly .mode-pill .fringe { display: none; }
 .modes.jelly .mode-pill .lens { top: 9px; height: calc(100% - 18px); left: calc(8px - var(--x, 0px));
   transform: scale(calc(1.08 / var(--sx, 1)), calc(1.08 / var(--sy, 1))); text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+
+/* ---- Drag lens, realistic pass: just clear glass. No tint, no glossy highlights, no shadow;
+   only the light bending at the edges and a hairline edge you barely notice. ---- */
+.modes.jelly .mode-pill {
+  background: none !important;
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.22), inset 0 .5px 0 rgba(255,255,255,.18) !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.modes.refract.jelly .mode-pill { -webkit-backdrop-filter: url(#lens-refract); backdrop-filter: url(#lens-refract); }
+.modes.jelly .mode-pill .shine, .modes.jelly .mode-pill .fringe { display: none !important; }
+.modes.jelly .mode-pill .lens { text-shadow: none; font-weight: 500; color: rgba(255,255,255,.92);
+  transform: scale(calc(1.05 / var(--sx, 1)), calc(1.05 / var(--sy, 1))); }
