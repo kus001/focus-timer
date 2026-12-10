@@ -92,6 +92,16 @@
     sunset:  { name: "Sunset",        base: "#1a0a1e", blobs: ["#ff6b6b", "#ffa94d", "#b44dff", "#ff4d8d", "#ffd166"], accent: "#ffc078", text: "#fff5ec" },
     glacier: { name: "Glacier",       base: "#07121e", blobs: ["#8fd0d3", "#3f78a0", "#d8f3f5", "#5fa8d3", "#1d3557"], accent: "#c7e8f5", text: "#f0f9ff" },
     peach:   { name: "Peach",         base: "#1c0f0a", blobs: ["#ffa48f", "#e5898d", "#ffcdb2", "#f4845f", "#6d597a"], accent: "#ffc4ae", text: "#fff5f0" },
+    // Flowing waves: ribbons of color that slide and fold over a deep base.
+    ribbon:  { flow: true, name: "Ribbon",    base: "#050608", blobs: ["#1aa9d6", "#eef3f2", "#e3342a", "#0d5f86", "#3a0b0b"], accent: "#7fd3ee", text: "#f3f6f7" },
+    silk:    { flow: true, name: "Silk",      base: "#0c0612", blobs: ["#c04bd8", "#ffd9ec", "#ff7a9c", "#5b2bb5", "#2a0d33"], accent: "#ffa6cc", text: "#fff2f8" },
+    tide:    { flow: true, name: "Tide",      base: "#020c12", blobs: ["#13a89e", "#d9fff6", "#1d4ed8", "#2dd4bf", "#06263a"], accent: "#7ee8d6", text: "#eefcf9" },
+    lava:    { flow: true, name: "Lava",      base: "#0d0302", blobs: ["#ff4d12", "#ffe3a3", "#c3140f", "#ff9a1f", "#3b0904"], accent: "#ffae5c", text: "#fff4ea" },
+    iris:    { flow: true, name: "Iris",      base: "#06051a", blobs: ["#5b4cff", "#e6e1ff", "#b06cff", "#2b8cff", "#1a1150"], accent: "#b6a8ff", text: "#f3f1ff" },
+    acid:    { flow: true, name: "Acid",      base: "#040703", blobs: ["#8fe31b", "#f4ffd6", "#1fae5a", "#d6f53a", "#0d2a10"], accent: "#c8f25a", text: "#f6fde9" },
+    chrome:  { flow: true, name: "Chrome",    base: "#07080a", blobs: ["#8a96a6", "#f4f6f8", "#4a6fa5", "#c9d2dc", "#1a1f27"], accent: "#c9d4e2", text: "#f4f6f9" },
+    candy:   { flow: true, name: "Candy",     base: "#0d0710", blobs: ["#ff6fae", "#fff1e0", "#5cc8ff", "#ffb36b", "#3a1840"], accent: "#ffa3c9", text: "#fff5fa" },
+    oil:     { flow: true, name: "Oil slick", base: "#04050a", blobs: ["#0fb5a6", "#f7e8b0", "#d6337f", "#6a3df0", "#101a2e"], accent: "#8fe0d4", text: "#f2f8f7" },
   };
   // Light mode versions are derived: pastel fields over a pale base, deep text in the same hue.
   function liveLook(key, mode) {
@@ -573,28 +583,86 @@
     document.body.classList.toggle("live-bg", !!on);
     el.classList.toggle("on", !!on);
     root.style.setProperty("--live-speed", state.bg.liveSpeed || 1);
-    if (!on) return;
+    if (!on) { if (flow.look) flowSet(null); liveShown = ""; return; }
     const mode = nativeMode(state.theme), sig = state.bg.live + mode;
     if (sig === liveShown) return;
     liveShown = sig;
     const look = liveLook(state.bg.live, mode);
     el.style.setProperty("--live-base", look.base);
-    $(".live-swirl", el).innerHTML = liveLayers(look);
+    const isFlow = !!LIVE[state.bg.live].flow;
+    el.classList.toggle("flow", isFlow);
+    $(".live-swirl", el).innerHTML = isFlow ? "" : liveLayers(look);
+    flowSet(isFlow ? look : null);
+  }
+
+  // ---- Flowing waves: a small canvas field (domain-warped bands), upscaled smooth ----
+  function flowLUT(look) {
+    const b = look.blobs, stops = [look.base, b[4], b[0], b[1], b[2], b[4], look.base, b[3], b[0], look.base];
+    const rgb = stops.map((h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; });
+    const lut = new Uint8ClampedArray(256 * 3), seg = rgb.length - 1;
+    for (let i = 0; i < 256; i++) {
+      const p = (i / 255) * seg, k = Math.min(seg - 1, Math.floor(p)), f = p - k, e = f * f * (3 - 2 * f);
+      for (let c = 0; c < 3; c++) lut[i * 3 + c] = rgb[k][c] + (rgb[k + 1][c] - rgb[k][c]) * e;
+    }
+    return lut;
+  }
+  function flowPaint(ctx, w, h, lut, t, img) {
+    const d = img.data, s = 3.2 / Math.max(w, h);
+    for (let y = 0; y < h; y++) {
+      const v = y * s;
+      for (let x = 0; x < w; x++) {
+        const u = x * s;
+        const q1 = Math.sin(u * 1.3 + t * 0.21) + Math.sin(v * 1.7 - t * 0.16);
+        const q2 = Math.sin(v * 1.1 - u * 0.4 + t * 0.12 + q1 * 0.9);
+        let f = 0.5 + 0.5 * Math.sin((u * 0.8 + v * 0.55) * 1.7 + 1.5 * q1 + 1.1 * q2 + t * 0.07);
+        const i = Math.min(255, Math.max(0, f * 255 | 0)) * 3, o = (y * w + x) * 4;
+        d[o] = lut[i]; d[o + 1] = lut[i + 1]; d[o + 2] = lut[i + 2]; d[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  const flow = { look: null, lut: null, raf: 0, last: 0, t: 40 + Math.random() * 200 };
+  function flowSet(look) {
+    flow.look = look; flow.lut = look && flowLUT(look);
+    let cv = $("#bg-live canvas");
+    if (!look) { cancelAnimationFrame(flow.raf); flow.raf = 0; if (cv) cv.remove(); return; }
+    if (!cv) { cv = document.createElement("canvas"); cv.className = "flow-canvas"; $("#bg-live").appendChild(cv); }
+    flow.cv = cv; flow.ctx = cv.getContext("2d"); flow.size = "";
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const frame = (now) => {
+      flow.raf = 0;
+      if (!flow.look) return;
+      const w = Math.max(48, Math.round(innerWidth / 9)), h = Math.max(36, Math.round(innerHeight / 9));
+      if (flow.size !== w + "x" + h) { flow.size = w + "x" + h; cv.width = w; cv.height = h; flow.img = flow.ctx.createImageData(w, h); }
+      if (now && flow.last) flow.t += Math.min(0.1, (now - flow.last) / 1000) / (state.bg.liveSpeed || 1);
+      flow.last = now || 0;
+      flowPaint(flow.ctx, w, h, flow.lut, flow.t, flow.img);
+      if (!reduce) flow.raf = requestAnimationFrame((n) => setTimeout(() => frame(n), 16));
+    };
+    cancelAnimationFrame(flow.raf); flow.last = 0; frame(0);
+  }
+  addEventListener("resize", () => { if (flow.look && !flow.raf) flowSet(flow.look); });
+  function flowThumb(look) {
+    const c = document.createElement("canvas"); c.width = 96; c.height = 72;
+    const x = c.getContext("2d"); flowPaint(x, 96, 72, flowLUT(look), 60, x.createImageData(96, 72));
+    return c.toDataURL();
   }
   function renderLiveList() {
     const list = $("#live-list"); if (!list) return;
+    const flowList = $("#flow-list");
     const mode = nativeMode(state.theme);
-    list.innerHTML = "";
+    list.innerHTML = ""; if (flowList) flowList.innerHTML = "";
     for (const [key, L] of Object.entries(LIVE)) {
       const look = liveLook(key, mode);
       const b = document.createElement("button");
       b.className = "live-tile"; b.title = L.name;
       b.classList.toggle("active", state.bg.type === "live" && state.bg.live === key);
-      b.style.background = look.blobs.map((c, i) => `radial-gradient(circle at ${LIVE_SPOTS[i][0]}% ${LIVE_SPOTS[i][1]}%, ${c} 0%, transparent ${i === 4 ? 45 : 62}%)`).join(",") + "," + look.base;
+      if (L.flow) { b.style.background = `url(${flowThumb(look)}) center / cover`; }
+      else b.style.background = look.blobs.map((c, i) => `radial-gradient(circle at ${LIVE_SPOTS[i][0]}% ${LIVE_SPOTS[i][1]}%, ${c} 0%, transparent ${i === 4 ? 45 : 62}%)`).join(",") + "," + look.base;
       b.style.color = look.ui.text;
       const span = document.createElement("span"); span.textContent = L.name; b.appendChild(span);
       b.onclick = () => setLive(key);
-      list.appendChild(b);
+      (L.flow && flowList ? flowList : list).appendChild(b);
     }
   }
   function setLive(key) {

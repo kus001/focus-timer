@@ -298,7 +298,7 @@
     const head = document.createElement("div");
     head.className = "task-menu-head"; head.textContent = open.length ? "Focus on a to-do" : "Your to-do list is empty";
     menu.append(head);
-    for (const item of open.slice(0, 8)) {
+    for (const item of open) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "task-opt" + (item.id === id ? " on" : "");
       const name = document.createElement("span"); name.className = "name"; name.textContent = item.text;
@@ -325,7 +325,16 @@
       menu.append(b);
     }
     menu.hidden = false; pick.classList.add("open");
+    fitMenu();
   }
+  // Keep the list inside the screen: it scrolls instead of running off the bottom.
+  function fitMenu() {
+    if (menu.hidden) return;
+    menu.style.maxHeight = "";
+    const r = menu.getBoundingClientRect(), vh = window.visualViewport ? visualViewport.height : innerHeight;
+    menu.style.maxHeight = Math.max(140, Math.floor(vh - r.top - 14)) + "px";
+  }
+  addEventListener("resize", fitMenu);
   pick.onclick = (e) => { e.stopPropagation(); menu.hidden ? openMenu() : closeMenu(); };
   document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== pick && !pick.contains(e.target)) closeMenu(); });
   window.addEventListener("close-overlays", closeMenu);
