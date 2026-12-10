@@ -92,16 +92,6 @@
     sunset:  { name: "Sunset",        base: "#1a0a1e", blobs: ["#ff6b6b", "#ffa94d", "#b44dff", "#ff4d8d", "#ffd166"], accent: "#ffc078", text: "#fff5ec" },
     glacier: { name: "Glacier",       base: "#07121e", blobs: ["#8fd0d3", "#3f78a0", "#d8f3f5", "#5fa8d3", "#1d3557"], accent: "#c7e8f5", text: "#f0f9ff" },
     peach:   { name: "Peach",         base: "#1c0f0a", blobs: ["#ffa48f", "#e5898d", "#ffcdb2", "#f4845f", "#6d597a"], accent: "#ffc4ae", text: "#fff5f0" },
-    // Flowing waves: ribbons of color that slide and fold over a deep base.
-    ribbon:  { flow: true, name: "Ribbon",    base: "#050608", blobs: ["#1aa9d6", "#eef3f2", "#e3342a", "#0d5f86", "#3a0b0b"], accent: "#7fd3ee", text: "#f3f6f7" },
-    silk:    { flow: true, name: "Silk",      base: "#0c0612", blobs: ["#c04bd8", "#ffd9ec", "#ff7a9c", "#5b2bb5", "#2a0d33"], accent: "#ffa6cc", text: "#fff2f8" },
-    tide:    { flow: true, name: "Tide",      base: "#020c12", blobs: ["#13a89e", "#d9fff6", "#1d4ed8", "#2dd4bf", "#06263a"], accent: "#7ee8d6", text: "#eefcf9" },
-    lava:    { flow: true, name: "Lava",      base: "#0d0302", blobs: ["#ff4d12", "#ffe3a3", "#c3140f", "#ff9a1f", "#3b0904"], accent: "#ffae5c", text: "#fff4ea" },
-    iris:    { flow: true, name: "Iris",      base: "#06051a", blobs: ["#5b4cff", "#e6e1ff", "#b06cff", "#2b8cff", "#1a1150"], accent: "#b6a8ff", text: "#f3f1ff" },
-    acid:    { flow: true, name: "Acid",      base: "#040703", blobs: ["#8fe31b", "#f4ffd6", "#1fae5a", "#d6f53a", "#0d2a10"], accent: "#c8f25a", text: "#f6fde9" },
-    chrome:  { flow: true, name: "Chrome",    base: "#07080a", blobs: ["#8a96a6", "#f4f6f8", "#4a6fa5", "#c9d2dc", "#1a1f27"], accent: "#c9d4e2", text: "#f4f6f9" },
-    candy:   { flow: true, name: "Candy",     base: "#0d0710", blobs: ["#ff6fae", "#fff1e0", "#5cc8ff", "#ffb36b", "#3a1840"], accent: "#ffa3c9", text: "#fff5fa" },
-    oil:     { flow: true, name: "Oil slick", base: "#04050a", blobs: ["#0fb5a6", "#f7e8b0", "#d6337f", "#6a3df0", "#101a2e"], accent: "#8fe0d4", text: "#f2f8f7" },
   };
   // Wave versions of every classic live gradient: same colors and theme, flowing ribbons.
   for (const [k, L] of Object.entries({ ...LIVE })) {
@@ -585,6 +575,7 @@
   }
   let liveShown = "";
   function renderLive() {
+    if (state.bg.type === "live" && !LIVE[state.bg.live]) state.bg.live = "w-aurora"; // removed wave presets
     const el = $("#bg-live"), on = state.bg.type === "live" && LIVE[state.bg.live];
     document.body.classList.toggle("live-bg", !!on);
     el.classList.toggle("on", !!on);
