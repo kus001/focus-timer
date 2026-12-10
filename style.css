@@ -1493,7 +1493,7 @@ body.live-clock .modes, body.live-clock .task, body.live-clock .controls, body.l
 @media (prefers-reduced-motion: reduce) { .style-card .time .cell.flap .d, .style-card .time .cell.flap::before { animation: none; } }
 
 /* ---- Flowing waves backgrounds (canvas field, softened) ---- */
-.bg-live .flow-canvas { position: absolute; inset: -4%; width: 108%; height: 108%; filter: blur(10px) saturate(1.08); }
+.bg-live .flow-canvas { position: absolute; inset: -8%; width: 116%; height: 116%; filter: blur(24px) saturate(1.1); }
 .bg-live.flow .live-swirl { display: none; }
 
 /* ---- To-do picker scrolls inside the screen ---- */

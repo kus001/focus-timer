@@ -103,6 +103,12 @@
     candy:   { flow: true, name: "Candy",     base: "#0d0710", blobs: ["#ff6fae", "#fff1e0", "#5cc8ff", "#ffb36b", "#3a1840"], accent: "#ffa3c9", text: "#fff5fa" },
     oil:     { flow: true, name: "Oil slick", base: "#04050a", blobs: ["#0fb5a6", "#f7e8b0", "#d6337f", "#6a3df0", "#101a2e"], accent: "#8fe0d4", text: "#f2f8f7" },
   };
+  // Wave versions of every classic live gradient: same colors and theme, flowing ribbons.
+  for (const [k, L] of Object.entries({ ...LIVE })) {
+    if (L.flow) continue;
+    const b = L.blobs;
+    LIVE["w-" + k] = { flow: true, name: L.name, base: L.base, blobs: [b[0], shade(L.accent, .88, .7), b[2], b[1], b[4]], accent: L.accent, text: L.text };
+  }
   // Light mode versions are derived: pastel fields over a pale base, deep text in the same hue.
   function liveLook(key, mode) {
     const L = LIVE[key];
@@ -115,7 +121,7 @@
     theme: { preset: "graphite", accent: THEMES.graphite.accent, text: THEMES.graphite.text, bg1: THEMES.graphite.bg1, bg2: THEMES.graphite.bg2, font: THEMES.graphite.font, blur: 14 },
     clock: { style: "digital", size: 100, seconds: true, progress: true, font: "", weight: "", color: "", colorCustom: "#ffffff", spacing: 0, live: false, tz: "", h24: null,
       bar: { style: "line", position: "under", thickness: 4, width: 100, color: "accent", custom: "#ffffff", track: 20, direction: "fill" } },
-    bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true, live: "aurora", liveDim: 12, liveSpeed: 1 },
+    bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true, live: "aurora", liveDim: 12, liveSpeed: 1, flowShape: "ribbons" },
     scenes: DEFAULT_SCENES,
     durations: { focus: 25, short: 5, long: 15, interval: 4 },
     behavior: { autoStart: false, chime: true, notify: false, strict: false, strictNudge: true, sound: "chime", volume: 70, warn: false, title: true },
@@ -606,15 +612,27 @@
     }
     return lut;
   }
-  function flowPaint(ctx, w, h, lut, t, img) {
-    const d = img.data, s = 3.2 / Math.max(w, h);
+  const S = Math.sin;
+  const FLOW_SHAPES = {
+    ribbons: (u, v, t) => { const q1 = S(u * 1.3 + t * 0.21) + S(v * 1.7 - t * 0.16), q2 = S(v * 1.1 - u * 0.4 + t * 0.12 + q1 * 0.9);
+      return S((u * 0.8 + v * 0.55) * 1.7 + 1.5 * q1 + 1.1 * q2 + t * 0.07); },
+    folds: (u, v, t) => { u *= 0.55; v *= 0.55; t *= 0.7; const q1 = S(u * 1.1 + t * 0.18) + S(v * 1.3 - t * 0.12), q2 = S(v * 0.9 + u * 0.5 + t * 0.09 + q1);
+      return S((u * 0.6 + v * 0.9) * 1.6 + 1.3 * q1 + 0.9 * q2 + t * 0.05); },
+    ripples: (u, v, t) => { const cx = 1.6 + 0.6 * S(t * 0.05), cy = 1 + 0.5 * S(t * 0.037 + 1);
+      const r = Math.hypot(u - cx, (v - cy) * 1.2) + 0.25 * S(u * 1.6 + t * 0.11) + 0.2 * S(v * 2.1 - t * 0.09);
+      return S(r * 4.2 - t * 0.22); },
+    marble: (u, v, t) => { const q1 = S(u * 2.1 + t * 0.2 + S(v * 2.7 - t * 0.13) * 1.4), q2 = S(v * 2.4 - t * 0.17 + q1 * 1.6);
+      return S((u + v) * 1.4 + 2.2 * q1 + 1.8 * q2 + t * 0.05); },
+    diagonal: (u, v, t) => { const q = S(u * 0.9 - v * 0.7 + t * 0.14) * 0.9 + S(v * 1.6 + t * 0.1) * 0.5;
+      return S((u + v * 1.35) * 2.4 + q * 1.4 - t * 0.12); },
+  };
+  function flowPaint(ctx, w, h, lut, t, img, shape) {
+    const d = img.data, s = 3.2 / Math.max(w, h), fn = FLOW_SHAPES[shape] || FLOW_SHAPES.ribbons;
     for (let y = 0; y < h; y++) {
       const v = y * s;
       for (let x = 0; x < w; x++) {
         const u = x * s;
-        const q1 = Math.sin(u * 1.3 + t * 0.21) + Math.sin(v * 1.7 - t * 0.16);
-        const q2 = Math.sin(v * 1.1 - u * 0.4 + t * 0.12 + q1 * 0.9);
-        let f = 0.5 + 0.5 * Math.sin((u * 0.8 + v * 0.55) * 1.7 + 1.5 * q1 + 1.1 * q2 + t * 0.07);
+        let f = 0.5 + 0.5 * fn(u, v, t);
         const i = Math.min(255, Math.max(0, f * 255 | 0)) * 3, o = (y * w + x) * 4;
         d[o] = lut[i]; d[o + 1] = lut[i + 1]; d[o + 2] = lut[i + 2]; d[o + 3] = 255;
       }
@@ -632,20 +650,22 @@
     const frame = (now) => {
       flow.raf = 0;
       if (!flow.look) return;
-      const w = Math.max(48, Math.round(innerWidth / 9)), h = Math.max(36, Math.round(innerHeight / 9));
+      const w = Math.max(40, Math.round(innerWidth / 11)), h = Math.max(30, Math.round(innerHeight / 11));
       if (flow.size !== w + "x" + h) { flow.size = w + "x" + h; cv.width = w; cv.height = h; flow.img = flow.ctx.createImageData(w, h); }
       if (now && flow.last) flow.t += Math.min(0.1, (now - flow.last) / 1000) / (state.bg.liveSpeed || 1);
       flow.last = now || 0;
-      flowPaint(flow.ctx, w, h, flow.lut, flow.t, flow.img);
+      flowPaint(flow.ctx, w, h, flow.lut, flow.t, flow.img, state.bg.flowShape);
       if (!reduce) flow.raf = requestAnimationFrame((n) => setTimeout(() => frame(n), 16));
     };
     cancelAnimationFrame(flow.raf); flow.last = 0; frame(0);
   }
   addEventListener("resize", () => { if (flow.look && !flow.raf) flowSet(flow.look); });
   function flowThumb(look) {
-    const c = document.createElement("canvas"); c.width = 96; c.height = 72;
-    const x = c.getContext("2d"); flowPaint(x, 96, 72, flowLUT(look), 60, x.createImageData(96, 72));
-    return c.toDataURL();
+    const c = document.createElement("canvas"); c.width = 40; c.height = 30;
+    const x = c.getContext("2d"); flowPaint(x, 40, 30, flowLUT(look), 60, x.createImageData(40, 30), state.bg.flowShape);
+    const o = document.createElement("canvas"); o.width = 120; o.height = 90;
+    const ox = o.getContext("2d"); ox.filter = "blur(3px)"; ox.drawImage(c, -8, -6, 136, 102);
+    return o.toDataURL();
   }
   function renderLiveList() {
     const list = $("#live-list"); if (!list) return;
@@ -1468,6 +1488,8 @@
     $("#bg-clear").onclick = () => { state.bg.type = "gradient"; save(); applyBackground(); };
     $("#bg-dim-range").oninput = (e) => { state.bg[state.bg.type === "live" ? "liveDim" : "dim"] = +e.target.value; root.style.setProperty("--dim", dimFor()); save(); };
     $("#live-speed").value = state.bg.liveSpeed || 1;
+    $("#flow-shape").value = state.bg.flowShape || "ribbons";
+    $("#flow-shape").onchange = (e) => { state.bg.flowShape = e.target.value; save(); renderLiveList(); };
     $("#live-speed").onchange = (e) => { state.bg.liveSpeed = +e.target.value; save(); root.style.setProperty("--live-speed", state.bg.liveSpeed); };
     $("#yt-volume").oninput = (e) => { state.bg.volume = +e.target.value; save(); if (ytPlayer?.setVolume) ytPlayer.setVolume(state.bg.volume); };
 
