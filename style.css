@@ -1491,3 +1491,15 @@ body.live-clock .modes, body.live-clock .task, body.live-clock .controls, body.l
 @keyframes card-flap { 0% { transform: rotateX(78deg); opacity: .35; } 60% { transform: rotateX(-8deg); opacity: 1; } 100% { transform: rotateX(0); } }
 @keyframes card-shade { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .style-card .time .cell.flap .d, .style-card .time .cell.flap::before { animation: none; } }
+
+/* ---- Flowing waves backgrounds (canvas field, softened) ---- */
+.bg-live .flow-canvas { position: absolute; inset: -4%; width: 108%; height: 108%; filter: blur(10px) saturate(1.08); }
+.bg-live.flow .live-swirl { display: none; }
+
+/* ---- To-do picker scrolls inside the screen ---- */
+.task-menu { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+/* ---- Mode bar: a deep shade of the theme instead of plain black ---- */
+.modes, body.light .modes {
+  background: color-mix(in srgb, var(--accent) 24%, #0a0a0c) !important;
+  border-color: color-mix(in srgb, var(--accent) 34%, rgba(255,255,255,.06)) !important; }
