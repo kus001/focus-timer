@@ -1503,3 +1503,21 @@ body.live-clock .modes, body.live-clock .task, body.live-clock .controls, body.l
 .modes, body.light .modes {
   background: color-mix(in srgb, var(--accent) 24%, #0a0a0c) !important;
   border-color: color-mix(in srgb, var(--accent) 34%, rgba(255,255,255,.06)) !important; }
+
+/* ---- Performance: don't animate layers nobody can see ---- */
+.bg-live:not(.on) .live-swirl, .bg-live.flow .live-swirl { animation-play-state: paused; }
+body.live-bg .bg-gradient { animation-play-state: paused; }
+
+/* Waves softened on the canvas itself: the full-screen CSS blur is only the fallback */
+.bg-live .flow-canvas.soft { filter: none; }
+.bg-live .flow-canvas.blobs { filter: none; inset: 0; width: 100%; height: 100%; }
+.pbar { contain: layout size style; }
+
+/* ---- Light effects (slow devices, or chosen in Settings > Extras): same look, cheaper to draw ---- */
+body.lite *, body.lite *::before, body.lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.lite .bg-grain { display: none; }
+body.lite .bg-gradient { animation: none; }
+body.lite .panel, body.lite .sheet, body.lite .mixer, body.lite .task-menu, body.lite .toast { background: color-mix(in srgb, var(--bg1) 94%, #000) !important; }
+body.lite .widget, body.lite .music { background: color-mix(in srgb, var(--bg1) 72%, transparent) !important; }
+body.lite.light .panel, body.lite.light .sheet, body.lite.light .mixer, body.lite.light .task-menu, body.lite.light .toast { background: color-mix(in srgb, var(--bg1) 92%, #fff) !important; }
+body.lite .overlay { background: rgba(0,0,0,.6) !important; }
