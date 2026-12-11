@@ -581,15 +581,47 @@
     el.classList.toggle("on", !!on);
     root.style.setProperty("--live-speed", state.bg.liveSpeed || 1);
     if (!on) { if (flow.look) flowSet(null); liveShown = ""; return; }
-    const mode = nativeMode(state.theme), sig = state.bg.live + mode;
+    const lite = document.body.classList.contains("lite");
+    const mode = nativeMode(state.theme), sig = state.bg.live + mode + lite;
     if (sig === liveShown) return;
     liveShown = sig;
     const look = liveLook(state.bg.live, mode);
     el.style.setProperty("--live-base", look.base);
-    const isFlow = !!LIVE[state.bg.live].flow;
-    el.classList.toggle("flow", isFlow);
-    $(".live-swirl", el).innerHTML = isFlow ? "" : liveLayers(look);
-    flowSet(isFlow ? look : null);
+    const isFlow = !!LIVE[state.bg.live].flow, onCanvas = isFlow || lite;
+    el.classList.toggle("flow", onCanvas);
+    $(".live-swirl", el).innerHTML = onCanvas ? "" : liveLayers(look);
+    flowSet(onCanvas ? look : null, isFlow ? "waves" : "blobs", mode === "light");
+  }
+  window.refreshLiveBg = () => { liveShown = ""; renderLive(); };
+
+  // Melting blobs on a small canvas: same colors, spots and paths as the CSS version (light effects mode).
+  const BLOB_PATHS = [ // seconds, then [x vmax, y vmax, scaleX, scaleY] at 0%, 50%, 100% (played back and forth)
+    [26, [0, 0, 1, 1], [14, 9, 1.2, .9], [22, -6, .9, 1.15]],
+    [31, [0, 0, 1, 1], [-18, 12, .85, 1.1], [-8, 24, 1.2, 1.2]],
+    [23, [0, 0, 1.1, 1.1], [-12, -16, .9, 1.2], [10, -20, 1.25, .95]],
+    [35, [0, 0, .95, .95], [20, -10, 1.15, .9], [6, -22, 1.05, 1.05]],
+    [19, [0, 0, 1, 1], [10, 14, 1.3, 1], [-14, 6, .8, 1.1]],
+  ];
+  const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  function paintBlobs(ctx, w, h, look, t, light) {
+    const vmax = Math.max(w, h) / 100, ease = (f) => f * f * (3 - 2 * f);
+    ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = look.base; ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = light ? "multiply" : "screen";
+    const rot = (t / 140) * Math.PI * 2, cs = Math.cos(rot), sn = Math.sin(rot), cx = w / 2, cy = h / 2;
+    look.blobs.forEach((c, i) => {
+      const [dur, k0, k1, k2] = BLOB_PATHS[i], [px, py, ps] = LIVE_SPOTS[i];
+      let u = (t % (dur * 2)) / dur; if (u > 1) u = 2 - u;
+      const [a, b, f] = u < .5 ? [k0, k1, ease(u * 2)] : [k1, k2, ease(u * 2 - 1)];
+      const k = a.map((v, j) => v + (b[j] - v) * f);
+      const lx = -0.25 * w + (px / 100) * 1.5 * w + k[0] * vmax - cx, ly = -0.25 * h + (py / 100) * 1.5 * h + k[1] * vmax - cy;
+      const x = cx + lx * cs - ly * sn, y = cy + lx * sn + ly * cs;
+      const R = (ps * vmax / 2) * Math.SQRT2;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(k[2], k[3]);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R * .7);
+      g.addColorStop(0, rgba(c, 1)); g.addColorStop(.3 / .7, rgba(c, .6)); g.addColorStop(.52 / .7, rgba(c, .18)); g.addColorStop(1, rgba(c, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * .7, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    });
+    ctx.globalCompositeOperation = "source-over";
   }
 
   // ---- Flowing waves: a small canvas field (domain-warped bands), upscaled smooth ----
@@ -631,22 +663,34 @@
     ctx.putImageData(img, 0, 0);
   }
   const flow = { look: null, lut: null, raf: 0, last: 0, t: 40 + Math.random() * 200 };
-  function flowSet(look) {
-    flow.look = look; flow.lut = look && flowLUT(look);
+  const canvasFilter = (() => { const c = document.createElement("canvas").getContext("2d"); c.filter = "blur(1px)"; return c.filter === "blur(1px)"; })();
+  function flowSet(look, kind = flow.kind, light = flow.light) {
+    flow.look = look; flow.kind = kind; flow.light = light; flow.lut = look && kind === "waves" && flowLUT(look);
     let cv = $("#bg-live canvas");
     if (!look) { cancelAnimationFrame(flow.raf); flow.raf = 0; if (cv) cv.remove(); return; }
     if (!cv) { cv = document.createElement("canvas"); cv.className = "flow-canvas"; $("#bg-live").appendChild(cv); }
     flow.cv = cv; flow.ctx = cv.getContext("2d"); flow.size = "";
+    cv.classList.toggle("soft", kind === "waves" && canvasFilter);
+    cv.classList.toggle("blobs", kind === "blobs");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const frame = (now) => {
       flow.raf = 0;
       if (!flow.look) return;
-      const w = Math.max(40, Math.round(innerWidth / 11)), h = Math.max(30, Math.round(innerHeight / 11));
-      if (flow.size !== w + "x" + h) { flow.size = w + "x" + h; cv.width = w; cv.height = h; flow.img = flow.ctx.createImageData(w, h); }
+      const div = kind === "blobs" ? 8 : 11;
+      const w = Math.max(40, Math.round(innerWidth / div)), h = Math.max(30, Math.round(innerHeight / div));
+      if (flow.size !== w + "x" + h) {
+        flow.size = w + "x" + h; cv.width = w; cv.height = h;
+        if (kind === "waves") { flow.raw = flow.raw || document.createElement("canvas"); flow.raw.width = w; flow.raw.height = h; flow.rctx = flow.raw.getContext("2d"); flow.img = flow.rctx.createImageData(w, h); }
+      }
       if (now && flow.last) flow.t += Math.min(0.1, (now - flow.last) / 1000) / (state.bg.liveSpeed || 1);
       flow.last = now || 0;
-      flowPaint(flow.ctx, w, h, flow.lut, flow.t, flow.img, state.bg.flowShape);
-      if (!reduce) flow.raf = requestAnimationFrame((n) => setTimeout(() => frame(n), 16));
+      if (kind === "blobs") paintBlobs(flow.ctx, w, h, look, flow.t, light);
+      else if (canvasFilter) {
+        flowPaint(flow.rctx, w, h, flow.lut, flow.t, flow.img, state.bg.flowShape);
+        const m = 3; flow.ctx.filter = "blur(2.2px) saturate(1.1)"; flow.ctx.drawImage(flow.raw, -m, -m, w + 2 * m, h + 2 * m); flow.ctx.filter = "none";
+      } else flowPaint(flow.ctx, w, h, flow.lut, flow.t, flow.img, state.bg.flowShape);
+      const lite = document.body.classList.contains("lite");
+      if (!reduce) flow.raf = requestAnimationFrame((n) => setTimeout(() => frame(n), lite ? 60 : 34));
     };
     cancelAnimationFrame(flow.raf); flow.last = 0; frame(0);
   }
@@ -658,8 +702,11 @@
     const ox = o.getContext("2d"); ox.filter = "blur(3px)"; ox.drawImage(c, -8, -6, 136, 102);
     return o.toDataURL();
   }
+  const thumbCache = new Map();
   function renderLiveList() {
     const list = $("#live-list"); if (!list) return;
+    if (!$("#panel").classList.contains("open")) { list.dataset.stale = "1"; return; } // built when Settings opens
+    delete list.dataset.stale;
     const flowList = $("#flow-list");
     const mode = nativeMode(state.theme);
     list.innerHTML = ""; if (flowList) flowList.innerHTML = "";
@@ -668,7 +715,11 @@
       const b = document.createElement("button");
       b.className = "live-tile"; b.title = L.name;
       b.classList.toggle("active", state.bg.type === "live" && state.bg.live === key);
-      if (L.flow) { b.style.background = `url(${flowThumb(look)}) center / cover`; }
+      if (L.flow) {
+        const tk = key + "|" + mode + "|" + (state.bg.flowShape || "ribbons");
+        if (!thumbCache.has(tk)) thumbCache.set(tk, flowThumb(look));
+        b.style.background = `url(${thumbCache.get(tk)}) center / cover`;
+      }
       else b.style.background = look.blobs.map((c, i) => `radial-gradient(circle at ${LIVE_SPOTS[i][0]}% ${LIVE_SPOTS[i][1]}%, ${c} 0%, transparent ${i === 4 ? 45 : 62}%)`).join(",") + "," + look.base;
       b.style.color = look.ui.text;
       const span = document.createElement("span"); span.textContent = L.name; b.appendChild(span);
@@ -927,10 +978,21 @@
   function bindLiveClock() {
     const sel = $("#live-tz");
     if (sel) {
-      const all = (Intl.supportedValuesOf?.("timeZone") || TZ_POPULAR).filter((z) => !TZ_POPULAR.includes(z));
       const opt = (z) => `<option value="${z}">${cityOf(z)} (${offsetOf(z)})</option>`;
-      sel.innerHTML = `<option value="">Local time (${cityOf(localTz())})</option><optgroup label="Popular">${TZ_POPULAR.map(opt).join("")}</optgroup><optgroup label="All time zones">${all.map((z) => `<option value="${z}">${z.replace(/_/g, " ")} (${offsetOf(z)})</option>`).join("")}</optgroup>`;
-      sel.value = state.clock.tz && validTz(state.clock.tz) ? state.clock.tz : "";
+      const full = (z) => `<option value="${z}">${z.replace(/_/g, " ")} (${offsetOf(z)})</option>`;
+      const saved = state.clock.tz && validTz(state.clock.tz) ? state.clock.tz : "";
+      const extra = saved && !TZ_POPULAR.includes(saved) ? saved : "";
+      sel.innerHTML = `<option value="">Local time (${cityOf(localTz())})</option><optgroup label="Popular">${TZ_POPULAR.map(opt).join("")}</optgroup><optgroup label="All time zones">${extra ? full(extra) : ""}</optgroup>`;
+      sel.value = saved;
+      let filled = false;
+      const fill = () => {
+        if (filled) return; filled = true;
+        const all = (Intl.supportedValuesOf?.("timeZone") || TZ_POPULAR).filter((z) => !TZ_POPULAR.includes(z));
+        const v = sel.value;
+        sel.lastElementChild.innerHTML = (extra && !all.includes(extra) ? full(extra) : "") + all.map(full).join("");
+        sel.value = v;
+      };
+      for (const ev of ["pointerdown", "focus", "keydown"]) sel.addEventListener(ev, fill);
       sel.onchange = () => { state.clock.tz = sel.value; save(); renderClock(); };
     }
     const h = $("#live-24");
@@ -1070,7 +1132,7 @@
 
   function bindPillDrag() {
     const nav = navEl();
-    if (canRefract) { buildRefraction(); nav.classList.add("refract"); }
+    if (canRefract) { (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => { buildRefraction(); nav.classList.add("refract"); }, { timeout: 2500 }); }
     $("#lens").innerHTML = modeBtns().map((b) => `<span>${b.textContent}</span>`).join("");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // spring state (all in px inside the bar)
@@ -1393,6 +1455,7 @@
     const p = $("#panel");
     p.classList.toggle("open", open ?? !p.classList.contains("open"));
     p.setAttribute("aria-hidden", !p.classList.contains("open"));
+    if (p.classList.contains("open") && $("#live-list")?.dataset.stale) renderLiveList();
     renderControls();
   }
 
@@ -1602,6 +1665,40 @@
   renderPresets();
   bindThemeInputs();
   bindUI();
+  (function effectsMode() {
+    const KEY = "focus-timer:effects", sel = $("#ui-effects");
+    let auto = false;
+    const apply = (lite) => {
+      if (document.body.classList.contains("lite") === lite) return;
+      document.body.classList.toggle("lite", lite);
+      window.refreshLiveBg?.();
+    };
+    function sample() {
+      // a slow device can't keep the screen smooth: count frames for 2 seconds while the page is visible
+      if (!auto || document.hidden || document.body.classList.contains("lite")) return;
+      let n = 0; const t0 = performance.now();
+      const f = (t) => {
+        if (document.hidden) return;
+        n++;
+        if (t - t0 < 2000) return requestAnimationFrame(f);
+        if (n / ((t - t0) / 1000) < 40) apply(true);
+      };
+      requestAnimationFrame(f);
+    }
+    function set(v) {
+      auto = v === "auto";
+      if (v === "full") apply(false);
+      else if (v === "lite") apply(true);
+      else {
+        const weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
+        apply(!!weak);
+        setTimeout(sample, 2500); setTimeout(sample, 30000);
+      }
+    }
+    const v = localStorage.getItem(KEY) || "auto";
+    if (sel) { sel.value = v; sel.onchange = () => { localStorage.setItem(KEY, sel.value); set(sel.value); }; }
+    set(v);
+  })();
 
   // Theme link in the URL (#theme=...) or ?yt=<link>
   const hashMatch = location.hash.match(/#theme=([\w-]+)/);
