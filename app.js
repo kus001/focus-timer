@@ -581,7 +581,7 @@
     el.classList.toggle("on", !!on);
     root.style.setProperty("--live-speed", state.bg.liveSpeed || 1);
     if (!on) { if (flow.look) flowSet(null); liveShown = ""; return; }
-    const lite = document.body.classList.contains("lite");
+    const lite = document.body.classList.contains("lite-bg"); // only when "Simpler backgrounds" is chosen
     const mode = nativeMode(state.theme), sig = state.bg.live + mode + lite;
     if (sig === liveShown) return;
     liveShown = sig;
@@ -1668,10 +1668,9 @@
   (function effectsMode() {
     const KEY = "focus-timer:effects", sel = $("#ui-effects");
     let auto = false;
-    const apply = (lite) => {
-      if (document.body.classList.contains("lite") === lite) return;
+    const apply = (lite, bg = false) => {
       document.body.classList.toggle("lite", lite);
-      window.refreshLiveBg?.();
+      if (document.body.classList.contains("lite-bg") !== bg) { document.body.classList.toggle("lite-bg", bg); window.refreshLiveBg?.(); }
     };
     function sample() {
       // a slow device can't keep the screen smooth: count frames for 2 seconds while the page is visible
@@ -1688,7 +1687,7 @@
     function set(v) {
       auto = v === "auto";
       if (v === "full") apply(false);
-      else if (v === "lite") apply(true);
+      else if (v === "lite") apply(true, true);
       else {
         const weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
         apply(!!weak);
