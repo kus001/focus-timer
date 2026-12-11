@@ -535,7 +535,7 @@
       for (const [, v] of entries) if (v.startsWith("{") || v.startsWith("[")) JSON.parse(v);
       pending = entries;
       const when = j.exported ? new Date(j.exported).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "an unknown date";
-      $("#backup-msg").textContent = `This backup is from ${when}. Importing it replaces your current settings, to-dos and stats on this browser.`;
+      $("#backup-msg").textContent = `This backup is from ${when}. Merge adds its sessions, stats, to-dos and saved themes to what's here and keeps this browser's settings. Replace swaps everything here for the backup.`;
       $("#backup-confirm").hidden = false; status("");
     } catch { pending = null; $("#backup-confirm").hidden = true; status("That file isn't a focus timer backup.", "err"); }
   };
@@ -554,6 +554,78 @@
     };
   }
   $("#backup-no").onclick = () => { pending = null; $("#backup-confirm").hidden = true; };
+  // Merge: combine two devices. History (sessions, day totals, to-dos, themes, custom quotes) is joined
+  // without duplicates; settings and theme stay as they are on this browser.
+  function mergeBackup(entries) {
+    const inc = Object.fromEntries(entries);
+    const parse = (v) => { try { return JSON.parse(v); } catch { return null; } };
+    const here = (k) => parse(localStorage.getItem(k));
+    const put = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const added = { sessions: 0, todos: 0, themes: 0 };
+
+    // sessions: same start time + length + task = same session
+    const S = PREFIX + "stats:v1", a = here(S) || {}, b = parse(inc[S] || "null") || {};
+    const sig = (e) => `${e.t}|${e.min}|${e.task || ""}`;
+    const log = [...(a.log || [])], seen = new Set(log.map(sig));
+    for (const e of b.log || []) if (e && e.t && !seen.has(sig(e))) { seen.add(sig(e)); log.push(e); added.sessions++; }
+    log.sort((x, y) => x.t - y.t);
+    if (a.log || b.log) put(S, { ...b, ...a, log, abandoned: Math.max(a.abandoned || 0, b.abandoned || 0) });
+
+    // to-dos by id (or same text when both are still open); day totals rebuilt from the joined sessions
+    const W = PREFIX + "widgets:v1", wa = here(W), wb = parse(inc[W] || "null");
+    if (wa || wb) {
+      const A = wa || {}, B = wb || {};
+      const todos = (A.todos || []).map((t) => ({ ...t }));
+      const byId = new Map(todos.map((t) => [t.id, t]));
+      const norm = (s) => (s || "").trim().toLowerCase();
+      for (const t of B.todos || []) {
+        const m = byId.get(t.id) || todos.find((x) => !x.done && !t.done && norm(x.text) === norm(t.text));
+        if (m) { m.done = m.done || t.done; m.sessions = Math.max(m.sessions || 0, t.sessions || 0) || m.sessions; m.mins = Math.max(m.mins || 0, t.mins || 0) || m.mins; m.date = m.date || t.date; m.subject = m.subject || t.subject; }
+        else { todos.push({ ...t }); byId.set(t.id, t); added.todos++; }
+      }
+      const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+      const fromLog = {};
+      for (const e of log) fromLog[day(e.t)] = (fromLog[day(e.t)] || 0) + (e.min || 0);
+      const focusLog = {};
+      for (const d of new Set([...Object.keys(A.focusLog || {}), ...Object.keys(B.focusLog || {}), ...Object.keys(fromLog)]))
+        focusLog[d] = Math.max((A.focusLog || {})[d] || 0, (B.focusLog || {})[d] || 0, fromLog[d] || 0);
+      put(W, { ...B, ...A, todos, focusLog });
+    }
+
+    // saved themes
+    const T = PREFIX + "themes:v1", ta = here(T), tb = parse(inc[T] || "null");
+    if (Array.isArray(tb)) {
+      const lib = Array.isArray(ta) ? [...ta] : [];
+      const ids = new Set(lib.map((x) => x.id)), looks = new Set(lib.map((x) => JSON.stringify(x.p)));
+      for (const x of tb) if (x && !ids.has(x.id) && !looks.has(JSON.stringify(x.p))) { lib.push(x); added.themes++; }
+      put(T, lib);
+    }
+
+    // custom quotes: keep both lists, no repeats
+    const X = PREFIX + "extras:v1", xa = here(X), xb = parse(inc[X] || "null");
+    if (xa && xb && xb.custom) {
+      const lines = [...new Set([...(xa.custom || "").split("\n"), ...xb.custom.split("\n")].map((l) => l.trim()).filter(Boolean))];
+      put(X, { ...xa, custom: lines.join("\n") });
+    }
+
+    // anything this browser doesn't have yet (music, sounds, logo...) comes from the backup; the rest stays
+    for (const [k, v] of entries) if (localStorage.getItem(k) == null) localStorage.setItem(k, v);
+    return added;
+  }
+  $("#backup-merge").onclick = () => {
+    if (!pending) return;
+    const n = mergeBackup(pending);
+    sessionStorage.setItem("focus-timer:merged", JSON.stringify(n));
+    location.reload();
+  };
+  try {
+    const n = JSON.parse(sessionStorage.getItem("focus-timer:merged") || "null");
+    if (n) {
+      sessionStorage.removeItem("focus-timer:merged");
+      const parts = [`${n.sessions} session${n.sessions === 1 ? "" : "s"}`, `${n.todos} to-do${n.todos === 1 ? "" : "s"}`]; if (n.themes) parts.push(`${n.themes} theme${n.themes === 1 ? "" : "s"}`);
+      setTimeout(() => window.toast?.(`Merged: added ${parts.join(", ")}.`), 600);
+    }
+  } catch {}
   $("#backup-yes").onclick = () => {
     if (!pending) return;
     const old = [];
