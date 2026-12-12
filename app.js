@@ -586,7 +586,7 @@
   }
   // ---- Background motion, driven from here instead of CSS ----
   // Same paths, timing curves and durations as the CSS keyframes, but the screen is only updated
-  // 24 times a second (live blobs) and 4 times a second (the slow background zoom). Everything frosted
+  // 20 times a second (live blobs) and 4 times a second (the slow background zoom). Everything frosted
   // on top has to be re-blurred whenever the background moves, so this is most of the app's drawing work.
   const BLOB_KF = [ // seconds at speed 1, then [x vmax, y vmax, scaleX, scaleY] at 0%, 50%, 100%; played back and forth
     [26, [0, 0, 1, 1], [14, 9, 1.2, .9], [22, -6, .9, 1.15]],
@@ -606,11 +606,14 @@
   const pingPong = (time, dur) => { let u = (time % (dur * 2)) / dur; return u > 1 ? 2 - u : u; };
   const motion = { t0: performance.now(), blobTimer: 0, zoomTimer: 0, reduce: matchMedia("(prefers-reduced-motion: reduce)").matches };
   document.body.classList.add("js-motion");
-  function blobFrame() {
+  // Locked to the screen's refresh: a new position every 3rd frame on a 60Hz screen (20 a second),
+  // always evenly spaced, so the motion never stutters.
+  function blobFrame(now) {
     motion.blobTimer = 0;
     const el = $("#bg-live");
     if (!el.classList.contains("on") || motion.reduce) return;
-    if (!document.hidden) {
+    if (now - (motion.lastBlob || 0) >= 1000 / 20 - 4) {
+      motion.lastBlob = now;
       const sec = (performance.now() - motion.t0) / 1000, sp = state.bg.liveSpeed || 1;
       const swirl = $(".live-swirl", el);
       swirl.style.transform = `rotate(${((sec / (140 * sp)) % 1) * 360}deg)`;
@@ -622,7 +625,7 @@
         b.style.transform = `translate(${k[0].toFixed(3)}vmax, ${k[1].toFixed(3)}vmax) scale(${k[2].toFixed(4)}, ${k[3].toFixed(4)})`;
       });
     }
-    motion.blobTimer = setTimeout(blobFrame, 1000 / 24);
+    motion.blobTimer = requestAnimationFrame(blobFrame);
   }
   function zoomFrame() {
     motion.zoomTimer = 0;
@@ -634,7 +637,7 @@
     motion.zoomTimer = setTimeout(zoomFrame, 250);
   }
   function startMotion() {
-    if (!motion.blobTimer) blobFrame();
+    if (!motion.blobTimer) { motion.lastBlob = 0; motion.blobTimer = requestAnimationFrame(blobFrame); }
     if (!motion.zoomTimer) zoomFrame();
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) startMotion(); });
