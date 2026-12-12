@@ -93,12 +93,6 @@
     glacier: { name: "Glacier",       base: "#07121e", blobs: ["#8fd0d3", "#3f78a0", "#d8f3f5", "#5fa8d3", "#1d3557"], accent: "#c7e8f5", text: "#f0f9ff" },
     peach:   { name: "Peach",         base: "#1c0f0a", blobs: ["#ffa48f", "#e5898d", "#ffcdb2", "#f4845f", "#6d597a"], accent: "#ffc4ae", text: "#fff5f0" },
   };
-  // Wave versions of every classic live gradient: same colors and theme, flowing ribbons.
-  for (const [k, L] of Object.entries({ ...LIVE })) {
-    if (L.flow) continue;
-    const b = L.blobs;
-    LIVE["w-" + k] = { flow: true, name: L.name, base: L.base, blobs: [b[0], shade(L.accent, .88, .7), b[2], b[1], b[4]], accent: L.accent, text: L.text };
-  }
   // Light mode versions are derived: pastel fields over a pale base, deep text in the same hue.
   function liveLook(key, mode) {
     const L = LIVE[key];
@@ -111,7 +105,7 @@
     theme: { preset: "graphite", accent: THEMES.graphite.accent, text: THEMES.graphite.text, bg1: THEMES.graphite.bg1, bg2: THEMES.graphite.bg2, font: THEMES.graphite.font, blur: 14 },
     clock: { style: "digital", size: 100, seconds: true, progress: true, font: "", weight: "", color: "", colorCustom: "#ffffff", spacing: 0, live: false, tz: "", h24: null,
       bar: { style: "line", position: "under", thickness: 4, width: 100, color: "accent", custom: "#ffffff", track: 20, direction: "fill" } },
-    bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true, live: "aurora", liveDim: 12, liveSpeed: 1, flowShape: "ribbons" },
+    bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true, live: "aurora", liveDim: 12, liveSpeed: 1 },
     scenes: DEFAULT_SCENES,
     durations: { focus: 25, short: 5, long: 15, interval: 4 },
     behavior: { autoStart: false, chime: true, notify: false, strict: false, strictNudge: true, sound: "chime", volume: 70, warn: false, title: true },
@@ -575,156 +569,35 @@
   }
   let liveShown = "";
   function renderLive() {
-    if (state.bg.type === "live" && !LIVE[state.bg.live]) state.bg.live = "w-aurora"; // removed wave presets
+    if (state.bg.type === "live" && !LIVE[state.bg.live]) state.bg.live = LIVE[String(state.bg.live).replace(/^w-/, "")] ? String(state.bg.live).replace(/^w-/, "") : "aurora"; // wave backgrounds were removed
     const el = $("#bg-live"), on = state.bg.type === "live" && LIVE[state.bg.live];
     document.body.classList.toggle("live-bg", !!on);
     el.classList.toggle("on", !!on);
     root.style.setProperty("--live-speed", state.bg.liveSpeed || 1);
-    if (!on) { if (flow.look) flowSet(null); liveShown = ""; return; }
-    const lite = document.body.classList.contains("lite-bg"); // only when "Simpler backgrounds" is chosen
-    const mode = nativeMode(state.theme), sig = state.bg.live + mode + lite;
+    if (!on) return;
+    const mode = nativeMode(state.theme), sig = state.bg.live + mode;
     if (sig === liveShown) return;
     liveShown = sig;
     const look = liveLook(state.bg.live, mode);
     el.style.setProperty("--live-base", look.base);
-    const isFlow = !!LIVE[state.bg.live].flow, onCanvas = isFlow || lite;
-    el.classList.toggle("flow", onCanvas);
-    $(".live-swirl", el).innerHTML = onCanvas ? "" : liveLayers(look);
-    flowSet(onCanvas ? look : null, isFlow ? "waves" : "blobs", mode === "light");
+    $(".live-swirl", el).innerHTML = liveLayers(look);
   }
-  window.refreshLiveBg = () => { liveShown = ""; renderLive(); };
-
-  // Melting blobs on a small canvas: same colors, spots and paths as the CSS version (light effects mode).
-  const BLOB_PATHS = [ // seconds, then [x vmax, y vmax, scaleX, scaleY] at 0%, 50%, 100% (played back and forth)
-    [26, [0, 0, 1, 1], [14, 9, 1.2, .9], [22, -6, .9, 1.15]],
-    [31, [0, 0, 1, 1], [-18, 12, .85, 1.1], [-8, 24, 1.2, 1.2]],
-    [23, [0, 0, 1.1, 1.1], [-12, -16, .9, 1.2], [10, -20, 1.25, .95]],
-    [35, [0, 0, .95, .95], [20, -10, 1.15, .9], [6, -22, 1.05, 1.05]],
-    [19, [0, 0, 1, 1], [10, 14, 1.3, 1], [-14, 6, .8, 1.1]],
-  ];
-  const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
-  function paintBlobs(ctx, w, h, look, t, light) {
-    const vmax = Math.max(w, h) / 100, ease = (f) => f * f * (3 - 2 * f);
-    ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = look.base; ctx.fillRect(0, 0, w, h);
-    ctx.globalCompositeOperation = light ? "multiply" : "screen";
-    const rot = (t / 140) * Math.PI * 2, cs = Math.cos(rot), sn = Math.sin(rot), cx = w / 2, cy = h / 2;
-    look.blobs.forEach((c, i) => {
-      const [dur, k0, k1, k2] = BLOB_PATHS[i], [px, py, ps] = LIVE_SPOTS[i];
-      let u = (t % (dur * 2)) / dur; if (u > 1) u = 2 - u;
-      const [a, b, f] = u < .5 ? [k0, k1, ease(u * 2)] : [k1, k2, ease(u * 2 - 1)];
-      const k = a.map((v, j) => v + (b[j] - v) * f);
-      const lx = -0.25 * w + (px / 100) * 1.5 * w + k[0] * vmax - cx, ly = -0.25 * h + (py / 100) * 1.5 * h + k[1] * vmax - cy;
-      const x = cx + lx * cs - ly * sn, y = cy + lx * sn + ly * cs;
-      const R = (ps * vmax / 2) * Math.SQRT2;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(k[2], k[3]);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R * .7);
-      g.addColorStop(0, rgba(c, 1)); g.addColorStop(.3 / .7, rgba(c, .6)); g.addColorStop(.52 / .7, rgba(c, .18)); g.addColorStop(1, rgba(c, 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * .7, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    });
-    ctx.globalCompositeOperation = "source-over";
-  }
-
-  // ---- Flowing waves: a small canvas field (domain-warped bands), upscaled smooth ----
-  function flowLUT(look) {
-    const b = look.blobs, stops = [look.base, b[4], b[0], b[1], b[2], b[4], look.base, b[3], b[0], look.base];
-    const rgb = stops.map((h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; });
-    const lut = new Uint8ClampedArray(256 * 3), seg = rgb.length - 1;
-    for (let i = 0; i < 256; i++) {
-      const p = (i / 255) * seg, k = Math.min(seg - 1, Math.floor(p)), f = p - k, e = f * f * (3 - 2 * f);
-      for (let c = 0; c < 3; c++) lut[i * 3 + c] = rgb[k][c] + (rgb[k + 1][c] - rgb[k][c]) * e;
-    }
-    return lut;
-  }
-  const S = Math.sin;
-  const FLOW_SHAPES = {
-    ribbons: (u, v, t) => { const q1 = S(u * 1.3 + t * 0.21) + S(v * 1.7 - t * 0.16), q2 = S(v * 1.1 - u * 0.4 + t * 0.12 + q1 * 0.9);
-      return S((u * 0.8 + v * 0.55) * 1.7 + 1.5 * q1 + 1.1 * q2 + t * 0.07); },
-    folds: (u, v, t) => { u *= 0.55; v *= 0.55; t *= 0.7; const q1 = S(u * 1.1 + t * 0.18) + S(v * 1.3 - t * 0.12), q2 = S(v * 0.9 + u * 0.5 + t * 0.09 + q1);
-      return S((u * 0.6 + v * 0.9) * 1.6 + 1.3 * q1 + 0.9 * q2 + t * 0.05); },
-    ripples: (u, v, t) => { const cx = 1.6 + 0.6 * S(t * 0.05), cy = 1 + 0.5 * S(t * 0.037 + 1);
-      const r = Math.hypot(u - cx, (v - cy) * 1.2) + 0.25 * S(u * 1.6 + t * 0.11) + 0.2 * S(v * 2.1 - t * 0.09);
-      return S(r * 4.2 - t * 0.22); },
-    marble: (u, v, t) => { const q1 = S(u * 2.1 + t * 0.2 + S(v * 2.7 - t * 0.13) * 1.4), q2 = S(v * 2.4 - t * 0.17 + q1 * 1.6);
-      return S((u + v) * 1.4 + 2.2 * q1 + 1.8 * q2 + t * 0.05); },
-    diagonal: (u, v, t) => { const q = S(u * 0.9 - v * 0.7 + t * 0.14) * 0.9 + S(v * 1.6 + t * 0.1) * 0.5;
-      return S((u + v * 1.35) * 2.4 + q * 1.4 - t * 0.12); },
-  };
-  function flowPaint(ctx, w, h, lut, t, img, shape) {
-    const d = img.data, s = 3.2 / Math.max(w, h), fn = FLOW_SHAPES[shape] || FLOW_SHAPES.ribbons;
-    for (let y = 0; y < h; y++) {
-      const v = y * s;
-      for (let x = 0; x < w; x++) {
-        const u = x * s;
-        let f = 0.5 + 0.5 * fn(u, v, t);
-        const i = Math.min(255, Math.max(0, f * 255 | 0)) * 3, o = (y * w + x) * 4;
-        d[o] = lut[i]; d[o + 1] = lut[i + 1]; d[o + 2] = lut[i + 2]; d[o + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-  }
-  const flow = { look: null, lut: null, raf: 0, last: 0, t: 40 + Math.random() * 200 };
-  const canvasFilter = (() => { const c = document.createElement("canvas").getContext("2d"); c.filter = "blur(1px)"; return c.filter === "blur(1px)"; })();
-  function flowSet(look, kind = flow.kind, light = flow.light) {
-    flow.look = look; flow.kind = kind; flow.light = light; flow.lut = look && kind === "waves" && flowLUT(look);
-    let cv = $("#bg-live canvas");
-    if (!look) { cancelAnimationFrame(flow.raf); flow.raf = 0; if (cv) cv.remove(); return; }
-    if (!cv) { cv = document.createElement("canvas"); cv.className = "flow-canvas"; $("#bg-live").appendChild(cv); }
-    flow.cv = cv; flow.ctx = cv.getContext("2d"); flow.size = "";
-    cv.classList.toggle("soft", kind === "waves" && canvasFilter);
-    cv.classList.toggle("blobs", kind === "blobs");
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const frame = (now) => {
-      flow.raf = 0;
-      if (!flow.look) return;
-      const div = kind === "blobs" ? 8 : 11;
-      const w = Math.max(40, Math.round(innerWidth / div)), h = Math.max(30, Math.round(innerHeight / div));
-      if (flow.size !== w + "x" + h) {
-        flow.size = w + "x" + h; cv.width = w; cv.height = h;
-        if (kind === "waves") { flow.raw = flow.raw || document.createElement("canvas"); flow.raw.width = w; flow.raw.height = h; flow.rctx = flow.raw.getContext("2d"); flow.img = flow.rctx.createImageData(w, h); }
-      }
-      if (now && flow.last) flow.t += Math.min(0.1, (now - flow.last) / 1000) / (state.bg.liveSpeed || 1);
-      flow.last = now || 0;
-      if (kind === "blobs") paintBlobs(flow.ctx, w, h, look, flow.t, light);
-      else if (canvasFilter) {
-        flowPaint(flow.rctx, w, h, flow.lut, flow.t, flow.img, state.bg.flowShape);
-        const m = 3; flow.ctx.filter = "blur(2.2px) saturate(1.1)"; flow.ctx.drawImage(flow.raw, -m, -m, w + 2 * m, h + 2 * m); flow.ctx.filter = "none";
-      } else flowPaint(flow.ctx, w, h, flow.lut, flow.t, flow.img, state.bg.flowShape);
-      const lite = document.body.classList.contains("lite");
-      if (!reduce) flow.raf = requestAnimationFrame((n) => setTimeout(() => frame(n), lite ? 60 : 34));
-    };
-    cancelAnimationFrame(flow.raf); flow.last = 0; frame(0);
-  }
-  addEventListener("resize", () => { if (flow.look && !flow.raf) flowSet(flow.look); });
-  function flowThumb(look) {
-    const c = document.createElement("canvas"); c.width = 40; c.height = 30;
-    const x = c.getContext("2d"); flowPaint(x, 40, 30, flowLUT(look), 60, x.createImageData(40, 30), state.bg.flowShape);
-    const o = document.createElement("canvas"); o.width = 120; o.height = 90;
-    const ox = o.getContext("2d"); ox.filter = "blur(3px)"; ox.drawImage(c, -8, -6, 136, 102);
-    return o.toDataURL();
-  }
-  const thumbCache = new Map();
   function renderLiveList() {
     const list = $("#live-list"); if (!list) return;
     if (!$("#panel").classList.contains("open")) { list.dataset.stale = "1"; return; } // built when Settings opens
     delete list.dataset.stale;
-    const flowList = $("#flow-list");
     const mode = nativeMode(state.theme);
-    list.innerHTML = ""; if (flowList) flowList.innerHTML = "";
+    list.innerHTML = "";
     for (const [key, L] of Object.entries(LIVE)) {
       const look = liveLook(key, mode);
       const b = document.createElement("button");
       b.className = "live-tile"; b.title = L.name;
       b.classList.toggle("active", state.bg.type === "live" && state.bg.live === key);
-      if (L.flow) {
-        const tk = key + "|" + mode + "|" + (state.bg.flowShape || "ribbons");
-        if (!thumbCache.has(tk)) thumbCache.set(tk, flowThumb(look));
-        b.style.background = `url(${thumbCache.get(tk)}) center / cover`;
-      }
-      else b.style.background = look.blobs.map((c, i) => `radial-gradient(circle at ${LIVE_SPOTS[i][0]}% ${LIVE_SPOTS[i][1]}%, ${c} 0%, transparent ${i === 4 ? 45 : 62}%)`).join(",") + "," + look.base;
+      b.style.background = look.blobs.map((c, i) => `radial-gradient(circle at ${LIVE_SPOTS[i][0]}% ${LIVE_SPOTS[i][1]}%, ${c} 0%, transparent ${i === 4 ? 45 : 62}%)`).join(",") + "," + look.base;
       b.style.color = look.ui.text;
       const span = document.createElement("span"); span.textContent = L.name; b.appendChild(span);
       b.onclick = () => setLive(key);
-      (L.flow && flowList ? flowList : list).appendChild(b);
+      list.appendChild(b);
     }
   }
   function setLive(key) {
@@ -1542,8 +1415,6 @@
     $("#bg-clear").onclick = () => { state.bg.type = "gradient"; save(); applyBackground(); };
     $("#bg-dim-range").oninput = (e) => { state.bg[state.bg.type === "live" ? "liveDim" : "dim"] = +e.target.value; root.style.setProperty("--dim", dimFor()); save(); };
     $("#live-speed").value = state.bg.liveSpeed || 1;
-    $("#flow-shape").value = state.bg.flowShape || "ribbons";
-    $("#flow-shape").onchange = (e) => { state.bg.flowShape = e.target.value; save(); renderLiveList(); };
     $("#live-speed").onchange = (e) => { state.bg.liveSpeed = +e.target.value; save(); root.style.setProperty("--live-speed", state.bg.liveSpeed); };
     $("#yt-volume").oninput = (e) => { state.bg.volume = +e.target.value; save(); if (ytPlayer?.setVolume) ytPlayer.setVolume(state.bg.volume); };
 
@@ -1665,38 +1536,23 @@
   renderPresets();
   bindThemeInputs();
   bindUI();
-  (function effectsMode() {
-    const KEY = "focus-timer:effects", sel = $("#ui-effects");
-    let auto = false;
-    const apply = (lite, bg = false) => {
-      document.body.classList.toggle("lite", lite);
-      if (document.body.classList.contains("lite-bg") !== bg) { document.body.classList.toggle("lite-bg", bg); window.refreshLiveBg?.(); }
-    };
+  (function slowDeviceCheck() {
+    // A slow device can't keep the screen smooth: then skip work nobody can see (nothing looks different).
+    localStorage.removeItem("focus-timer:effects");
+    const weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
+    if (weak) return document.body.classList.add("lite");
     function sample() {
-      // a slow device can't keep the screen smooth: count frames for 2 seconds while the page is visible
-      if (!auto || document.hidden || document.body.classList.contains("lite")) return;
+      if (document.hidden || document.body.classList.contains("lite")) return;
       let n = 0; const t0 = performance.now();
       const f = (t) => {
         if (document.hidden) return;
         n++;
         if (t - t0 < 2000) return requestAnimationFrame(f);
-        if (n / ((t - t0) / 1000) < 40) apply(true);
+        if (n / ((t - t0) / 1000) < 40) document.body.classList.add("lite");
       };
       requestAnimationFrame(f);
     }
-    function set(v) {
-      auto = v === "auto";
-      if (v === "full") apply(false);
-      else if (v === "lite") apply(true, true);
-      else {
-        const weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
-        apply(!!weak);
-        setTimeout(sample, 2500); setTimeout(sample, 30000);
-      }
-    }
-    const v = localStorage.getItem(KEY) || "auto";
-    if (sel) { sel.value = v; sel.onchange = () => { localStorage.setItem(KEY, sel.value); set(sel.value); }; }
-    set(v);
+    setTimeout(sample, 2500); setTimeout(sample, 30000);
   })();
 
   // Theme link in the URL (#theme=...) or ?yt=<link>
