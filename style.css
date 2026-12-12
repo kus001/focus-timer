@@ -1506,3 +1506,7 @@ body.live-bg .bg-gradient { animation-play-state: paused; }
 
 /* ---- Slow devices: skip work nobody can see. The glass and everything else look exactly the same ---- */
 body.lite .bg-gradient { animation: none; }
+
+/* Background motion runs from app.js at a lower update rate (same paths and curves), see BLOB_KF */
+body.js-motion .bg-gradient, body.js-motion .live-swirl, body.js-motion .live-swirl i { animation: none !important; }
+body.js-motion .bg-gradient, body.js-motion .live-swirl { will-change: transform; }

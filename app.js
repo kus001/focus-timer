@@ -569,6 +569,7 @@
   }
   let liveShown = "";
   function renderLive() {
+    setTimeout(startMotion);
     if (state.bg.type === "live" && !LIVE[state.bg.live]) state.bg.live = LIVE[String(state.bg.live).replace(/^w-/, "")] ? String(state.bg.live).replace(/^w-/, "") : "aurora"; // wave backgrounds were removed
     const el = $("#bg-live"), on = state.bg.type === "live" && LIVE[state.bg.live];
     document.body.classList.toggle("live-bg", !!on);
@@ -581,7 +582,63 @@
     const look = liveLook(state.bg.live, mode);
     el.style.setProperty("--live-base", look.base);
     $(".live-swirl", el).innerHTML = liveLayers(look);
+    startMotion();
   }
+  // ---- Background motion, driven from here instead of CSS ----
+  // Same paths, timing curves and durations as the CSS keyframes, but the screen is only updated
+  // 24 times a second (live blobs) and 4 times a second (the slow background zoom). Everything frosted
+  // on top has to be re-blurred whenever the background moves, so this is most of the app's drawing work.
+  const BLOB_KF = [ // seconds at speed 1, then [x vmax, y vmax, scaleX, scaleY] at 0%, 50%, 100%; played back and forth
+    [26, [0, 0, 1, 1], [14, 9, 1.2, .9], [22, -6, .9, 1.15]],
+    [31, [0, 0, 1, 1], [-18, 12, .85, 1.1], [-8, 24, 1.2, 1.2]],
+    [23, [0, 0, 1.1, 1.1], [-12, -16, .9, 1.2], [10, -20, 1.25, .95]],
+    [35, [0, 0, .95, .95], [20, -10, 1.15, .9], [6, -22, 1.05, 1.05]],
+    [19, [0, 0, 1, 1], [10, 14, 1.3, 1], [-14, 6, .8, 1.1]],
+  ];
+  // CSS ease-in-out = cubic-bezier(.42, 0, .58, 1), solved exactly
+  function easeInOut(x) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    const bx = (t) => 3 * (1 - t) * (1 - t) * t * .42 + 3 * (1 - t) * t * t * .58 + t * t * t;
+    let lo = 0, hi = 1, t = x;
+    for (let i = 0; i < 24; i++) { t = (lo + hi) / 2; if (bx(t) < x) lo = t; else hi = t; }
+    return 3 * (1 - t) * t * t + t * t * t; // y control points are 0 and 1
+  }
+  const pingPong = (time, dur) => { let u = (time % (dur * 2)) / dur; return u > 1 ? 2 - u : u; };
+  const motion = { t0: performance.now(), blobTimer: 0, zoomTimer: 0, reduce: matchMedia("(prefers-reduced-motion: reduce)").matches };
+  document.body.classList.add("js-motion");
+  function blobFrame() {
+    motion.blobTimer = 0;
+    const el = $("#bg-live");
+    if (!el.classList.contains("on") || motion.reduce) return;
+    if (!document.hidden) {
+      const sec = (performance.now() - motion.t0) / 1000, sp = state.bg.liveSpeed || 1;
+      const swirl = $(".live-swirl", el);
+      swirl.style.transform = `rotate(${((sec / (140 * sp)) % 1) * 360}deg)`;
+      swirl.querySelectorAll("i").forEach((b, i) => {
+        const [dur, k0, k1, k2] = BLOB_KF[i];
+        const u = pingPong(sec, dur * sp);
+        const [a, c, f] = u < .5 ? [k0, k1, easeInOut(u * 2)] : [k1, k2, easeInOut(u * 2 - 1)];
+        const k = a.map((v, j) => v + (c[j] - v) * f);
+        b.style.transform = `translate(${k[0].toFixed(3)}vmax, ${k[1].toFixed(3)}vmax) scale(${k[2].toFixed(4)}, ${k[3].toFixed(4)})`;
+      });
+    }
+    motion.blobTimer = setTimeout(blobFrame, 1000 / 24);
+  }
+  function zoomFrame() {
+    motion.zoomTimer = 0;
+    const g = $("#bg-gradient"), body = document.body;
+    if (!body.classList.contains("live-bg") && !body.classList.contains("lite") && !document.hidden) {
+      const sec = (performance.now() - motion.t0) / 1000;
+      g.style.transform = `scale(${(1 + .06 * easeInOut(pingPong(sec, 40))).toFixed(5)})`;
+    }
+    motion.zoomTimer = setTimeout(zoomFrame, 250);
+  }
+  function startMotion() {
+    if (!motion.blobTimer) blobFrame();
+    if (!motion.zoomTimer) zoomFrame();
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) startMotion(); });
+
   function renderLiveList() {
     const list = $("#live-list"); if (!list) return;
     if (!$("#panel").classList.contains("open")) { list.dataset.stale = "1"; return; } // built when Settings opens
