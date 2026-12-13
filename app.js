@@ -581,12 +581,15 @@
     liveShown = sig;
     const look = liveLook(state.bg.live, mode);
     el.style.setProperty("--live-base", look.base);
-    $(".live-swirl", el).innerHTML = liveLayers(look);
+    motion.look = look; motion.light = mode === "light";
+    if (!motion.cv) { motion.cv = document.createElement("canvas"); motion.cv.className = "live-canvas"; el.appendChild(motion.cv); motion.g = document.createElement("canvas"); }
+    $(".live-swirl", el).innerHTML = "";
+    drawLive();
     startMotion();
   }
   // ---- Background motion, driven from here instead of CSS ----
   // Same paths, timing curves and durations as the CSS keyframes, but the screen is only updated
-  // 20 times a second (live blobs) and 4 times a second (the slow background zoom). Everything frosted
+  // 15 times a second (live gradient, on a canvas) and 4 times a second (the slow background zoom). Everything frosted
   // on top has to be re-blurred whenever the background moves, so this is most of the app's drawing work.
   const BLOB_KF = [ // seconds at speed 1, then [x vmax, y vmax, scaleX, scaleY] at 0%, 50%, 100%; played back and forth
     [26, [0, 0, 1, 1], [14, 9, 1.2, .9], [22, -6, .9, 1.15]],
@@ -608,23 +611,46 @@
   document.body.classList.add("js-motion");
   // Locked to the screen's refresh: a new position every 3rd frame on a 60Hz screen (20 a second),
   // always evenly spaced, so the motion never stutters.
+  // The live gradient is painted on one small canvas (1/8 of the screen, smoothly scaled up): the same five
+  // color fields, spots, paths, timing and blending as the old CSS layers, but one cheap layer instead of
+  // five huge blended ones, redrawn 15 times a second in step with the screen.
+  const rgbaOf = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  function drawLive() {
+    const look = motion.look, cv = motion.cv; if (!look || !cv) return;
+    const W = innerWidth, H = innerHeight, w = Math.max(32, Math.ceil(W / 8)), h = Math.max(18, Math.ceil(H / 8));
+    if (cv.width !== w || cv.height !== h) { cv.width = motion.g.width = w; cv.height = motion.g.height = h; }
+    const f = w / W, vm = Math.max(W, H) / 100;
+    const sec = (performance.now() - motion.t0) / 1000, sp = state.bg.liveSpeed || 1;
+    const rot = motion.reduce ? 0 : ((sec / (140 * sp)) % 1) * Math.PI * 2, cs = Math.cos(rot), sn = Math.sin(rot);
+    const g = motion.g.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w, h);
+    g.globalCompositeOperation = motion.light ? "multiply" : "screen";
+    look.blobs.forEach((c, i) => {
+      const [dur, k0, k1, k2] = BLOB_KF[i], [px, py, ps] = LIVE_SPOTS[i];
+      let k = k0;
+      if (!motion.reduce) {
+        const u = pingPong(sec, dur * sp);
+        const [a, b, e] = u < .5 ? [k0, k1, easeInOut(u * 2)] : [k1, k2, easeInOut(u * 2 - 1)];
+        k = a.map((v, j) => v + (b[j] - v) * e);
+      }
+      // spot inside the rotating field (150% of the screen, centered), then rotated around the screen's center
+      const lx = -0.25 * W + (px / 100) * 1.5 * W + k[0] * vm - W / 2, ly = -0.25 * H + (py / 100) * 1.5 * H + k[1] * vm - H / 2;
+      const x = W / 2 + lx * cs - ly * sn, y = H / 2 + lx * sn + ly * cs;
+      const R = (ps * vm / 2) * Math.SQRT2 * f;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.translate(x * f, y * f); g.rotate(rot); g.scale(k[2], k[3]);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, R);
+      gr.addColorStop(0, rgbaOf(c, 1)); gr.addColorStop(.3, rgbaOf(c, .6)); gr.addColorStop(.52, rgbaOf(c, .18)); gr.addColorStop(.7, rgbaOf(c, 0)); gr.addColorStop(1, rgbaOf(c, 0));
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R * .7, 0, Math.PI * 2); g.fill();
+    });
+    const ctx = cv.getContext("2d");
+    ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = look.base; ctx.fillRect(0, 0, w, h); ctx.drawImage(motion.g, 0, 0);
+  }
+  addEventListener("resize", () => { if ($("#bg-live").classList.contains("on")) drawLive(); });
   function blobFrame(now) {
     motion.blobTimer = 0;
     const el = $("#bg-live");
     if (!el.classList.contains("on") || motion.reduce) return;
-    if (now - (motion.lastBlob || 0) >= 1000 / 20 - 4) {
-      motion.lastBlob = now;
-      const sec = (performance.now() - motion.t0) / 1000, sp = state.bg.liveSpeed || 1;
-      const swirl = $(".live-swirl", el);
-      swirl.style.transform = `rotate(${((sec / (140 * sp)) % 1) * 360}deg)`;
-      swirl.querySelectorAll("i").forEach((b, i) => {
-        const [dur, k0, k1, k2] = BLOB_KF[i];
-        const u = pingPong(sec, dur * sp);
-        const [a, c, f] = u < .5 ? [k0, k1, easeInOut(u * 2)] : [k1, k2, easeInOut(u * 2 - 1)];
-        const k = a.map((v, j) => v + (c[j] - v) * f);
-        b.style.transform = `translate(${k[0].toFixed(3)}vmax, ${k[1].toFixed(3)}vmax) scale(${k[2].toFixed(4)}, ${k[3].toFixed(4)})`;
-      });
-    }
+    if (now - (motion.lastBlob || 0) >= 1000 / 15 - 4) { motion.lastBlob = now; drawLive(); }
     motion.blobTimer = requestAnimationFrame(blobFrame);
   }
   function zoomFrame() {

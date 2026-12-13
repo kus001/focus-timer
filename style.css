@@ -1510,3 +1510,4 @@ body.lite .bg-gradient { animation: none; }
 /* Background motion runs from app.js at a lower update rate (same paths and curves), see BLOB_KF */
 body.js-motion .bg-gradient, body.js-motion .live-swirl, body.js-motion .live-swirl i { animation: none !important; }
 body.js-motion .bg-gradient, body.js-motion .live-swirl { will-change: transform; }
+.bg-live .live-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
