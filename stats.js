@@ -141,6 +141,76 @@
   window.addEventListener("timer-state", (e) => { if (e.detail?.running && !noteCard.contains(document.activeElement)) hideNote(); });
   { const ask = $("#note-ask"); if (ask) { ask.checked = st.askNote !== false; ask.onchange = () => { st.askNote = ask.checked; save(); }; } }
 
+  // ---------- Weekly goals: hours per subject (or all focus) each week, Monday to Sunday ----------
+  if (!Array.isArray(st.weekGoals)) st.weekGoals = [];
+  const weekStartOf = (d = new Date()) => { const m = addDays(d, -((d.getDay() + 6) % 7)); m.setHours(0, 0, 0, 0); return m; };
+  function knownSubjects() {
+    const set = new Set();
+    (window.todoStore?.todos || []).forEach((t) => t.subject && set.add(t.subject));
+    const since = Date.now() - 90 * 864e5;
+    st.log.forEach((e) => { if (e.t > since) { const s = SUBJ(e); if (s) set.add(s); } });
+    st.weekGoals.forEach((g) => g.subject && set.add(g.subject));
+    return [...set].sort();
+  }
+  function goalProgress(g, now = new Date()) {
+    const mon = weekStartOf(now), end = addDays(mon, 7);
+    let mins = 0;
+    if (!g.subject) { const days = dayTotals(); for (let i = 0; i < 7; i++) mins += days[ymd(addDays(mon, i))] || 0; }
+    else for (const e of st.log) if (e.t >= mon.getTime() && e.t < end.getTime() && SUBJ(e).toLowerCase() === g.subject.toLowerCase()) mins += e.min;
+    const target = g.hours * 60, frac = Math.min(1, (now - mon) / (7 * 864e5));
+    const dayIdx = (now.getDay() + 6) % 7, daysLeft = 7 - dayIdx; // today counts
+    const expected = target * frac, left = Math.max(0, target - mins);
+    const status = mins >= target ? "done" : mins - expected >= 30 ? "ahead" : mins - expected >= -20 ? "track" : "behind";
+    return { mins, target, pct: Math.min(100, (mins / target) * 100), pace: frac * 100, expected, left, daysLeft, perDay: left / daysLeft, status, key: ymd(mon) + "|" + g.id };
+  }
+  const goalName = (g) => (g.subject ? "#" + g.subject : "All focus");
+  const goalColor = (g) => (g.subject ? window.subjects.color(g.subject) : "var(--accent)");
+  // a little note when a goal is reached this week
+  window.addEventListener("session-logged", () => setTimeout(() => {
+    st.weekGoalHit = st.weekGoalHit || {};
+    for (const g of st.weekGoals) {
+      const p = goalProgress(g);
+      if (p.status === "done" && !st.weekGoalHit[p.key]) {
+        st.weekGoalHit[p.key] = true;
+        for (const k of Object.keys(st.weekGoalHit)) if (k.split("|")[0] < ymd(addDays(weekStartOf(), -28))) delete st.weekGoalHit[k];
+        save(); window.toast?.(`Weekly goal reached: ${goalName(g)}, ${fmtMins(p.target)}`);
+      }
+    }
+  }, 50));
+  function goalsHtml() {
+    const now = new Date(), mon = weekStartOf(now), sun = addDays(mon, 6);
+    const range = `${mon.toLocaleDateString(undefined, { month: "short", day: "numeric" })} to ${sun.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+    const dl = 7 - ((now.getDay() + 6) % 7);
+    const subs = knownSubjects();
+    const used = new Set(st.weekGoals.map((g) => (g.subject || "").toLowerCase()));
+    const free = subs.filter((s) => !used.has(s.toLowerCase())), onlyNew = used.has("") && !free.length;
+    const opts = [used.has("") ? "" : `<option value="">All focus</option>`, ...free.map((s) => `<option value="${esc(s)}">#${esc(s)}</option>`), `<option value="__new">New subject…</option>`].join("");
+    const rows = st.weekGoals.map((g) => {
+      const p = goalProgress(g, now);
+      const chip = p.status === "done" ? `<span class="wg-chip done">${icon("check")}Done</span>`
+        : p.status === "ahead" ? `<span class="wg-chip ahead">Ahead ${fmtMins(p.mins - p.expected)}</span>`
+        : p.status === "track" ? `<span class="wg-chip track">On track</span>`
+        : `<span class="wg-chip behind">${fmtMins(p.expected - p.mins)} behind</span>`;
+      const sub = p.status === "done" ? (p.mins > p.target ? `${fmtMins(p.mins - p.target)} over your goal` : "Goal reached")
+        : `${fmtMins(p.left)} to go · about ${fmtMins(Math.ceil(p.perDay / 5) * 5)} a day for ${p.daysLeft} day${p.daysLeft === 1 ? "" : "s"}`;
+      return `<li class="wg ${p.status}" data-id="${g.id}" style="--c:${goalColor(g)}">
+        <div class="wg-top"><span class="wg-name"><i class="sdot"></i>${esc(goalName(g))}</span>${chip}
+          <span class="wg-val"><b>${fmtMins(p.mins)}</b> of <input class="wg-hours" type="number" min="0.5" max="100" step="0.5" value="${g.hours}" aria-label="Weekly hours for ${esc(goalName(g))}" /><span class="wg-h-unit">h</span></span>
+          <button class="wg-del" type="button" title="Remove goal" aria-label="Remove goal">${icon("close")}</button></div>
+        <div class="wg-bar"><i style="width:${p.pct}%"></i>${p.status !== "done" ? `<b class="wg-pace" style="left:${p.pace}%" title="Where you'd be at an even pace"></b>` : ""}</div>
+        <div class="wg-sub">${sub}</div></li>`;
+    }).join("");
+    return `<section class="card goals" id="week-goals">
+      <h3>Weekly goals <small>${range} · ${dl} day${dl === 1 ? "" : "s"} left</small></h3>
+      ${st.weekGoals.length ? `<ul class="wg-list">${rows}</ul>` : `<p class="lead wg-empty">Set how many hours you want to focus this week, overall or per subject (#math, #english...). You'll see your progress and whether you're on pace.</p>`}
+      <form class="wg-add" autocomplete="off">
+        <select class="wg-subj" aria-label="Subject">${opts}</select>
+        <input class="wg-new" type="text" placeholder="subject" maxlength="24"${onlyNew ? "" : " hidden"} aria-label="New subject" />
+        <input class="wg-h" type="number" min="0.5" max="100" step="0.5" value="5" aria-label="Hours per week" /><span class="wg-unit">h a week</span>
+        <button class="btn btn-ic" type="submit">${icon("plus")}Add goal</button>
+      </form>
+    </section>`;
+  }
   // ---------- Weekly recap image ----------
   let recapWeek = 0; // 0 = this week, -1 = last week
   function weekData(offset) {
@@ -226,6 +296,33 @@
       a.href = drawRecap(recapWeek).toDataURL("image/png"); a.download = `focus-recap-${ymd(d.mon)}.png`;
       document.body.appendChild(a); a.click(); a.remove();
     }
+  });
+  statsEl.addEventListener("click", (e) => {
+    const del = e.target.closest(".wg-del"); if (!del) return;
+    const id = del.closest(".wg").dataset.id;
+    st.weekGoals = st.weekGoals.filter((g) => g.id !== id); save(); renderStats();
+  });
+  statsEl.addEventListener("change", (e) => {
+    if (e.target.matches(".wg-hours")) {
+      const g = st.weekGoals.find((x) => x.id === e.target.closest(".wg").dataset.id), v = Math.round(+e.target.value * 2) / 2;
+      if (g && v > 0) { g.hours = Math.min(100, v); save(); }
+      renderStats();
+    } else if (e.target.matches(".wg-subj")) {
+      const nw = $(".wg-new", statsEl); nw.hidden = e.target.value !== "__new"; if (!nw.hidden) nw.focus();
+    }
+  });
+  statsEl.addEventListener("keydown", (e) => { if (e.target.matches(".wg-hours") && e.key === "Enter") e.target.blur(); });
+  statsEl.addEventListener("submit", (e) => {
+    if (!e.target.matches(".wg-add")) return;
+    e.preventDefault();
+    const f = e.target, sel = $(".wg-subj", f).value;
+    let subject = sel === "__new" ? $(".wg-new", f).value.trim().replace(/^#/, "").replace(/\s+/g, "-").toLowerCase() : sel;
+    const hours = Math.round(+$(".wg-h", f).value * 2) / 2;
+    if (sel === "__new" && !subject) { $(".wg-new", f).focus(); return; }
+    if (!(hours > 0)) { $(".wg-h", f).focus(); return; }
+    if (st.weekGoals.some((g) => (g.subject || "").toLowerCase() === subject.toLowerCase())) { window.toast?.("You already have a goal for that. Change its hours instead."); return; }
+    st.weekGoals.push({ id: Date.now().toString(36), subject, hours: Math.min(100, hours) });
+    save(); renderStats();
   });
   $("#stats-range", statsEl).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; st.range = +b.dataset.r; save(); renderStats(); };
 
@@ -318,6 +415,7 @@
         <div class="tile"><span>Best streak</span><b>${best} day${best === 1 ? "" : "s"}</b></div>
         <div class="tile"><span>All time</span><b>${fmtMins(total)}</b><small>${st.log.length} session${st.log.length === 1 ? "" : "s"}${st.abandoned ? ` · ${st.abandoned} given up` : ""}</small></div>
       </div>
+      ${goalsHtml()}
       <section class="card">
         <h3>Focus per day <small>Average ${fmtMins(avg)} a day</small></h3>
         <div class="bars daily r${range}">${dailyHtml}</div>

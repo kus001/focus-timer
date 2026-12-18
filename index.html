@@ -6,10 +6,15 @@
   <meta name="theme-color" content="#141414" />
   <title>Focus Timer</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%23141414%22/><circle cx=%2232%22 cy=%2232%22 r=%2219%22 fill=%22none%22 stroke=%22%23e6e2da%22 stroke-width=%227%22/><path d=%22M32 13a19 19 0 0 1 0 38z%22 fill=%22%23e6e2da%22/></svg>" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#141414" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Focus" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Manrope:wght@200..800&family=Plus+Jakarta+Sans:wght@200..800&family=IBM+Plex+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="style.css?v=85" />
+  <link rel="stylesheet" href="style.css?v=86" />
 </head>
 <body>
   <!-- Background layers -->
@@ -430,6 +435,10 @@
         <p class="hint" id="gc-status"></p>
       </div>
 
+      <div class="install-box" id="install-box" hidden>
+        <h3>App</h3>
+        <div class="row install-row"><span id="install-text">Install Focus as an app: its own window, a taskbar icon, and it works offline.</span><button class="btn btn-ic" id="install-btn" type="button"><span data-icon="download"></span>Install</button></div>
+      </div>
       <h3>Interface</h3>
       <label class="row">Show logo <input type="checkbox" id="ui-brand" /></label>
       <div class="row">Logo shape <div class="logo-pick" id="logo-pick" role="group" aria-label="Logo shape"></div></div>
@@ -464,14 +473,14 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=85"></script>
-  <script src="app.js?v=85"></script>
-  <script src="widgets.js?v=85"></script>
-  <script src="extras.js?v=85"></script>
-  <script src="music.js?v=85"></script>
-  <script src="stats.js?v=85"></script>
-  <script src="ambient.js?v=85"></script>
-  <script src="ytlib.js?v=85"></script>
-  <script src="gcal.js?v=85"></script>
+  <script src="icons.js?v=86"></script>
+  <script src="app.js?v=86"></script>
+  <script src="widgets.js?v=86"></script>
+  <script src="extras.js?v=86"></script>
+  <script src="music.js?v=86"></script>
+  <script src="stats.js?v=86"></script>
+  <script src="ambient.js?v=86"></script>
+  <script src="ytlib.js?v=86"></script>
+  <script src="gcal.js?v=86"></script>
 </body>
 </html>
