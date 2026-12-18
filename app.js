@@ -223,7 +223,9 @@
   window.addEventListener("toggle-light", () => setMode2(nativeMode(state.theme) === "light" ? "dark" : "light"));
 
   const root = document.documentElement;
+  function syncThemeColor() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = state.theme.bg1 || "#141414"; }
   function applyTheme() {
+    setTimeout(syncThemeColor);
     const t = state.theme;
     root.style.setProperty("--accent", t.accent);
     root.style.setProperty("--on-accent", isLight(t.accent) ? "#111" : "#fff");
@@ -1622,6 +1624,22 @@
   renderPresets();
   bindThemeInputs();
   bindUI();
+  // ---------- Installable app ----------
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  (function installApp() {
+    const box = $("#install-box"), btn = $("#install-btn"), text = $("#install-text");
+    if (!box) return;
+    let prompt = null;
+    const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    const show = () => {
+      if (standalone()) { box.hidden = true; return; }
+      box.hidden = !prompt;
+    };
+    addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); prompt = e; show(); });
+    addEventListener("appinstalled", () => { prompt = null; box.hidden = true; toast("Installed. Open Focus from your apps or taskbar."); });
+    btn.onclick = async () => { if (!prompt) return; prompt.prompt(); const r = await prompt.userChoice.catch(() => null); if (r?.outcome === "accepted") prompt = null; show(); };
+    show();
+  })();
   (function slowDeviceCheck() {
     // A slow device can't keep the screen smooth: then skip work nobody can see (nothing looks different).
     localStorage.removeItem("focus-timer:effects");
