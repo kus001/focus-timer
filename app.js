@@ -223,6 +223,7 @@
   window.addEventListener("toggle-light", () => setMode2(nativeMode(state.theme) === "light" ? "dark" : "light"));
 
   const root = document.documentElement;
+  window.addEventListener("overlay-change", () => { if (!document.body.classList.contains("overlay-open")) renderClock(); });
   function syncThemeColor() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = state.theme.bg1 || "#141414"; }
   function applyTheme() {
     setTimeout(syncThemeColor);
@@ -825,8 +826,10 @@
     const c = $("#clock"), t = $(".time", c);
     const st = state.clock.style;
     const text = fmt(left);
+    const held = document.body.classList.contains("overlay-open");
 
-    if (state.clock.live) renderLiveFace(c, t, st);
+    if (held) { /* covered by a sheet: just the tab title, favicon and alerts below */ }
+    else if (state.clock.live) renderLiveFace(c, t, st);
     else if (st === "card") {
       cardsInto(t, text, "");
     } else if (st === "words") {
@@ -837,9 +840,9 @@
     } else {
       t.textContent = text;
     }
-    if (state.clock.live) { /* the live clock draws its own ring and hands */ }
+    if (held || state.clock.live) { /* the live clock draws its own ring and hands */ }
     else if (st === "ring") $(".prog", c).style.strokeDashoffset = 282.74 * (1 - frac);
-    if (st === "analog" && !state.clock.live) {
+    if (st === "analog" && !state.clock.live && !held) {
       $(".wedge", c).style.background = `conic-gradient(var(--accent) ${frac * 360}deg, transparent 0)`;
       $(".wedge", c).style.opacity = .55;
       $(".hand", c).style.transform = `rotate(${frac * 360}deg)`;
@@ -855,11 +858,11 @@
       }
     }
     const fill = $("#pbar i");
-    if (fill) fill.style.width = (state.clock.bar.direction === "drain" ? frac : 1 - frac) * 100 + "%";
+    if (fill && !held) fill.style.width = (state.clock.bar.direction === "drain" ? frac : 1 - frac) * 100 + "%";
 
     const label = { focus: "Focus", short: "Short break", long: "Long break" }[timer.mode];
     document.title = state.clock.live && !isRunning() ? `${liveParts().text} · ${tzLabel()}` : state.behavior.title ? `${fmt(left)} · ${label}` : "Focus timer";
-    renderLiveBar(left, label);
+    if (!held) renderLiveBar(left, label);
     drawFavicon(frac, isRunning());
     // heads-up a minute before the end
     if (isRunning() && state.behavior.warn && total > 120 && left <= 60 && left > 1 && !timer.warned) {
