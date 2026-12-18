@@ -1269,7 +1269,7 @@ body.light .notes li { border-bottom-color: rgba(0,0,0,.07); }
 .notes .n-task { font-size: 12px; opacity: .5; }
 .notes li.none { font-size: 13px; opacity: .55; border: 0; }
 .recap h3 .seg { font-weight: 400; }
-.recap img { display: block; width: min(100%, 260px); aspect-ratio: 4 / 5; margin: 4px auto 12px; border-radius: 10px; box-shadow: 0 14px 30px -16px rgba(0,0,0,.6); background: rgba(255,255,255,.04); }
+.recap img, .recap .recap-img { display: block; height: auto; width: min(100%, 260px); aspect-ratio: 4 / 5; margin: 4px auto 12px; border-radius: 10px; box-shadow: 0 14px 30px -16px rgba(0,0,0,.6); background: rgba(255,255,255,.04); }
 .recap .row-btns { justify-content: center; }
 .recap .btn { color: inherit; }
 .recap .btn svg { width: 15px; height: 15px; }
@@ -1562,3 +1562,28 @@ body.light .wg-add select, body.light .wg-add input { border-color: rgba(0,0,0,.
 .install-row { gap: 14px; }
 .install-row > span { font-size: 13px; opacity: .8; line-height: 1.4; }
 .install-row .btn { flex-shrink: 0; }
+
+/* weekly goal form: subject chips instead of a dropdown */
+.wg-add { flex-direction: column; align-items: stretch; gap: 10px; }
+.wg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wg-chip-pick { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: inherit; font: 500 13px/1 Inter, system-ui, sans-serif; opacity: .75;
+  transition: background .15s, border-color .15s, opacity .15s; }
+.wg-chip-pick .sdot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.wg-chip-pick svg { width: 13px; height: 13px; }
+.wg-chip-pick:hover { opacity: 1; background: rgba(255,255,255,.07); }
+.wg-chip-pick.on { opacity: 1; border-color: color-mix(in srgb, var(--c, var(--accent)) 60%, transparent); background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent); }
+.wg-chip-pick.new { --c: var(--accent); border-style: dashed; }
+.wg-chip-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wg-add-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wg-add .wg-new { width: 190px; }
+.wg-stepper { display: inline-flex; align-items: center; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); overflow: hidden; }
+.wg-stepper .wg-h { border: 0 !important; background: none !important; width: 44px; height: 100%; padding: 0; border-radius: 0; text-align: center; }
+.wg-step { width: 30px; height: 100%; border: 0; background: none; color: inherit; font: 500 16px/1 Inter, system-ui, sans-serif; cursor: pointer; opacity: .7; display: grid; place-items: center; padding: 0; }
+.wg-step:hover { opacity: 1; background: rgba(255,255,255,.07); }
+.wg-add-row .wg-unit { margin-right: auto; }
+body.light .wg-chip-pick { border-color: rgba(0,0,0,.1); background: rgba(255,255,255,.5); }
+body.light .wg-chip-pick:hover { background: rgba(255,255,255,.8); }
+body.light .wg-chip-pick.on { background: color-mix(in srgb, var(--c, var(--accent)) 14%, #fff); }
+body.light .wg-stepper { border-color: rgba(0,0,0,.12); background: rgba(255,255,255,.6); }
+body.light .wg-step:hover { background: rgba(0,0,0,.05); }

@@ -652,13 +652,13 @@
     motion.blobTimer = 0;
     const el = $("#bg-live");
     if (!el.classList.contains("on") || motion.reduce) return;
-    if (now - (motion.lastBlob || 0) >= 1000 / 15 - 4) { motion.lastBlob = now; drawLive(); }
+    if (now - (motion.lastBlob || 0) >= 1000 / 15 - 4 && !document.body.classList.contains("overlay-open")) { motion.lastBlob = now; drawLive(); }
     motion.blobTimer = requestAnimationFrame(blobFrame);
   }
   function zoomFrame() {
     motion.zoomTimer = 0;
     const g = $("#bg-gradient"), body = document.body;
-    if (!body.classList.contains("live-bg") && !body.classList.contains("lite") && !document.hidden) {
+    if (!body.classList.contains("live-bg") && !body.classList.contains("lite") && !body.classList.contains("overlay-open") && !document.hidden) {
       const sec = (performance.now() - motion.t0) / 1000;
       g.style.transform = `scale(${(1 + .06 * easeInOut(pingPong(sec, 40))).toFixed(5)})`;
     }

@@ -88,8 +88,10 @@
     return o;
   }
   const isOpen = (k) => { const o = document.getElementById(k === "stats" ? "stats" : "help"); return o && !o.hidden; };
-  function open(o) { document.querySelectorAll(".overlay").forEach((x) => (x.hidden = x !== o)); o.hidden = false; }
-  function close(o) { o.hidden = true; hideTip(); }
+  // while a full-screen sheet covers the page, the background holds still (it's blurred and dimmed behind it anyway)
+  const markOverlay = () => document.body.classList.toggle("overlay-open", !!document.querySelector(".overlay:not([hidden])"));
+  function open(o) { document.querySelectorAll(".overlay").forEach((x) => (x.hidden = x !== o)); o.hidden = false; markOverlay(); }
+  function close(o) { o.hidden = true; hideTip(); markOverlay(); }
   window.addEventListener("close-overlays", () => document.querySelectorAll(".overlay").forEach(close));
 
   // ---------- Tooltip ----------
@@ -143,6 +145,7 @@
 
   // ---------- Weekly goals: hours per subject (or all focus) each week, Monday to Sunday ----------
   if (!Array.isArray(st.weekGoals)) st.weekGoals = [];
+  let wgPick = "", wgHours = 5; // what the add-goal form has picked
   const weekStartOf = (d = new Date()) => { const m = addDays(d, -((d.getDay() + 6) % 7)); m.setHours(0, 0, 0, 0); return m; };
   function knownSubjects() {
     const set = new Set();
@@ -183,8 +186,12 @@
     const dl = 7 - ((now.getDay() + 6) % 7);
     const subs = knownSubjects();
     const used = new Set(st.weekGoals.map((g) => (g.subject || "").toLowerCase()));
-    const free = subs.filter((s) => !used.has(s.toLowerCase())), onlyNew = used.has("") && !free.length;
-    const opts = [used.has("") ? "" : `<option value="">All focus</option>`, ...free.map((s) => `<option value="${esc(s)}">#${esc(s)}</option>`), `<option value="__new">New subject…</option>`].join("");
+    const free = subs.filter((s) => !used.has(s.toLowerCase()));
+    const choices = [...(used.has("") ? [] : [""]), ...free, "__new"];
+    if (!choices.includes(wgPick)) wgPick = choices[0];
+    const chip = (v) => v === "__new"
+      ? `<button type="button" class="wg-chip-pick new${wgPick === v ? " on" : ""}" data-v="__new" aria-pressed="${wgPick === v}">${icon("plus")}New subject</button>`
+      : `<button type="button" class="wg-chip-pick${wgPick === v ? " on" : ""}" data-v="${esc(v)}" aria-pressed="${wgPick === v}" style="--c:${v ? window.subjects.color(v) : "var(--accent)"}"><i class="sdot"></i>${v ? "#" + esc(v) : "All focus"}</button>`;
     const rows = st.weekGoals.map((g) => {
       const p = goalProgress(g, now);
       const chip = p.status === "done" ? `<span class="wg-chip done">${icon("check")}Done</span>`
@@ -204,10 +211,13 @@
       <h3>Weekly goals <small>${range} · ${dl} day${dl === 1 ? "" : "s"} left</small></h3>
       ${st.weekGoals.length ? `<ul class="wg-list">${rows}</ul>` : `<p class="lead wg-empty">Set how many hours you want to focus this week, overall or per subject (#math, #english...). You'll see your progress and whether you're on pace.</p>`}
       <form class="wg-add" autocomplete="off">
-        <select class="wg-subj" aria-label="Subject">${opts}</select>
-        <input class="wg-new" type="text" placeholder="subject" maxlength="24"${onlyNew ? "" : " hidden"} aria-label="New subject" />
-        <input class="wg-h" type="number" min="0.5" max="100" step="0.5" value="5" aria-label="Hours per week" /><span class="wg-unit">h a week</span>
-        <button class="btn btn-ic" type="submit">${icon("plus")}Add goal</button>
+        <div class="wg-chips" role="group" aria-label="Goal for">${choices.map(chip).join("")}</div>
+        <div class="wg-add-row">
+          <input class="wg-new" type="text" placeholder="Subject name, like math" maxlength="24"${wgPick === "__new" ? "" : " hidden"} aria-label="New subject" />
+          <span class="wg-stepper"><button type="button" class="wg-step" data-d="-0.5" aria-label="Less">−</button><input class="wg-h" type="number" min="0.5" max="100" step="0.5" value="${wgHours}" aria-label="Hours per week" /><button type="button" class="wg-step" data-d="0.5" aria-label="More">+</button></span>
+          <span class="wg-unit">hours a week</span>
+          <button class="btn btn-ic wg-submit" type="submit">${icon("plus")}Add goal</button>
+        </div>
       </form>
     </section>`;
   }
@@ -281,9 +291,14 @@
   }
   function renderRecap() {
     const box = $("#recap", statsEl); if (!box) return;
-    const c = drawRecap(recapWeek);
-    $("img", box).src = c.toDataURL("image/png");
     $$(".seg button", box).forEach((b) => b.classList.toggle("active", +b.dataset.w === recapWeek));
+    // drawn just after the sheet is on screen, and shown as the canvas itself (an image file is only made when you save)
+    const week = recapWeek;
+    (window.requestIdleCallback || ((f) => setTimeout(f, 60)))(() => {
+      if (week !== recapWeek || !box.isConnected) return;
+      const c = drawRecap(week); c.className = "recap-img"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "Weekly recap image");
+      const old = box.querySelector(".recap-img, img"); if (old) old.replaceWith(c);
+    }, { timeout: 400 });
   }
 
   // ---------- Stats page ----------
@@ -298,6 +313,18 @@
     }
   });
   statsEl.addEventListener("click", (e) => {
+    const pick = e.target.closest(".wg-chip-pick");
+    if (pick) {
+      wgPick = pick.dataset.v;
+      $$(".wg-chip-pick", statsEl).forEach((b) => { b.classList.toggle("on", b === pick); b.setAttribute("aria-pressed", b === pick); });
+      const nw = $(".wg-new", statsEl); nw.hidden = wgPick !== "__new"; if (!nw.hidden) nw.focus();
+      return;
+    }
+    const step = e.target.closest(".wg-step");
+    if (step) {
+      const inp = $(".wg-h", statsEl); wgHours = Math.min(100, Math.max(0.5, Math.round((+inp.value + +step.dataset.d) * 2) / 2)); inp.value = wgHours;
+      return;
+    }
     const del = e.target.closest(".wg-del"); if (!del) return;
     const id = del.closest(".wg").dataset.id;
     st.weekGoals = st.weekGoals.filter((g) => g.id !== id); save(); renderStats();
@@ -307,22 +334,20 @@
       const g = st.weekGoals.find((x) => x.id === e.target.closest(".wg").dataset.id), v = Math.round(+e.target.value * 2) / 2;
       if (g && v > 0) { g.hours = Math.min(100, v); save(); }
       renderStats();
-    } else if (e.target.matches(".wg-subj")) {
-      const nw = $(".wg-new", statsEl); nw.hidden = e.target.value !== "__new"; if (!nw.hidden) nw.focus();
-    }
+    } else if (e.target.matches(".wg-h")) wgHours = Math.min(100, Math.max(0.5, Math.round(+e.target.value * 2) / 2)) || 5;
   });
   statsEl.addEventListener("keydown", (e) => { if (e.target.matches(".wg-hours") && e.key === "Enter") e.target.blur(); });
   statsEl.addEventListener("submit", (e) => {
     if (!e.target.matches(".wg-add")) return;
     e.preventDefault();
-    const f = e.target, sel = $(".wg-subj", f).value;
+    const f = e.target, sel = wgPick;
     let subject = sel === "__new" ? $(".wg-new", f).value.trim().replace(/^#/, "").replace(/\s+/g, "-").toLowerCase() : sel;
     const hours = Math.round(+$(".wg-h", f).value * 2) / 2;
     if (sel === "__new" && !subject) { $(".wg-new", f).focus(); return; }
     if (!(hours > 0)) { $(".wg-h", f).focus(); return; }
     if (st.weekGoals.some((g) => (g.subject || "").toLowerCase() === subject.toLowerCase())) { window.toast?.("You already have a goal for that. Change its hours instead."); return; }
     st.weekGoals.push({ id: Date.now().toString(36), subject, hours: Math.min(100, hours) });
-    save(); renderStats();
+    wgPick = ""; save(); renderStats();
   });
   $("#stats-range", statsEl).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; st.range = +b.dataset.r; save(); renderStats(); };
 
@@ -449,7 +474,7 @@
         </section>
         <section class="card recap" id="recap">
           <h3>Weekly recap <span class="seg"><button data-w="0">This week</button><button data-w="-1">Last week</button></span></h3>
-          <img alt="Weekly recap image" />
+          <div class="recap-img" aria-hidden="true"></div>
           <div class="row-btns"><button class="btn btn-ic" id="recap-save" type="button">${icon("download")}Save image</button></div>
         </section>
       </div>`;
