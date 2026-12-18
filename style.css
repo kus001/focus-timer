@@ -1587,3 +1587,6 @@ body.light .wg-chip-pick:hover { background: rgba(255,255,255,.8); }
 body.light .wg-chip-pick.on { background: color-mix(in srgb, var(--c, var(--accent)) 14%, #fff); }
 body.light .wg-stepper { border-color: rgba(0,0,0,.12); background: rgba(255,255,255,.6); }
 body.light .wg-step:hover { background: rgba(0,0,0,.05); }
+
+/* Stats: each card lays out on its own, so a click or hover only touches that card */
+.sheet .card, .sheet .tile { contain: layout style; }

@@ -89,7 +89,12 @@
   }
   const isOpen = (k) => { const o = document.getElementById(k === "stats" ? "stats" : "help"); return o && !o.hidden; };
   // while a full-screen sheet covers the page, the background holds still (it's blurred and dimmed behind it anyway)
-  const markOverlay = () => document.body.classList.toggle("overlay-open", !!document.querySelector(".overlay:not([hidden])"));
+  const markOverlay = () => {
+    const on = !!document.querySelector(".overlay:not([hidden])");
+    if (document.body.classList.contains("overlay-open") === on) return;
+    document.body.classList.toggle("overlay-open", on);
+    window.dispatchEvent(new Event("overlay-change"));
+  };
   function open(o) { document.querySelectorAll(".overlay").forEach((x) => (x.hidden = x !== o)); o.hidden = false; markOverlay(); }
   function close(o) { o.hidden = true; hideTip(); markOverlay(); }
   window.addEventListener("close-overlays", () => document.querySelectorAll(".overlay").forEach(close));
@@ -180,6 +185,7 @@
       }
     }
   }, 50));
+  function renderGoals() { const el = document.getElementById("week-goals"); if (el) el.outerHTML = goalsHtml(); }
   function goalsHtml() {
     const now = new Date(), mon = weekStartOf(now), sun = addDays(mon, 6);
     const range = `${mon.toLocaleDateString(undefined, { month: "short", day: "numeric" })} to ${sun.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
@@ -289,15 +295,19 @@
     g.globalAlpha = .35; g.font = font(500, 24); g.fillText("kus001.github.io/focus-timer", 80, H - 64); g.globalAlpha = 1;
     return c;
   }
+  const recapCache = { key: "", c: null };
   function renderRecap() {
     const box = $("#recap", statsEl); if (!box) return;
     $$(".seg button", box).forEach((b) => b.classList.toggle("active", +b.dataset.w === recapWeek));
     // drawn just after the sheet is on screen, and shown as the canvas itself (an image file is only made when you save)
-    const week = recapWeek;
+    const week = recapWeek, cs = getComputedStyle(document.documentElement);
+    const key = [week, st.log.length, st.log.length && st.log[st.log.length - 1].t, cs.getPropertyValue("--accent"), cs.getPropertyValue("--bg1"), document.body.className.includes("light"), localStorage.getItem("focus-timer:logo")].join("|");
+    const place = (c) => { const old = box.querySelector(".recap-img, img"); if (old && old !== c) old.replaceWith(c); };
+    if (recapCache.key === key) return place(recapCache.c);
     (window.requestIdleCallback || ((f) => setTimeout(f, 60)))(() => {
       if (week !== recapWeek || !box.isConnected) return;
       const c = drawRecap(week); c.className = "recap-img"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "Weekly recap image");
-      const old = box.querySelector(".recap-img, img"); if (old) old.replaceWith(c);
+      recapCache.key = key; recapCache.c = c; place(c);
     }, { timeout: 400 });
   }
 
@@ -327,13 +337,13 @@
     }
     const del = e.target.closest(".wg-del"); if (!del) return;
     const id = del.closest(".wg").dataset.id;
-    st.weekGoals = st.weekGoals.filter((g) => g.id !== id); save(); renderStats();
+    st.weekGoals = st.weekGoals.filter((g) => g.id !== id); save(); renderGoals();
   });
   statsEl.addEventListener("change", (e) => {
     if (e.target.matches(".wg-hours")) {
       const g = st.weekGoals.find((x) => x.id === e.target.closest(".wg").dataset.id), v = Math.round(+e.target.value * 2) / 2;
       if (g && v > 0) { g.hours = Math.min(100, v); save(); }
-      renderStats();
+      renderGoals();
     } else if (e.target.matches(".wg-h")) wgHours = Math.min(100, Math.max(0.5, Math.round(+e.target.value * 2) / 2)) || 5;
   });
   statsEl.addEventListener("keydown", (e) => { if (e.target.matches(".wg-hours") && e.key === "Enter") e.target.blur(); });
@@ -347,7 +357,7 @@
     if (!(hours > 0)) { $(".wg-h", f).focus(); return; }
     if (st.weekGoals.some((g) => (g.subject || "").toLowerCase() === subject.toLowerCase())) { window.toast?.("You already have a goal for that. Change its hours instead."); return; }
     st.weekGoals.push({ id: Date.now().toString(36), subject, hours: Math.min(100, hours) });
-    wgPick = ""; save(); renderStats();
+    wgPick = ""; save(); renderGoals();
   });
   $("#stats-range", statsEl).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; st.range = +b.dataset.r; save(); renderStats(); };
 
