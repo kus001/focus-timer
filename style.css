@@ -1590,3 +1590,12 @@ body.light .wg-step:hover { background: rgba(0,0,0,.05); }
 
 /* Stats: each card lays out on its own, so a click or hover only touches that card */
 .sheet .card, .sheet .tile { contain: layout style; }
+
+/* ---- Sheets (Stats, Help, Day view) without live blur ----
+   Live-blurring the whole page behind a sheet had to be redone on every click, hover and scroll.
+   Now the page's controls fade away and the (already soft) background sits dimmed behind the sheet;
+   photo and video backgrounds get a one-time blur. Same feel, a fraction of the work. */
+body.overlay-open .overlay, body.overlay-open .overlay .sheet { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body > main.app, body > #music, body > #dock, body > .quote, body > .note-card { transition: opacity .2s ease; }
+body.overlay-open > :not(#bg):not(.overlay):not(.chart-tip):not(#toast):not(script):not(svg) { opacity: 0 !important; pointer-events: none !important; }
+body.overlay-open #bg-image, body.overlay-open #bg-video { filter: blur(14px); transform: scale(1.06); }
