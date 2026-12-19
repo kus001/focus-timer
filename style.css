@@ -1599,3 +1599,32 @@ body.overlay-open .overlay, body.overlay-open .overlay .sheet { -webkit-backdrop
 body > main.app, body > #music, body > #dock, body > .quote, body > .note-card { transition: opacity .2s ease; }
 body.overlay-open > :not(#bg):not(.overlay):not(.chart-tip):not(#toast):not(script):not(svg) { opacity: 0 !important; pointer-events: none !important; }
 body.overlay-open #bg-image, body.overlay-open #bg-video { filter: blur(14px); transform: scale(1.06); }
+
+/* ---- Notch / home bar (iPhone home-screen app): keep everything inside the safe area.
+   Vars so tests can fake an inset; env() is 0 everywhere else, so nothing moves on desktop. ---- */
+:root { --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px); }
+.app { padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); }
+.panel { top: calc(12px + var(--sa-t)); right: calc(12px + var(--sa-r)); bottom: calc(12px + var(--sa-b)); }
+.dock { top: calc(72px + var(--sa-t)); left: calc(24px + var(--sa-l)); bottom: calc(12px + var(--sa-b)); }
+.overlay { padding: calc(20px + var(--sa-t)) calc(20px + var(--sa-r)) calc(20px + var(--sa-b)) calc(20px + var(--sa-l)); }
+.toast { bottom: calc(24px + var(--sa-b)); }
+.note-card { bottom: calc(84px + var(--sa-b)); }
+.pbar-top { top: var(--sa-t); } .pbar-bottom { bottom: var(--sa-b); }
+.music.docked { left: calc(8px + var(--sa-l)) !important; right: calc(8px + var(--sa-r)); bottom: calc(8px + var(--sa-b)); }
+@media (max-width: 600px) {
+  .topbar { padding: 10px 12px; }
+  .dock { top: calc(62px + var(--sa-t)); left: calc(12px + var(--sa-l)) !important; right: calc(12px + var(--sa-r)) !important; bottom: calc(8px + var(--sa-b)); }
+  .panel { top: 0; right: 0; bottom: 0; padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); }
+  .overlay { padding: var(--sa-t) var(--sa-r) 0 var(--sa-l); }
+  .sheet { padding-bottom: var(--sa-b); }
+  .toast { bottom: calc(80px + var(--sa-b)); }
+  .note-card { bottom: calc(132px + var(--sa-b)); }
+}
+@media (max-height: 560px) {
+  .topbar { padding-top: 8px; }
+  .dock { top: calc(56px + var(--sa-t)); }
+}
+.dock { transform: translateX(calc(-100% - 24px - var(--sa-l))); }
+.dock.open { transform: none; }
+.panel { transform: translateX(calc(110% + var(--sa-r))); }
+.panel.open { transform: none; }

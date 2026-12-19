@@ -224,7 +224,22 @@
 
   const root = document.documentElement;
   window.addEventListener("overlay-change", () => { if (!document.body.classList.contains("overlay-open")) renderClock(); });
-  function syncThemeColor() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = state.theme.bg1 || "#141414"; }
+  function syncThemeColor() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = state.theme.bg1 || "#141414"; syncTouchIcon(); }
+  // Home-screen icon (iPhone "Add to Home Screen" reads it when you add the app): theme bg tile + accent logo mark
+  let lastTouchIcon = "";
+  function syncTouchIcon() {
+    const t = state.theme, shape = logoKey(), key = t.bg1 + t.accent + shape;
+    if (key === lastTouchIcon || !LOGOS[shape]) return;
+    lastTouchIcon = key;
+    const c = document.createElement("canvas"); c.width = c.height = 180;
+    const x = c.getContext("2d"), L = LOGOS[shape], k = 92 / 24;
+    x.fillStyle = t.bg1 || "#141414"; x.fillRect(0, 0, 180, 180);
+    x.save(); x.translate(90 - 12 * k, 90 - 12 * k); x.scale(k, k);
+    x.lineWidth = 3.2; x.lineJoin = "round"; x.lineCap = "round"; x.strokeStyle = x.fillStyle = t.accent;
+    x.stroke(new Path2D(L.o)); x.fill(new Path2D(L.h)); x.restore();
+    const link = document.querySelector('link[rel="apple-touch-icon"]');
+    if (link) link.href = c.toDataURL("image/png");
+  }
   function applyTheme() {
     setTimeout(syncThemeColor);
     const t = state.theme;
@@ -1370,6 +1385,7 @@
     if (old) old.outerHTML = logoSVG(k);
     document.body.dataset.logo = k;
     $$("#logo-pick button").forEach((b) => { b.classList.toggle("active", b.dataset.logo === k); b.setAttribute("aria-pressed", b.dataset.logo === k); });
+    syncTouchIcon();
     lastFav = null; drawFavicon(isRunning() ? currentRemaining() / (state.durations[timer.mode] * 60) : null, isRunning());
   }
   function bindLogoPicker() {

@@ -231,7 +231,7 @@
     let best = null;
     for (const [k, mw] of cands) {
       const [w, h] = setFit(k, mw);
-      const want = [Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)), Math.max(8, Math.min(innerHeight - h - 8, cy - h / 2))];
+      const S = safe(), want = [Math.max(S.l, Math.min(S.r - w, cx - w / 2)), Math.max(S.t, Math.min(S.b - h, cy - h / 2))];
       const spot = freeSpot(want[0], want[1], w, h, obs);
       if (!spot) continue;
       // distance from the wanted spot, plus a cost for every step of shrinking
@@ -246,7 +246,7 @@
   function placeQuote(fallback) {
     const pinned = fallback ? null : x.pos;
     box.style.maxWidth = ""; box.style.width = ""; box.style.fontSize = "";
-    const full = Math.min(parseFloat(box.style.getPropertyValue("--q-width")) || x.width, innerWidth - 32);
+    const full = Math.min(parseFloat(box.style.getPropertyValue("--q-width")) || x.width, safe().r - safe().l - 16);
     let cx, cy, maxW = full;
     if (pinned) { cx = (pinned.x / 100) * innerWidth; cy = (pinned.y / 100) * innerHeight; }
     else {
@@ -254,7 +254,7 @@
       const clock = document.querySelector("#clock").getBoundingClientRect();
       const dock = document.querySelector("#dock");
       const dockRight = dock && dock.classList.contains("open") && innerWidth > 999 ? dock.getBoundingClientRect().right : 0;
-      const gapR = innerWidth - clock.right, gapL = clock.left - dockRight;
+      const S = safe(), gapR = S.r + 8 - clock.right, gapL = clock.left - Math.max(dockRight, S.l - 8);
       const gap = x.side === "left" ? gapL : gapR;
       if (gap >= 220) {
         maxW = Math.min(full, gap - 48);
@@ -302,13 +302,20 @@
     if (skip !== "music" && mu && !mu.hidden) { const r = mu.getBoundingClientRect(); if (r.width) list.push({ l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad }); }
     return list;
   }
+  // the usable screen: 8px margins plus the notch / home bar insets (all zero on desktop)
+  let saProbe = null;
+  function safe() {
+    if (!saProbe) { saProbe = document.createElement("div"); saProbe.setAttribute("aria-hidden", "true"); saProbe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;inset:var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l)"; document.body.appendChild(saProbe); }
+    const q = saProbe.getBoundingClientRect();
+    return { l: q.left + 8, t: q.top + 8, r: (q.right || innerWidth) - 8, b: (q.bottom || innerHeight) - 8 };
+  }
   // nearest spot to (left, top) that is on screen and clear of every obstacle; null if there is none
   function freeSpot(left, top, w, h, obs) {
     const hit = (x, y) => obs.some((o) => x < o.r && x + w > o.l && y < o.b && y + h > o.t);
-    const inView = (x, y) => x >= 8 && y >= 8 && x + w <= innerWidth - 8 && y + h <= innerHeight - 8;
+    const S = safe(), inView = (x, y) => x >= S.l && y >= S.t && x + w <= S.r && y + h <= S.b;
     if (inView(left, top) && !hit(left, top)) return [left, top];
     let best = null, bd = Infinity;
-    for (let y = 8; y + h <= innerHeight - 8; y += 10) for (let x = 8; x + w <= innerWidth - 8; x += 10) {
+    for (let y = S.t; y + h <= S.b; y += 10) for (let x = S.l; x + w <= S.r; x += 10) {
       if (hit(x, y)) continue;
       const d = Math.hypot(x - left, y - top);
       if (d < bd) { bd = d; best = [x, y]; }
@@ -323,7 +330,7 @@
   function keepOut(left, top, w, h) {
     const z = timerZone();
     if (!z || left + w <= z.l || left >= z.r || top + h <= z.t || top >= z.b) return [left, top];
-    const fitsX = (x) => x >= 8 && x + w <= innerWidth - 8, fitsY = (y) => y >= 8 && y + h <= innerHeight - 8;
+    const S = safe(), fitsX = (x) => x >= S.l && x + w <= S.r, fitsY = (y) => y >= S.t && y + h <= S.b;
     const options = [
       [z.l - w, top], [z.r, top], [left, z.t - h], [left, z.b],
     ].filter(([x, y]) => fitsX(x) && fitsY(y));
@@ -353,8 +360,8 @@
     drag.moved = true;
     box.classList.add("dragging");
     const w = box.offsetWidth, h = box.offsetHeight;
-    const left = Math.max(8, Math.min(innerWidth - w - 8, e.clientX - drag.dx));
-    const top = Math.max(8, Math.min(innerHeight - h - 8, e.clientY - drag.dy));
+    const S = safe(), left = Math.max(S.l, Math.min(S.r - w, e.clientX - drag.dx));
+    const top = Math.max(S.t, Math.min(S.b - h, e.clientY - drag.dy));
     box.style.left = left + "px"; box.style.top = top + "px";
     // over the timer, the top buttons, the dock or the music player: that part frosts over and the quote stays crisp on top
     const under = hits(left, top, w, h, drag.obs).map((o) => o.el).filter(Boolean);
