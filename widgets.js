@@ -45,7 +45,7 @@
   window.addEventListener("toggle-dock", toggleDock);
   // On small screens the dock covers the timer, so a tap outside it closes it
   document.addEventListener("pointerdown", (e) => {
-    if (!w.open || innerWidth >= 1000 || dock.contains(e.target) || e.target.closest("#dock-btn, .overlay, .panel, #task-menu")) return;
+    if (!w.open || innerWidth >= 1000 || dock.contains(e.target) || e.target.closest("#dock-btn, .overlay, .panel, #task-menu, #subj-menu")) return;
     w.open = false; save(); applyDock();
   });
   $$(".w-toggle").forEach((b) => (b.onclick = () => { w.collapsed[b.dataset.w] = !w.collapsed[b.dataset.w]; save(); applyDock(); }));
@@ -82,13 +82,74 @@
   };
   window.subjects = subjects;
 
-  function addTodo(text, date = "") {
+  function addTodo(text, date = "", subject = "") {
     const parsed = subjects.parse(text.trim());
     text = parsed.text || (parsed.subject ? "#" + parsed.subject : "");
     if (!text) return;
-    w.todos.push({ id: uid(), text, done: false, date, subject: parsed.subject || "" });
+    w.todos.push({ id: uid(), text, done: false, date, subject: parsed.subject || subject || "" });
     save(); renderAll();
   }
+
+  // ---------- Subject picker: click instead of typing #name ----------
+  function knownSubjects() {
+    const n = {};
+    for (const t of w.todos) if (t.subject) n[t.subject] = (n[t.subject] || 0) + 1;
+    try { for (const e of JSON.parse(localStorage.getItem("focus-timer:stats:v1") || "{}").log || []) { const sj = e.subject || subjects.parse(e.task || "").subject; if (sj) n[sj] = (n[sj] || 0) + 1; } } catch {}
+    return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b));
+  }
+  const subjMenu = document.createElement("div");
+  subjMenu.id = "subj-menu"; subjMenu.className = "task-menu subj-menu"; subjMenu.hidden = true;
+  subjMenu.setAttribute("role", "menu");
+  document.body.appendChild(subjMenu);
+  let subjAnchor = null;
+  function closeSubj() { subjMenu.hidden = true; subjAnchor?.classList.remove("open"); subjAnchor = null; }
+  function openSubj(anchor, current, onPick) {
+    if (subjAnchor === anchor) return closeSubj();
+    closeSubj(); subjAnchor = anchor; anchor.classList.add("open");
+    const opt = (name, label, extra = "") => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "task-opt" + (name === current ? " on" : "") + extra; b.setAttribute("role", "menuitem");
+      b.innerHTML = name ? `<i class="sdot" style="--c:${subjects.color(name)}"></i>` : `<i class="sdot none"></i>`;
+      const t = document.createElement("span"); t.className = "name"; t.textContent = label; b.append(t);
+      if (name === current) b.insertAdjacentHTML("beforeend", icon("check"));
+      b.onclick = () => { closeSubj(); onPick(name); };
+      return b;
+    };
+    subjMenu.innerHTML = `<div class="task-menu-head">Subject</div>`;
+    const list = knownSubjects();
+    if (current && !list.includes(current)) list.unshift(current);
+    for (const n of list) subjMenu.append(opt(n, n));
+    subjMenu.append(opt("", "No subject", " plain"));
+    const f = document.createElement("form"); f.className = "subj-new"; f.autocomplete = "off";
+    f.innerHTML = `${icon("plus")}<input type="text" maxlength="24" placeholder="New subject" aria-label="New subject" />`;
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const v = f.querySelector("input").value.trim().replace(/^#/, "").replace(/\s+/g, "-").toLowerCase();
+      if (v) { closeSubj(); onPick(v); }
+    };
+    subjMenu.append(f);
+    subjMenu.hidden = false;
+    const r = anchor.getBoundingClientRect(), mw = subjMenu.offsetWidth, mh = subjMenu.offsetHeight;
+    subjMenu.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.left)) + "px";
+    subjMenu.style.top = (r.bottom + 6 + mh > innerHeight - 8 && r.top - 6 - mh > 8 ? r.top - 6 - mh : r.bottom + 6) + "px";
+    if (!list.length) f.querySelector("input").focus();
+  }
+  document.addEventListener("pointerdown", (e) => { if (!subjMenu.hidden && !subjMenu.contains(e.target) && !subjAnchor?.contains(e.target)) closeSubj(); }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !subjMenu.hidden) { e.stopPropagation(); closeSubj(); } }, true);
+  window.addEventListener("resize", closeSubj);
+  document.getElementById("dock")?.addEventListener("scroll", closeSubj, { passive: true });
+
+  // the add form's subject button
+  let newSubj = "";
+  const subjBtn = $("#todo-subj");
+  function paintSubjBtn() {
+    subjBtn.classList.toggle("set", !!newSubj);
+    subjBtn.style.setProperty("--c", newSubj ? subjects.color(newSubj) : "currentColor");
+    subjBtn.innerHTML = newSubj ? `<i class="sdot"></i><span>${newSubj.replace(/[&<>"]/g, "")}</span>` : icon("tag");
+    subjBtn.title = newSubj ? `Subject: ${newSubj}` : "Subject (optional)";
+  }
+  subjBtn.onclick = () => openSubj(subjBtn, newSubj, (v) => { newSubj = v; paintSubjBtn(); $("#todo-new").focus(); });
+  paintSubjBtn();
 
   function renderTodos() {
     const items = visibleTodos();
@@ -148,8 +209,9 @@
 
     const subj = document.createElement("button");
     subj.type = "button"; subj.className = "subj";
-    if (item.subject) { subj.textContent = item.subject; subj.style.setProperty("--c", subjects.color(item.subject)); subj.title = `Subject: ${item.subject}. Click to remove, or type #name in the task to change it.`; subj.onclick = () => { item.subject = ""; save(); renderAll(); }; }
-    else subj.hidden = true;
+    if (item.subject) { subj.textContent = item.subject; subj.style.setProperty("--c", subjects.color(item.subject)); subj.title = `Subject: ${item.subject}. Click to change`; }
+    else { subj.classList.add("empty"); subj.innerHTML = icon("tag"); subj.title = "Add a subject"; }
+    subj.onclick = () => openSubj(subj, item.subject || "", (v) => { item.subject = v; save(); renderAll(); });
 
     li.append(cb, txt, subj, meta, date, focusBtn, del);
 
@@ -178,7 +240,7 @@
 
   $("#todo-form").onsubmit = (e) => {
     e.preventDefault();
-    addTodo($("#todo-new").value, $("#todo-date").value);
+    addTodo($("#todo-new").value, $("#todo-date").value, newSubj);
     $("#todo-new").value = ""; $("#todo-date").value = "";
   };
   $$(".todo-filters [data-f]").forEach((b) => (b.onclick = () => { w.filter = b.dataset.f; save(); renderTodos(); }));

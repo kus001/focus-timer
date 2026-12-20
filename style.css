@@ -1694,3 +1694,31 @@ body.light { --sb-thumb: color-mix(in srgb, var(--accent) 34%, rgba(0,0,0,.16));
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) transparent; }
 }
+
+/* ---- Subject picker (to-do list): pick a subject instead of typing #name ---- */
+.subj-btn { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; min-width: 34px; max-width: 110px; padding: 0 9px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.08); color: var(--text); font: 500 12.5px/1 Inter, system-ui, sans-serif; cursor: pointer; }
+.subj-btn svg { width: 15px; height: 15px; opacity: .7; }
+.subj-btn:hover, .subj-btn.open { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.subj-btn.set { color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border-color: color-mix(in srgb, var(--c) 30%, transparent); }
+.subj-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subj-btn .sdot, .subj-menu .sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex-shrink: 0; display: inline-block; }
+.subj-menu .sdot.none { background: none; box-shadow: inset 0 0 0 1.5px currentColor; opacity: .4; }
+body.light .subj-btn { background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.12); }
+body.light .subj-btn.set { color: color-mix(in srgb, var(--c) 70%, #000); background: color-mix(in srgb, var(--c) 18%, transparent); border-color: color-mix(in srgb, var(--c) 35%, transparent); }
+.subj-menu { position: fixed; z-index: 45; transform: none; width: 210px; max-height: min(340px, 70vh); overflow-y: auto; }
+.subj-menu .task-opt { font-size: 13.5px; padding: 7px 8px; }
+.subj-menu .task-opt svg { width: 14px; height: 14px; opacity: .7; }
+.subj-menu .task-opt.plain .name { opacity: .65; }
+.subj-new { display: flex; align-items: center; gap: 8px; margin: 4px 2px 2px; padding: 6px 8px 2px; border-top: 1px solid rgba(255,255,255,.08); }
+.subj-new svg { width: 14px; height: 14px; opacity: .5; flex-shrink: 0; }
+.subj-new input { flex: 1; min-width: 0; height: 30px; border: 0; background: none; color: inherit; font: inherit; font-size: 13.5px; outline: none; }
+.subj-new input::placeholder { color: inherit; opacity: .45; }
+body.light .subj-new { border-top-color: rgba(0,0,0,.08); }
+/* each to-do: an empty tag appears on hover so you can add a subject later */
+.subj.empty { --c: currentColor; display: inline-grid; place-items: center; padding: 2px 5px; background: none; opacity: 0; transition: opacity .15s; }
+.subj.empty svg { width: 13px; height: 13px; }
+.todo:hover .subj.empty, .subj.empty.open, .subj.empty:focus-visible { opacity: .45; }
+.subj.empty:hover { opacity: .8; background: rgba(127,127,127,.12); }
+.subj.open { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 45%, transparent); }
+@media (hover: none) { .subj.empty { opacity: .35; } }
