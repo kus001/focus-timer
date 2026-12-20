@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-title" content="Focus" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="style.css?v=98" />
+  <link rel="stylesheet" href="style.css?v=99" />
 </head>
 <body>
   <!-- Background layers -->
@@ -33,7 +33,7 @@
         <a class="brand" href="https://github.com/kus001" target="_blank" rel="noopener" title="Made by kus"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>focus</span></a>
       </div>
       <div class="top-actions">
-        <button class="icon-btn streak-btn" id="stats-btn" title="Stats (H)" data-icon="chart"><span id="streak-badge" class="streak-badge" hidden></span></button>
+        <button class="icon-btn streak-btn" id="stats-btn" title="Stats (H)" data-icon="chart"></button>
         <button class="icon-btn" id="mode-btn" title="Light mode (L)" data-icon="sun"></button>
         <button class="icon-btn" id="help-btn" title="Keyboard shortcuts (?)" data-icon="keyboard"></button>
         <button class="icon-btn" id="sound-btn" title="Video sound (M)" hidden data-icon="muted"></button>
@@ -68,7 +68,7 @@
       <div class="sessions" id="sessions"></div>
       <button class="goal" id="goal" type="button" title="Daily goal (opens stats)" hidden>
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle class="g-track" cx="10" cy="10" r="8"/><circle class="g-fill" id="goal-fill" cx="10" cy="10" r="8" pathLength="100"/></svg>
-        <span id="goal-text"></span>
+        <span id="goal-text"></span><span id="goal-streak" class="goal-streak" hidden></span>
       </button>
     </section>
 
@@ -142,7 +142,7 @@
     <div class="tab-body" data-body="theme" hidden>
       <div class="adv"><h3>My themes</h3>
       <div id="my-themes" class="preset-grid"></div>
-      <p id="my-themes-empty" class="hint">Save the look you have now, or import a theme link, and it shows up here.</p>
+      <p id="my-themes-empty" class="hint">Nothing saved yet.</p>
       <div class="row-btns"><button class="btn btn-ic" id="save-theme-btn" type="button"><span data-icon="plus"></span>Save current theme</button></div>
       </div>
 
@@ -168,7 +168,6 @@
       <label class="row adv">Panel blur <input type="range" id="c-blur" min="0" max="30" /></label>
 
       <div class="adv"><h3>Share / import theme</h3>
-      <p class="hint">A theme link holds your colors, font, clock style and background. Themes you import are saved to My themes.</p>
       <div class="row-btns">
         <button class="btn" id="copy-theme-link">Copy theme link</button>
       </div>
@@ -184,7 +183,6 @@
       <div id="live-opts" class="live-opts">
         <label class="row">Time zone <select id="live-tz"></select></label>
         <label class="row">Format <select id="live-24"><option value="">Automatic</option><option value="12">12-hour</option><option value="24">24-hour</option></select></label>
-        <p class="hint">Press C to switch between the clock and the timer. The timer keeps running underneath, and the time style below applies to both.</p>
       </div>
       <h3>Time style</h3>
       <div id="clock-styles" class="style-grid"></div>
@@ -265,7 +263,6 @@
 
     <div class="tab-body" data-body="background" hidden>
       <h3>Live gradients</h3>
-      <p class="hint">Slow, melting color fields. Picking one also matches the app's colors to it.</p>
       <div id="live-list" class="live-list"></div>
       <label class="row adv">Motion
         <select id="live-speed">
@@ -276,7 +273,6 @@
       </label>
 
       <h3>YouTube background</h3>
-      <p class="hint">Paste any YouTube link (video, live stream, Shorts). It plays muted and loops behind the timer.</p>
       <input id="yt-input" class="text" type="text" placeholder="https://www.youtube.com/watch?v=..." />
       <div class="row-btns">
         <button class="btn primary" id="yt-add">Use this video</button>
@@ -310,14 +306,12 @@
       <div class="row">Short break <span class="stepper"><button data-step="short,-1" title="Less" data-icon="minus"></button><input type="number" id="d-short" min="1" max="120" /><button data-step="short,1" title="More" data-icon="plus"></button></span></div>
       <div class="row">Long break <span class="stepper"><button data-step="long,-1" title="Less" data-icon="minus"></button><input type="number" id="d-long" min="1" max="120" /><button data-step="long,1" title="More" data-icon="plus"></button></span></div>
       <div class="row adv">Long break every <span class="stepper"><button data-step="interval,-1" title="Less" data-icon="minus"></button><input type="number" id="d-interval" min="2" max="10" /><button data-step="interval,1" title="More" data-icon="plus"></button></span></div>
-      <p class="hint adv">Focus sessions before a long break. Changes apply right away unless that timer is running.</p>
       <h3>Behavior</h3>
       <label class="row">Auto-start next session <input type="checkbox" id="auto-start" /></label>
       <label class="row adv">Ask for a quick note after each focus session <input type="checkbox" id="note-ask" /></label>
       <h3>Daily goal</h3>
       <div class="row">Hours of focus a day <span class="stepper"><button data-goal="-0.5" title="Less" data-icon="minus"></button><input type="number" id="goal-h" min="0" max="16" step="0.5" /><button data-goal="0.5" title="More" data-icon="plus"></button></span></div>
       <label class="row adv">Show goal under the timer <input type="checkbox" id="goal-show" /></label>
-      <p class="hint adv">Set it to 0 to turn the goal off.</p>
       <h3>Alerts</h3>
       <label class="row">Sound when a session ends <input type="checkbox" id="chime" /></label>
       <label class="row adv">Sound
@@ -337,7 +331,7 @@
       <h3>Strict mode</h3>
       <label class="row">Lock focus sessions <input type="checkbox" id="strict" /></label>
       <label class="row adv" id="strict-nudge-row">Nudge me when I switch tabs <input type="checkbox" id="strict-nudge" /></label>
-      <p class="hint adv">While a focus session runs you can't pause, skip, reset or switch modes. Press pause twice to give up; given-up sessions don't count.</p>
+      <p class="hint adv">Pause twice to give up. Given-up sessions don't count.</p>
       <div class="row-btns adv"><button class="btn" id="reset-all">Reset all settings</button></div>
     </div>
 
@@ -345,7 +339,6 @@
       <h3>Study quotes</h3>
       <label class="row">Show quotes <input type="checkbox" id="q-show" /></label>
       <div class="q-sets-row"><span>Collections</span><div class="q-sets" id="q-sets" role="group" aria-label="Quote collections"></div></div>
-      <p class="hint adv">Drag the quote anywhere on the screen. It stays where you drop it.</p>
       <label class="row adv">Default spot
         <select id="q-side"><option value="right">Right of the timer</option><option value="left">Left of the timer</option></select>
       </label>
@@ -377,7 +370,6 @@
       <label class="row adv">Show author <input type="checkbox" id="q-author" /></label>
       <label class="row adv">Use built-in quotes <input type="checkbox" id="q-builtin" /></label>
       <div class="adv"><h3>Your own quotes</h3>
-      <p class="hint">One per line. Add the author after a dash, like: Small steps count. - Me</p>
       <textarea id="q-custom" class="text" rows="5" placeholder="Done is better than perfect. - Sheryl Sandberg"></textarea>
       <div class="row-btns">
         <button class="btn" id="q-next">Show next quote</button>
@@ -386,7 +378,7 @@
       </div>
 
       <h3>Google Calendar</h3>
-      <p class="hint">Add each focus session and lap to a "Focus sessions" calendar in your Google Calendar: when it started and ended, what you worked on, and your note. The app can only see that one calendar.</p>
+      <p class="hint">Sessions go to their own "Focus sessions" calendar.</p>
       <label class="row">Add sessions to Google Calendar <input type="checkbox" id="gc-on" /></label>
       <div class="gc-box" id="gc-box" hidden>
         <label class="row" id="gc-gid-row">Google client ID <input id="gc-gid" class="text" type="text" placeholder="1234-abc.apps.googleusercontent.com" style="width:200px" /></label>
@@ -396,7 +388,7 @@
 
       <div class="install-box" id="install-box" hidden>
         <h3>App</h3>
-        <div class="row install-row"><span id="install-text">Install Focus as an app: its own window, a taskbar icon, and it works offline.</span><button class="btn btn-ic" id="install-btn" type="button"><span data-icon="download"></span>Install</button></div>
+        <div class="row install-row"><span id="install-text">Install as an app</span><button class="btn btn-ic" id="install-btn" type="button"><span data-icon="download"></span>Install</button></div>
       </div>
       <h3>Interface</h3>
       <label class="row">Show logo <input type="checkbox" id="ui-brand" /></label>
@@ -406,7 +398,6 @@
       <label class="row adv">Hide extras while timer runs <input type="checkbox" id="ui-zen" /></label>
       <label class="row adv">Buttons opacity <input type="range" id="ui-opacity" min="30" max="100" /></label>
       <div class="adv"><h3>Backup</h3>
-      <p class="hint">Save your settings, themes, to-dos, calendar, stats and sounds to a file. Load it on another browser or computer to pick up where you left off.</p>
       <div class="row-btns">
         <button class="btn btn-ic" id="backup-export" type="button"><span data-icon="download"></span>Export backup</button>
         <button class="btn btn-ic" id="backup-import" type="button"><span data-icon="upload"></span>Import backup</button>
@@ -419,7 +410,6 @@
       <p class="hint" id="backup-status" hidden></p>
       </div>
       <h3>Start fresh</h3>
-      <p class="hint">Erase everything this timer has saved in this browser: settings, themes, to-dos, calendar, stats and notes.</p>
       <div class="row-btns"><button class="btn btn-danger" id="erase-start" type="button">Erase all data</button></div>
       <div class="backup-confirm erase-confirm" id="erase-confirm" hidden>
         <p>This can't be undone. Export a backup first if you might want anything back. Type <b>erase</b> to confirm.</p>
@@ -432,11 +422,11 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=98"></script>
-  <script src="app.js?v=98"></script>
-  <script src="widgets.js?v=98"></script>
-  <script src="extras.js?v=98"></script>
-  <script src="stats.js?v=98"></script>
-  <script src="gcal.js?v=98"></script>
+  <script src="icons.js?v=99"></script>
+  <script src="app.js?v=99"></script>
+  <script src="widgets.js?v=99"></script>
+  <script src="extras.js?v=99"></script>
+  <script src="stats.js?v=99"></script>
+  <script src="gcal.js?v=99"></script>
 </body>
 </html>

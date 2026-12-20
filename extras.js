@@ -425,7 +425,7 @@
   { const box = $("#q-sets");
     if (box) {
       x.sets = x.sets || {};
-      const draw = () => { box.innerHTML = Object.entries(COLLECTION_NAMES).map(([k, n]) => `<button type="button" class="q-set${x.sets[k] !== false ? " on" : ""}" data-set="${k}" aria-pressed="${x.sets[k] !== false}">${n} <small>${COLLECTIONS[k].length}</small></button>`).join(""); };
+      const draw = () => { box.innerHTML = Object.entries(COLLECTION_NAMES).map(([k, n]) => `<button type="button" class="q-set${x.sets[k] !== false ? " on" : ""}" data-set="${k}" aria-pressed="${x.sets[k] !== false}">${n}</button>`).join(""); };
       box.onclick = (e) => { const b = e.target.closest("[data-set]"); if (!b) return; const k = b.dataset.set; x.sets[k] = x.sets[k] === false; if (!Object.keys(COLLECTIONS).some((c) => x.sets[c] !== false)) x.sets[k] = true; save(); draw(); nextQuote(); };
       draw();
     } }

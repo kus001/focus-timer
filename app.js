@@ -140,7 +140,7 @@
   }
   function syncFonts() {
     const k = state.clock || {}, q = document.querySelector(".quote");
-    loadFonts(["Inter", fixFont(state.theme?.font), k.font, k.style === "mono" ? "JetBrains Mono" : "", k.style === "words" ? "Manrope" : "", q && q.classList.contains("quote-mono") ? "JetBrains Mono" : ""]);
+    loadFonts(["Geist", fixFont(state.theme?.font), k.font, k.style === "mono" ? "JetBrains Mono" : "", k.style === "words" ? "Manrope" : "", q && q.classList.contains("quote-mono") ? "JetBrains Mono" : ""]);
   }
   window.syncFonts = () => syncFonts();
   let state;
@@ -271,15 +271,10 @@
   function renderPresets() {
     const grid = $("#theme-presets");
     grid.innerHTML = "";
-    let group = null;
     const mode = state.theme.mode || nativeMode(state.theme);
     for (const [key, t0] of Object.entries(THEMES)) {
+      if (t0.group !== "Calm" && state.theme.preset !== key) continue;
       const t = { ...t0, ...variant(key, mode) };
-      if (t.group !== group) {
-        group = t.group;
-        const h = document.createElement("div"); h.className = "preset-group"; h.textContent = group;
-        grid.appendChild(h);
-      }
       const b = document.createElement("button");
       b.className = "preset"; b.dataset.preset = key;
       b.style.background = `linear-gradient(135deg, ${t.bg1}, ${t.bg2})`;
@@ -1015,6 +1010,7 @@
     const g = $("#clock-styles");
     g.innerHTML = "";
     for (const s of CLOCK_STYLES) {
+      if ((s.id === "outline" || s.id === "glow") && state.clock.style !== s.id) continue; // retired, kept only for whoever still uses them
       const b = document.createElement("button");
       b.className = "style-opt" + (state.clock.style === s.id ? " active" : "");
       b.innerHTML = `<div class="pv">${s.pv}</div><div>${s.name}</div>`;
@@ -1477,7 +1473,6 @@
       $$(".set-mode button").forEach((b) => { b.classList.toggle("active", b.dataset.setmode === m); b.setAttribute("aria-pressed", b.dataset.setmode === m); });
     };
     $$(".set-mode button").forEach((b) => (b.onclick = () => setPanelMode(b.dataset.setmode)));
-    $$(".tab-body").forEach((b) => b.insertAdjacentHTML("beforeend", '<p class="hint simple-only more-hint">Looking for more? Switch to <button type="button" class="link-btn" data-goadv>Advanced</button> at the top to see every option.</p>'));
     $$("[data-goadv]").forEach((b) => (b.onclick = () => { setPanelMode("advanced"); $("#panel").scrollTop = 0; }));
     setPanelMode(localStorage.getItem("focus-timer:settings-mode") || "simple");
 

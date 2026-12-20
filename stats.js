@@ -64,13 +64,16 @@
     return { cur, best: Math.max(best, cur), today: has(today) };
   }
 
-  // ---------- Streak badge on the stats button ----------
+  // ---------- Streak: a quiet note next to today's progress under the timer ----------
   function renderBadge() {
-    const { cur } = streaks(dayTotals());
-    const b = $("#streak-badge");
-    b.hidden = cur < 1;
-    b.textContent = cur;
-    $("#stats-btn").title = cur ? `Stats (H) · ${cur}-day streak` : "Stats (H)";
+    const { cur, today: doneToday } = streaks(dayTotals());
+    const s = $("#goal-streak");
+    s.hidden = cur < 2;
+    s.textContent = `${cur} days in a row`;
+    s.classList.toggle("pending", !doneToday);
+    s.title = doneToday ? "" : "Focus today to keep it going";
+    $("#stats-btn").title = cur ? `Stats (H) · ${cur} days in a row` : "Stats (H)";
+    renderGoal();
   }
 
   // ---------- Overlays ----------
@@ -251,7 +254,7 @@
     const g = c.getContext("2d"), cs = getComputedStyle(document.documentElement), bs = getComputedStyle(document.body);
     const v = (n, f) => (cs.getPropertyValue(n) || bs.getPropertyValue(n)).trim() || f;
     const bg1 = v("--bg1", "#141414"), bg2 = v("--bg2", "#2b2a28"), text = v("--text", "#f2f0ec"), accent = v("--accent", "#e6e2da");
-    const font = (w, px) => `${w} ${px}px Inter, system-ui, sans-serif`;
+    const font = (w, px) => `${w} ${px}px Geist, system-ui, sans-serif`;
     const d = weekData(offset);
     const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, bg1); grad.addColorStop(1, bg2);
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
@@ -624,12 +627,11 @@
   const KEYS = [
     ["Space", "Start or pause"], ["R", "Reset"], ["J", "Lap: log time so far and jot a note"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],
     ["F", "Fullscreen"], ["L", "Light or dark mode"], ["C", "Live clock or timer"], ["T", "To-do and calendar"], ["O", "Plan tomorrow"], ["H", "Stats"], [",", "Settings"],
-    ["Q", "Next quote"], ["M", "Background video sound"], ["?", "This list"], ["Esc", "Close"],
+    ["Q", "Next quote"], ["M", "Background video sound"], ["?", "Shortcuts"],
   ];
   const helpEl = overlay("help", "Keyboard shortcuts");
   helpEl.classList.add("help");
-  $(".sheet-body", helpEl).innerHTML = `<ul class="keys">${KEYS.map(([k, d]) => `<li><span>${d}</span><span>${k.split(" ").map((x) => `<kbd>${esc(x)}</kbd>`).join("")}</span></li>`).join("")}</ul>
-    <p class="hint">Shortcuts are off while you type in a text box. With strict mode on, reset, skip and mode keys wait until the focus session ends.</p>`;
+  $(".sheet-body", helpEl).innerHTML = `<ul class="keys">${KEYS.map(([k, d]) => `<li><span>${d}</span><span>${k.split(" ").map((x) => `<kbd>${esc(x)}</kbd>`).join("")}</span></li>`).join("")}</ul>`;
   // Easter egg: the key caps press down like a real keyboard, light up in the theme color,
   // and make a soft linear-switch "thock" (made with Web Audio, no files).
   let kctx = null;
@@ -674,8 +676,10 @@
   function renderGoal() {
     const el = $("#goal");
     const goalMin = Math.round(goalFor(ymd(new Date())) * 60);
-    el.hidden = !(goalMin > 0 && st.goalShow);
-    if (goalMin <= 0) return;
+    const showGoal = goalMin > 0 && st.goalShow;
+    el.hidden = !showGoal && $("#goal-streak").hidden;
+    el.classList.toggle("no-goal", !showGoal);
+    if (!showGoal) return;
     const done = dayTotals()[ymd(new Date())] || 0;
     const frac = Math.min(1, done / goalMin);
     $("#goal-fill").style.strokeDasharray = `${frac * 100} 100`;

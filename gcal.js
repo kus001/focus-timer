@@ -131,10 +131,10 @@
     const n = pending();
     const s = $("#gc-status");
     s.className = "hint" + (lastKind ? " " + lastKind : "");
-    s.textContent = lastMsg || (!clientId() ? "Paste the client ID from your Google Cloud project (the same one the YouTube playlist picker uses), then connect."
-      : !cfg.connected ? "Connect once and your sessions start showing up in Google Calendar."
-      : n ? `${n} session${n === 1 ? "" : "s"} waiting to sync. They'll go up next time you press Start, or press Sync now.`
-      : "Connected. New sessions are added to your Focus sessions calendar.");
+    s.textContent = lastMsg || (!clientId() ? "Paste your Google client ID, then connect."
+      : !cfg.connected ? ""
+      : n ? `${n} waiting to sync`
+      : "Connected");
   }
   if (on) {
     on.onchange = () => { cfg.on = on.checked; save(); lastMsg = ""; render(); };
