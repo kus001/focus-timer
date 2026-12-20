@@ -9,26 +9,26 @@
   // ---------- Presets ----------
   // "Calm" presets: muted, low-glare palettes. "Vivid" are the original brighter ones.
   const THEMES = {
-    graphite: { group: "Calm", name: "Graphite", accent: "#e6e2da", text: "#f2f0ec", bg1: "#141414", bg2: "#2b2a28", font: "Inter" },
-    fjord:    { group: "Calm", name: "Fjord",    accent: "#8fbcc8", text: "#e4ebef", bg1: "#151c22", bg2: "#2c3b47", font: "Inter" },
+    graphite: { group: "Calm", name: "Graphite", accent: "#e6e2da", text: "#f2f0ec", bg1: "#141414", bg2: "#2b2a28", font: "Geist" },
+    fjord:    { group: "Calm", name: "Fjord",    accent: "#8fbcc8", text: "#e4ebef", bg1: "#151c22", bg2: "#2c3b47", font: "Geist" },
     moss:     { group: "Calm", name: "Moss",     accent: "#a9b78d", text: "#e8ebdf", bg1: "#141813", bg2: "#2d3627", font: "Geist" },
-    clay:     { group: "Calm", name: "Clay",     accent: "#d6a679", text: "#f0e6da", bg1: "#1b1613", bg2: "#3d2c22", font: "Inter" },
-    tide:     { group: "Calm", name: "Tide",     accent: "#86c1b6", text: "#e2efec", bg1: "#0e191b", bg2: "#1f3b3d", font: "Inter" },
+    clay:     { group: "Calm", name: "Clay",     accent: "#d6a679", text: "#f0e6da", bg1: "#1b1613", bg2: "#3d2c22", font: "Geist" },
+    tide:     { group: "Calm", name: "Tide",     accent: "#86c1b6", text: "#e2efec", bg1: "#0e191b", bg2: "#1f3b3d", font: "Geist" },
     rosewood: { group: "Calm", name: "Rosewood", accent: "#dca3a6", text: "#f2e5e5", bg1: "#1a1415", bg2: "#3b2629", font: "Plus Jakarta Sans" },
     ink:      { group: "Calm", name: "Ink",      accent: "#a8b9d9", text: "#dfe5ee", bg1: "#0f1217", bg2: "#1e2533", font: "JetBrains Mono" },
     ember:    { group: "Calm", name: "Ember",    accent: "#e2a06a", text: "#f3ece4", bg1: "#151110", bg2: "#40291d", font: "Geist" },
-    dune:     { group: "Calm", name: "Dune",     accent: "#9a6a43", text: "#3a3027", bg1: "#efe6d8", bg2: "#ddcdb5", font: "Inter" },
+    dune:     { group: "Calm", name: "Dune",     accent: "#9a6a43", text: "#3a3027", bg1: "#efe6d8", bg2: "#ddcdb5", font: "Geist" },
     paper:    { group: "Calm", name: "Paper",    accent: "#56708c", text: "#2a2c2f", bg1: "#f3f1ec", bg2: "#e2ded6", font: "Manrope" },
     sage:     { group: "Calm", name: "Sage",     accent: "#5f7458", text: "#26301f", bg1: "#e8ece0", bg2: "#ccd5c0", font: "Manrope" },
-    dusk:     { group: "Vivid", name: "Dusk",     accent: "#f4a261", text: "#ffffff", bg1: "#1d2b53", bg2: "#7e2553", font: "Inter" },
+    dusk:     { group: "Vivid", name: "Dusk",     accent: "#f4a261", text: "#ffffff", bg1: "#1d2b53", bg2: "#7e2553", font: "Geist" },
     forest:   { group: "Vivid", name: "Forest",   accent: "#a7c957", text: "#f2f7ee", bg1: "#0b2e1f", bg2: "#386641", font: "Geist" },
-    ocean:    { group: "Vivid", name: "Ocean",    accent: "#7ad3ff", text: "#ffffff", bg1: "#03045e", bg2: "#0096c7", font: "Inter" },
+    ocean:    { group: "Vivid", name: "Ocean",    accent: "#7ad3ff", text: "#ffffff", bg1: "#03045e", bg2: "#0096c7", font: "Geist" },
     sakura:   { group: "Vivid", name: "Sakura",   accent: "#ff8fab", text: "#fff6f8", bg1: "#5c2a4a", bg2: "#e8a0bf", font: "Plus Jakarta Sans" },
     mono:     { group: "Vivid", name: "Mono",     accent: "#ffffff", text: "#ffffff", bg1: "#0d0d0d", bg2: "#3a3a3a", font: "JetBrains Mono" },
     sunrise:  { group: "Vivid", name: "Sunrise",  accent: "#ffd166", text: "#2b2118", bg1: "#ffb4a2", bg2: "#ffe5b4", font: "Plus Jakarta Sans" },
     synth:    { group: "Vivid", name: "Synth",    accent: "#ff4ecd", text: "#e8f7ff", bg1: "#12002b", bg2: "#2d00f7", font: "JetBrains Mono" },
-    matcha:   { group: "Vivid", name: "Matcha",   accent: "#606c38", text: "#283618", bg1: "#dde5b6", bg2: "#fefae0", font: "Inter" },
-    midnight: { group: "Vivid", name: "Midnight", accent: "#9d8cff", text: "#e6e6ff", bg1: "#0a0a1a", bg2: "#1f1b4d", font: "Inter" },
+    matcha:   { group: "Vivid", name: "Matcha",   accent: "#606c38", text: "#283618", bg1: "#dde5b6", bg2: "#fefae0", font: "Geist" },
+    midnight: { group: "Vivid", name: "Midnight", accent: "#9d8cff", text: "#e6e6ff", bg1: "#0a0a1a", bg2: "#1f1b4d", font: "Geist" },
   };
 
   // Hand-tuned counterpart for every preset: the light version of dark themes and the dark
@@ -146,6 +146,8 @@
   let state;
   try { state = deepMerge(DEFAULTS, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); }
   catch { state = clone(DEFAULTS); }
+  // Geist is the default font now: move a saved Inter theme over once
+  if (!state.geistDefault) { if (state.theme.font === "Inter") state.theme.font = "Geist"; state.geistDefault = true; }
   const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
   state.theme.font = fixFont(state.theme.font); state.clock.font = fixFont(state.clock.font);
 
