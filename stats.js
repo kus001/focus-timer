@@ -87,6 +87,7 @@
     document.body.appendChild(o);
     return o;
   }
+  window.sheet = { overlay: (...a) => overlay(...a), open: (o) => open(o), close: (o) => close(o) };
   const isOpen = (k) => { const o = document.getElementById(k === "stats" ? "stats" : "help"); return o && !o.hidden; };
   // while a full-screen sheet covers the page, the background holds still (it's blurred and dimmed behind it anyway)
   const markOverlay = () => {
@@ -482,7 +483,7 @@
 
     $(".sheet-body", statsEl).innerHTML = `
       <div class="sum">
-        <div><span>Today</span><b>${fmtMins(sum(1))}</b>${st.goal > 0 ? `<small>of ${fmtMins(st.goal * 60)}</small>` : ""}</div>
+        <div><span>Today</span><b>${fmtMins(sum(1))}</b>${goalFor(ymd(today)) > 0 ? `<small>of ${fmtMins(goalFor(ymd(today)) * 60)}</small>` : ""}</div>
         <div><span>This week</span><b>${fmtMins(week)}</b></div>
         <div><span>Streak</span><b>${cur} day${cur === 1 ? "" : "s"}</b><small>best ${best}</small></div>
       </div>
@@ -622,7 +623,7 @@
   // ---------- Keyboard help ----------
   const KEYS = [
     ["Space", "Start or pause"], ["R", "Reset"], ["J", "Lap: log time so far and jot a note"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],
-    ["F", "Fullscreen"], ["L", "Light or dark mode"], ["C", "Live clock or timer"], ["T", "To-do and calendar"], ["H", "Stats"], [",", "Settings"],
+    ["F", "Fullscreen"], ["L", "Light or dark mode"], ["C", "Live clock or timer"], ["T", "To-do and calendar"], ["O", "Plan tomorrow"], ["H", "Stats"], [",", "Settings"],
     ["Q", "Next quote"], ["P", "Play or pause music"], ["A", "Ambient sounds"], ["M", "Background video sound"], ["?", "This list"], ["Esc", "Close"],
   ];
   const helpEl = overlay("help", "Keyboard shortcuts");
@@ -663,9 +664,16 @@
   window.addEventListener("toggle-help", toggleHelp);
 
   // ---------- Daily goal ----------
+  // a day can have its own target (set when you plan it); otherwise the daily goal
+  const goalFor = (day) => (st.dayGoals && st.dayGoals[day] != null ? st.dayGoals[day] : st.goal) || 0;
+  window.dayGoal = {
+    get: (day) => goalFor(day),
+    planned: (day) => !!(st.dayGoals && st.dayGoals[day] != null),
+    set: (day, h) => { st.dayGoals = st.dayGoals || {}; st.dayGoals[day] = Math.max(0, Math.min(16, Math.round(h * 2) / 2)); for (const k of Object.keys(st.dayGoals)) if (k < ymd(addDays(new Date(), -7))) delete st.dayGoals[k]; save(); renderGoal(); },
+  };
   function renderGoal() {
     const el = $("#goal");
-    const goalMin = Math.round((st.goal || 0) * 60);
+    const goalMin = Math.round(goalFor(ymd(new Date())) * 60);
     el.hidden = !(goalMin > 0 && st.goalShow);
     if (goalMin <= 0) return;
     const done = dayTotals()[ymd(new Date())] || 0;

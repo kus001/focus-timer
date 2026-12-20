@@ -412,7 +412,103 @@
   window.addEventListener("task-unlinked", () => renderAll());
   window.todoStore = { get todos() { return w.todos; } };
 
-  function renderAll() { renderTodos(); renderCalendar(); renderLink(); }
+  function renderAll() { renderTodos(); renderCalendar(); renderLink(); if (planEl && !planEl.hidden) renderPlan(); }
+
+  // ---------- Plan tomorrow: pick tomorrow's to-dos and a focus target, all saved as you go ----------
+  var planEl = null, planMoved = "";
+  const tomorrowStr = () => ymd(new Date(Date.now() + 864e5 + 3e5));
+  const planned = () => { const tm = tomorrowStr(); return w.todos.some((x) => !x.done && x.date === tm) || window.dayGoal?.planned(tm); };
+  function openPlan() {
+    if (!window.sheet) return;
+    if (!planEl) {
+      planEl = window.sheet.overlay("plan", "Plan tomorrow");
+      planEl.classList.add("plan");
+      planEl.addEventListener("click", onPlanClick);
+      planEl.addEventListener("submit", onPlanAdd);
+    }
+    if (!planEl.hidden) return window.sheet.close(planEl);
+    hideNudge(); planMoved = "";
+    renderPlan(); window.sheet.open(planEl);
+    setTimeout(() => $(".pl-add input", planEl)?.focus({ preventScroll: true }), 60);
+  }
+  let plSubj = "";
+  function renderPlan() {
+    const tm = tomorrowStr(), t = todayStr(), d = parseYmd(tm);
+    const hrs = window.dayGoal ? window.dayGoal.get(tm) : 0;
+    const mine = w.todos.filter((x) => !x.done && x.date === tm);
+    const pool = w.todos.filter((x) => !x.done && x.date !== tm)
+      .sort((a, b) => (a.date && a.date <= t ? 0 : 1) - (b.date && b.date <= t ? 0 : 1));
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const chip = (x) => x.subject ? `<span class="subj" style="--c:${subjects.color(x.subject)}">${esc(x.subject)}</span>` : "";
+    const row = (x, on) => `<li${x.id === planMoved ? ' class="moved"' : ""}><button type="button" class="pl-row${on ? " on" : ""}" data-id="${x.id}" title="${on ? "Take off tomorrow" : "Do this tomorrow"}">
+        <i class="pl-check">${on ? icon("check") : icon("plus")}</i><span class="name">${esc(x.text)}</span>${chip(x)}${!on && x.date && x.date <= t ? `<span class="pl-carry">${x.date < t ? "Overdue" : "Today"}</span>` : ""}</button></li>`;
+    $(".sheet-body", planEl).innerHTML = `
+      <p class="pl-date">${d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+      <div class="pl-target"><span>Focus target</span>
+        <span class="pl-step"><button type="button" data-h="-0.5" aria-label="Less">\u2212</button><b>${hrs ? fmtMins(Math.round(hrs * 60)) : "None"}</b><button type="button" data-h="0.5" aria-label="More">+</button></span></div>
+      <section class="pl-sec"><h3>Tomorrow <small>${mine.length ? `${mine.length} task${mine.length === 1 ? "" : "s"}` : ""}</small></h3>
+        <ul class="pl-list">${mine.map((x) => row(x, true)).join("") || `<li class="pl-empty">Tap tasks below, or add new ones.</li>`}</ul>
+        <form class="pl-add" autocomplete="off"><input type="text" maxlength="140" placeholder="Add a task for tomorrow" aria-label="Add a task for tomorrow" />
+          <button type="button" class="subj-btn pl-subj${plSubj ? " set" : ""}" style="--c:${plSubj ? subjects.color(plSubj) : "currentColor"}" title="Subject">${plSubj ? `<i class="sdot"></i><span>${esc(plSubj)}</span>` : icon("tag")}</button>
+          <button type="submit" class="add-btn" title="Add">${icon("plus")}</button></form></section>
+      ${pool.length ? `<section class="pl-sec"><h3>From your list</h3><ul class="pl-list">${pool.map((x) => row(x, false)).join("")}</ul></section>` : ""}
+      <div class="pl-foot"><span>${mine.length} task${mine.length === 1 ? "" : "s"}${hrs ? ` \u00b7 ${fmtMins(Math.round(hrs * 60))} of focus` : ""}</span><button type="button" class="btn primary pl-done">Done</button></div>`;
+  }
+  function markPlanned() { w.plannedFor = tomorrowStr(); }
+  function onPlanClick(e) {
+    const r = e.target.closest(".pl-row");
+    if (r) {
+      const item = w.todos.find((x) => x.id === r.dataset.id); if (!item) return;
+      const tm = tomorrowStr();
+      if (item.date === tm) { item.date = item.planPrev || ""; delete item.planPrev; }
+      else { item.planPrev = item.date || ""; item.date = tm; }
+      planMoved = item.id; markPlanned(); save(); renderAll();
+      return;
+    }
+    const st = e.target.closest(".pl-step [data-h]");
+    if (st && window.dayGoal) { const tm = tomorrowStr(); window.dayGoal.set(tm, window.dayGoal.get(tm) + +st.dataset.h); markPlanned(); save(); renderPlan(); return; }
+    const sb = e.target.closest(".pl-subj");
+    if (sb) { openSubj(sb, plSubj, (v) => { plSubj = v; renderPlan(); $(".pl-add input", planEl).focus(); }); return; }
+    if (e.target.closest(".pl-done")) window.sheet.close(planEl);
+  }
+  function onPlanAdd(e) {
+    if (!e.target.matches(".pl-add")) return;
+    e.preventDefault();
+    const inp = $("input", e.target); if (!inp.value.trim()) return;
+    addTodo(inp.value, tomorrowStr(), plSubj);
+    planMoved = w.todos[w.todos.length - 1]?.id || ""; markPlanned(); save(); renderAll();
+    $(".pl-add input", planEl)?.focus();
+  }
+  $("#plan-btn").onclick = openPlan;
+  window.addEventListener("plan-tomorrow", openPlan);
+
+  // evening nudge: once a day after 6 PM, only if tomorrow isn't planned yet and nothing else is going on
+  const nudge = document.createElement("div");
+  nudge.className = "plan-nudge"; nudge.hidden = true;
+  nudge.innerHTML = `<span class="pn-ic">${icon("calendar")}</span><span class="pn-t"><b>Wrap up the day</b><small>Plan tomorrow in a minute</small></span><button type="button" class="btn primary pn-go">Plan</button><button type="button" class="btn ghost pn-no">Not today</button>`;
+  document.body.appendChild(nudge);
+  function hideNudge() { if (nudge.hidden) return; nudge.classList.remove("show"); setTimeout(() => (nudge.hidden = true), 250); }
+  $(".pn-go", nudge).onclick = () => { w.planNudged = todayStr(); save(); openPlan(); };
+  $(".pn-no", nudge).onclick = () => { w.planNudged = todayStr(); save(); hideNudge(); };
+  function maybeNudge() {
+    const t = todayStr();
+    if (w.planNudged === t || new Date().getHours() < 18 || planned()) return;
+    if ($("#start-btn")?.classList.contains("running") || document.body.classList.contains("overlay-open") || !$(".note-card")?.hidden) return;
+    w.planNudged = t; save();
+    nudge.hidden = false; requestAnimationFrame(() => nudge.classList.add("show"));
+    setTimeout(hideNudge, 20000);
+  }
+  setTimeout(maybeNudge, 4000); setInterval(maybeNudge, 5 * 60e3);
+  window.addEventListener("session-logged", () => setTimeout(maybeNudge, 9000));
+
+  // the next morning: show today's plan right away
+  (function greetPlan() {
+    const t = todayStr();
+    if (w.plannedFor !== t || w.planGreeted === t) return;
+    w.planGreeted = t; w.filter = "today"; save();
+    const n = w.todos.filter((x) => !x.done && x.date === t).length, h = window.dayGoal?.get(t);
+    setTimeout(() => window.toast?.(`Today's plan: ${n} task${n === 1 ? "" : "s"}${h ? ` \u00b7 ${fmtMins(Math.round(h * 60))} of focus` : ""}`), 1500);
+  })();
 
   // Refresh "today" if the page stays open past midnight
   let lastDay = todayStr();
