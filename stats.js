@@ -151,6 +151,7 @@
   // ---------- Weekly goals: hours per subject (or all focus) each week, Monday to Sunday ----------
   if (!Array.isArray(st.weekGoals)) st.weekGoals = [];
   let wgPick = "", wgHours = 5; // what the add-goal form has picked
+  let wgOpen = false; // add-goal form shown (hidden by default to keep Stats minimal)
   const weekStartOf = (d = new Date()) => { const m = addDays(d, -((d.getDay() + 6) % 7)); m.setHours(0, 0, 0, 0); return m; };
   function knownSubjects() {
     const set = new Set();
@@ -215,8 +216,9 @@
     }).join("");
     return `<section class="card goals" id="week-goals">
       <h3>Weekly goals <small>${range} · ${dl} day${dl === 1 ? "" : "s"} left</small></h3>
-      ${st.weekGoals.length ? `<ul class="wg-list">${rows}</ul>` : `<p class="lead wg-empty">Set how many hours you want to focus this week, overall or per subject (#math, #english...). You'll see your progress and whether you're on pace.</p>`}
-      <form class="wg-add" autocomplete="off">
+      ${st.weekGoals.length ? `<ul class="wg-list">${rows}</ul>` : ""}
+      ${wgOpen ? "" : `<button type="button" class="wg-open">${icon("plus")}${st.weekGoals.length ? "Add goal" : "Set a weekly goal"}</button>`}
+      <form class="wg-add" autocomplete="off"${wgOpen ? "" : " hidden"}>
         <div class="wg-chips" role="group" aria-label="Goal for">${choices.map(chip).join("")}</div>
         <div class="wg-add-row">
           <input class="wg-new" type="text" placeholder="Subject name, like math" maxlength="24"${wgPick === "__new" ? "" : " hidden"} aria-label="New subject" />
@@ -335,6 +337,7 @@
       const inp = $(".wg-h", statsEl); wgHours = Math.min(100, Math.max(0.5, Math.round((+inp.value + +step.dataset.d) * 2) / 2)); inp.value = wgHours;
       return;
     }
+    if (e.target.closest(".wg-open")) { wgOpen = true; renderGoals(); return; }
     const del = e.target.closest(".wg-del"); if (!del) return;
     const id = del.closest(".wg").dataset.id;
     st.weekGoals = st.weekGoals.filter((g) => g.id !== id); save(); renderGoals();
@@ -357,7 +360,7 @@
     if (!(hours > 0)) { $(".wg-h", f).focus(); return; }
     if (st.weekGoals.some((g) => (g.subject || "").toLowerCase() === subject.toLowerCase())) { window.toast?.("You already have a goal for that. Change its hours instead."); return; }
     st.weekGoals.push({ id: Date.now().toString(36), subject, hours: Math.min(100, hours) });
-    wgPick = ""; save(); renderGoals();
+    wgPick = ""; wgOpen = false; save(); renderGoals();
   });
   $("#stats-range", statsEl).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; st.range = +b.dataset.r; save(); renderStats(); };
 
@@ -443,18 +446,18 @@
     }
 
     $(".sheet-body", statsEl).innerHTML = `
-      <div class="tiles">
-        <div class="tile"><span>Today</span><b>${fmtMins(sum(1))}</b>${st.goal > 0 ? `<small>${Math.min(100, Math.round((sum(1) / (st.goal * 60)) * 100))}% of your ${fmtMins(st.goal * 60)} goal</small>` : ""}</div>
-        <div class="tile"><span>This week</span><b>${fmtMins(week)}</b></div>
-        <div class="tile"><span>Current streak</span><b>${cur} day${cur === 1 ? "" : "s"}</b><small>${cur && !doneToday ? "Focus today to keep it" : cur ? "Kept today" : "Finish a session to start"}</small></div>
-        <div class="tile"><span>Best streak</span><b>${best} day${best === 1 ? "" : "s"}</b></div>
-        <div class="tile"><span>All time</span><b>${fmtMins(total)}</b><small>${st.log.length} session${st.log.length === 1 ? "" : "s"}${st.abandoned ? ` · ${st.abandoned} given up` : ""}</small></div>
+      <div class="sum">
+        <div><span>Today</span><b>${fmtMins(sum(1))}</b>${st.goal > 0 ? `<small>of ${fmtMins(st.goal * 60)}</small>` : ""}</div>
+        <div><span>This week</span><b>${fmtMins(week)}</b></div>
+        <div><span>Streak</span><b>${cur} day${cur === 1 ? "" : "s"}</b><small>best ${best}</small></div>
       </div>
       ${goalsHtml()}
       <section class="card">
         <h3>Focus per day <small>Average ${fmtMins(avg)} a day</small></h3>
         <div class="bars daily r${range}">${dailyHtml}</div>
       </section>
+      <details class="more-stats"${localStorage.getItem("focus-timer:stats-more") === "1" ? " open" : ""}>
+      <summary>More stats <small>${fmtMins(total)} all time · ${st.log.length} session${st.log.length === 1 ? "" : "s"}</small></summary>
       <div class="two">
         <section class="card">
           <h3>Time of day</h3>
@@ -487,7 +490,9 @@
           <div class="recap-img" aria-hidden="true"></div>
           <div class="row-btns"><button class="btn btn-ic" id="recap-save" type="button">${icon("download")}Save image</button></div>
         </section>
-      </div>`;
+      </div>
+      </details>`;
+    $(".more-stats", statsEl).ontoggle = (e) => localStorage.setItem("focus-timer:stats-more", e.target.open ? "1" : "0");
     renderRecap();
   }
   function toggleStats() {

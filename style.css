@@ -1599,3 +1599,27 @@ body.overlay-open .overlay, body.overlay-open .overlay .sheet { -webkit-backdrop
 body > main.app, body > #music, body > #dock, body > .quote, body > .note-card { transition: opacity .2s ease; }
 body.overlay-open > :not(#bg):not(.overlay):not(.chart-tip):not(#toast):not(script):not(svg) { opacity: 0 !important; pointer-events: none !important; }
 body.overlay-open #bg-image, body.overlay-open #bg-video { filter: blur(14px); transform: scale(1.06); }
+
+/* ---- Minimal Stats: three numbers, goals, focus per day; everything else under "More stats" ---- */
+.sum { display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 2px 18px; }
+.sum > div { display: flex; flex-direction: column; gap: 3px; padding: 0 14px; min-width: 0; }
+.sum > div + div { border-left: 1px solid rgba(255,255,255,.07); }
+.sum span { font-size: 12px; opacity: .5; }
+.sum b { font-size: 26px; font-weight: 600; letter-spacing: -.015em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.sum small { font-size: 11.5px; opacity: .4; }
+body.light .sum > div + div { border-left-color: rgba(0,0,0,.08); }
+.wg-open { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; margin-top: -2px; border-radius: 8px; border: 1px dashed rgba(255,255,255,.16); background: none; color: inherit; font: inherit; font-size: 13px; opacity: .7; cursor: pointer; }
+.wg-open:hover { opacity: 1; border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.wg-open svg { width: 14px; height: 14px; }
+body.light .wg-open { border-color: rgba(0,0,0,.18); }
+.goals .wg-list:last-of-type { margin-bottom: 12px; }
+.goals .wg-add[hidden] { display: none; }
+.more-stats { margin-top: 2px; }
+.more-stats > summary { list-style: none; display: flex; align-items: baseline; gap: 10px; padding: 10px 4px; cursor: pointer; font-size: 13px; font-weight: 600; opacity: .7; user-select: none; }
+.more-stats > summary::-webkit-details-marker { display: none; }
+.more-stats > summary::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(-45deg); transition: transform .2s; align-self: center; }
+.more-stats[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+.more-stats > summary small { font-weight: 400; opacity: .7; margin-left: auto; }
+.more-stats > summary:hover { opacity: 1; }
+.more-stats[open] > summary { margin-bottom: 6px; }
+@media (max-width: 600px) { .sum > div { padding: 0 10px; } .sum b { font-size: 21px; } }
