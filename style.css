@@ -1680,3 +1680,17 @@ body.light .hm-grid i.l-1 { background: none; }
 body.light .hm-grid i.l4 { background: var(--accent); }
 @media (max-width: 600px) { .dv-stage { height: 144px; } .dv-bars .bars.daily, .lv-svg, .lv-cols { height: 120px; } .dv-heat { --hm-h: 96px; } .dv-right small { display: none; } }
 @media (prefers-reduced-motion: reduce) { .dv-stage > .dv-view, .lv-line, .dv-bars .bars .col i { transition: none !important; } }
+
+/* ---- Scrollbars: thin, rounded, faintly tinted with the theme (no Windows arrows) ---- */
+:root { --sb-thumb: color-mix(in srgb, var(--accent) 34%, rgba(255,255,255,.14)); --sb-thumb-hover: color-mix(in srgb, var(--accent) 60%, rgba(255,255,255,.18)); }
+body.light { --sb-thumb: color-mix(in srgb, var(--accent) 34%, rgba(0,0,0,.16)); --sb-thumb-hover: color-mix(in srgb, var(--accent) 60%, rgba(0,0,0,.24)); }
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track { background: transparent; margin: 12px 0; }
+::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; min-height: 40px; }
+::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); background-clip: padding-box; border-width: 2px; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; background: transparent; }
+/* Chromium ignores the rules above wherever scrollbar-width is set, so drop it there */
+.dock, .task-menu { scrollbar-width: auto; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) transparent; }
+}
