@@ -394,7 +394,7 @@
     const dMax = Math.max(30, ...daily.map((x) => x.m));
     const avg = daily.reduce((a, x) => a + x.m, 0) / range;
     const dayName = (d, long) => d.toLocaleDateString(undefined, long ? { weekday: "short", month: "short", day: "numeric" } : range === 7 ? { weekday: "short" } : { day: "numeric" });
-    const dailyHtml = daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
+    const dailyHtml = daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" style="--i:${i}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
         <i style="height:${x.m ? Math.max(3, (x.m / dMax) * 100) : 0}%"></i>
         <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("");
     // line view: smooth curve through each day's total (same columns as the bars, so labels and hovers line up)
@@ -410,15 +410,15 @@
         <path class="lv-area" d="${curve} L${pts[pts.length - 1][0]},100 L${pts[0][0]},100 Z" fill="url(#lv-fill)"/>
         <path class="lv-line" d="${curve}" pathLength="1"/></svg>
       <div class="lv-cols">${daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
-        <i class="pt" style="bottom:${(x.m / dMax) * 92}%"></i>
+        <i class="pt" style="bottom:${(x.m / dMax) * 92}%;--p:${((i + 0.5) / range).toFixed(3)}"></i>
         <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("")}</div>`;
     // heatmap view: calendar weeks (Mon to Sun), each day shaded by how long you focused
     const hmStart = addDays(daily[0].d, -((daily[0].d.getDay() + 6) % 7));
-    let hmCells = "";
-    for (let d = new Date(hmStart); d <= addDays(today, 6 - ((today.getDay() + 6) % 7)); d = addDays(d, 1)) {
+    let hmCells = "", hmN = 0;
+    for (let d = new Date(hmStart); d <= addDays(today, 6 - ((today.getDay() + 6) % 7)); d = addDays(d, 1), hmN++) {
       const k = ymd(d), m = days[k] || 0, inR = d >= daily[0].d && d <= today;
       const lvl = !inR ? -1 : m <= 0 ? 0 : m < dMax * 0.25 ? 1 : m < dMax * 0.5 ? 2 : m < dMax * 0.75 ? 3 : 4;
-      hmCells += `<i class="l${lvl}${k === ymd(today) ? " today" : ""}"${inR ? ` data-tip="<b>${fmtMins(m)}</b> ${esc(dayName(d, true))}"` : ""}><span>${d.getDate()}</span>${range === 7 && inR && m ? `<b>${fmtMins(m)}</b>` : ""}</i>`;
+      hmCells += `<i class="l${lvl}${k === ymd(today) ? " today" : ""}" style="--i:${Math.floor(hmN / 7) + (hmN % 7)}"${inR ? ` data-tip="<b>${fmtMins(m)}</b> ${esc(dayName(d, true))}"` : ""}><span>${d.getDate()}</span>${range === 7 && inR && m ? `<b>${fmtMins(m)}</b>` : ""}</i>`;
     }
     const hmRows = Math.round((addDays(today, 6 - ((today.getDay() + 6) % 7)) - hmStart) / 864e5 + 1) / 7;
     const heatHtml = `<div class="hm-head">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span>${w}</span>`).join("")}</div>
@@ -537,6 +537,10 @@
       </div>
       </details>`;
     $(".more-stats", statsEl).ontoggle = (e) => localStorage.setItem("focus-timer:stats-more", e.target.open ? "1" : "0");
+    // play the chart's entrance each time it's drawn (open, range switch)
+    const stg = $(".dv-stage", statsEl), v0 = stg.dataset.v;
+    stg.dataset.v = ""; stg.classList.add("enter");
+    requestAnimationFrame(() => requestAnimationFrame(() => { stg.dataset.v = v0; setTimeout(() => stg.classList.remove("enter"), 400); }));
     renderRecap();
   }
   function toggleStats() {

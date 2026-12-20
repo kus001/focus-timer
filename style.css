@@ -1787,3 +1787,16 @@ body.light .sheet .card { border-top-color: rgba(0,0,0,.08) !important; }
 .sheet .two { gap: 28px; }
 .sheet .more-stats { border-top: 1px solid rgba(255,255,255,.07); margin-top: 0; }
 body.light .sheet .more-stats { border-top-color: rgba(0,0,0,.08); }
+
+/* ---- Focus per day: entrance animations (bars grow left to right, heatmap ripples in, line dots pop as the curve passes) ---- */
+.dv-stage { --st: 32ms; --hs: 34ms; }
+.dv-stage.r30 { --st: 11ms; --hs: 22ms; }
+.dv-stage.enter > .dv-view { transition: none; }
+.dv-stage[data-v="bars"] .dv-bars .bars .col i { transition: opacity .15s, transform .5s cubic-bezier(.2,.8,.2,1) calc(var(--i, 0) * var(--st)); }
+.dv-stage:not([data-v="bars"]) .dv-bars .bars .col i { transform: scaleY(0); transition: transform .15s ease; }
+.dv-stage[data-v="heat"] .hm-grid i { transition: opacity .3s ease calc(var(--i, 0) * var(--hs)), transform .4s cubic-bezier(.3,1.4,.5,1) calc(var(--i, 0) * var(--hs)), box-shadow .15s; }
+.dv-stage:not([data-v="heat"]) .hm-grid i { opacity: 0; transform: scale(.55); transition: none; }
+.dv-stage[data-v="line"] .lv-cols .pt { transition: opacity .2s ease calc(.08s + var(--p, 0) * .7s), transform .3s cubic-bezier(.3,1.5,.5,1) calc(.08s + var(--p, 0) * .7s); }
+.dv-stage:not([data-v="line"]) .lv-cols .pt { opacity: 0 !important; transform: scale(.3) !important; transition: none; }
+.dv-stage[data-v="line"] .lv-cols .col:hover .pt { transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .dv-stage .hm-grid i, .dv-stage .lv-cols .pt, .dv-stage .dv-bars .bars .col i { transition: none !important; } }
