@@ -128,6 +128,21 @@
   // Fonts that were dropped, and what replaces them (saved state, old theme links, My themes)
   const FONT_MAP = { "Space Grotesk": "Geist", "Playfair Display": "Manrope", "Bebas Neue": "JetBrains Mono" };
   const fixFont = (f) => FONT_MAP[f] || f;
+  // Fonts: only download the ones on screen (UI, theme, clock, quote); all of them once Settings opens for the previews
+  const FONT_SPECS = { "Inter": "Inter:wght@100..900", "JetBrains Mono": "JetBrains+Mono:wght@100..800", "Geist": "Geist:wght@100..900", "Geist Mono": "Geist+Mono:wght@100..900",
+    "Manrope": "Manrope:wght@200..800", "Plus Jakarta Sans": "Plus+Jakarta+Sans:wght@200..800", "IBM Plex Mono": "IBM+Plex+Mono:wght@300;400;500;600;700" };
+  const fontsLoaded = new Set();
+  function loadFonts(names) {
+    const add = [...new Set(names.map((n) => String(n || "").split(",")[0].replace(/["']/g, "").trim()))].filter((n) => FONT_SPECS[n] && !fontsLoaded.has(n));
+    if (!add.length) return;
+    add.forEach((n) => fontsLoaded.add(n));
+    document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: `https://fonts.googleapis.com/css2?${add.map((n) => "family=" + FONT_SPECS[n]).join("&")}&display=swap` }));
+  }
+  function syncFonts() {
+    const k = state.clock || {}, q = document.querySelector(".quote");
+    loadFonts(["Inter", fixFont(state.theme?.font), k.font, k.style === "mono" ? "JetBrains Mono" : "", k.style === "words" ? "Manrope" : "", q && q.classList.contains("quote-mono") ? "JetBrains Mono" : ""]);
+  }
+  window.syncFonts = () => syncFonts();
   let state;
   try { state = deepMerge(DEFAULTS, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); }
   catch { state = clone(DEFAULTS); }
@@ -226,7 +241,7 @@
   window.addEventListener("overlay-change", () => { if (!document.body.classList.contains("overlay-open")) renderClock(); });
   function syncThemeColor() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = state.theme.bg1 || "#141414"; }
   function applyTheme() {
-    setTimeout(syncThemeColor);
+    setTimeout(syncThemeColor); setTimeout(syncFonts);
     const t = state.theme;
     root.style.setProperty("--accent", t.accent);
     root.style.setProperty("--on-accent", isLight(t.accent) ? "#111" : "#fff");
@@ -653,7 +668,8 @@
     motion.blobTimer = 0;
     const el = $("#bg-live");
     if (!el.classList.contains("on") || motion.reduce) return;
-    if (now - (motion.lastBlob || 0) >= 1000 / 15 - 4 && !document.body.classList.contains("overlay-open")) { motion.lastBlob = now; drawLive(); }
+    // 15 redraws a second; 6 while the window isn't focused (it's moving very slowly, you won't see the difference)
+    if (now - (motion.lastBlob || 0) >= 1000 / (motion.away ? 6 : 15) - 4 && !document.body.classList.contains("overlay-open")) { motion.lastBlob = now; drawLive(); }
     motion.blobTimer = requestAnimationFrame(blobFrame);
   }
   function zoomFrame() {
@@ -669,7 +685,15 @@
     if (!motion.blobTimer) { motion.lastBlob = 0; motion.blobTimer = requestAnimationFrame(blobFrame); }
     if (!motion.zoomTimer) zoomFrame();
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) startMotion(); });
+  // window hidden or minimized: everything stops (a muted video background pauses too); unfocused: the background eases off
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { clearTimeout(motion.zoomTimer); motion.zoomTimer = 0; cancelAnimationFrame(motion.blobTimer); motion.blobTimer = 0; }
+    else startMotion();
+    if (ytPlayer && ytPlayer.pauseVideo && state.bg.type === "youtube" && state.bg.muted) { try { document.hidden ? ytPlayer.pauseVideo() : ytPlayer.playVideo(); } catch {} }
+  });
+  motion.away = !document.hasFocus();
+  addEventListener("blur", () => (motion.away = true));
+  addEventListener("focus", () => (motion.away = false));
 
   function renderLiveList() {
     const list = $("#live-list"); if (!list) return;
@@ -781,6 +805,7 @@
   }
 
   function applyClockLook() {
+    setTimeout(syncFonts);
     const c = $("#clock"), k = state.clock;
     const set = (n, v) => (v === "" || v == null ? c.style.removeProperty(n) : c.style.setProperty(n, v));
     set("--clock-font", k.font ? `"${k.font}"` : "");
@@ -797,7 +822,7 @@
   function buildClock() {
     const c = $("#clock");
     const st = state.clock.style, live = !!state.clock.live;
-    c.className = "clock style-" + st + (live ? " live" : "");
+    c.className = "clock style-" + st + (live ? " live" : ""); setTimeout(syncFonts);
     document.body.classList.toggle("live-clock", live);
     applyClockLook();
     builtStyle = st; builtLive = live;
@@ -1419,6 +1444,7 @@
     const p = $("#panel");
     p.classList.toggle("open", open ?? !p.classList.contains("open"));
     p.setAttribute("aria-hidden", !p.classList.contains("open"));
+    if (p.classList.contains("open")) loadFonts(Object.keys(FONT_SPECS));
     if (p.classList.contains("open") && $("#live-list")?.dataset.stale) renderLiveList();
     renderControls();
   }
@@ -1435,7 +1461,6 @@
     $("#settings-btn").onclick = () => openPanel();
     $("#mode-btn").onclick = () => window.dispatchEvent(new Event("toggle-light"));
     $("#close-panel").onclick = () => openPanel(false);
-    $("#fullscreen-btn").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
     $("#sound-btn").onclick = () => { state.bg.muted = !state.bg.muted; save(); applyMute(); };
 
     $$(".tab").forEach((t) => (t.onclick = () => {
@@ -1598,18 +1623,16 @@
       else if (k === "r") reset();
       else if (k === "j") lap();
       else if (k === "s" || k === "n") $("#skip-btn").click();
-      else if (k === "f") $("#fullscreen-btn").click();
+      else if (k === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
       else if (k === "m" && state.bg.type === "youtube") $("#sound-btn").click();
       else if (k === "t") fire("toggle-dock");
       else if (k === "," ) openPanel();
       else if (k === "1" || k === "2" || k === "3") { const m = ["focus", "short", "long"][+k - 1]; if (m !== timer.mode && !strictBlocks("switch modes")) setMode(m); }
       else if (k === "q") fire("next-quote");
       else if (k === "o") fire("plan-tomorrow");
-      else if (k === "p") fire("music-toggle");
       else if (k === "h") fire("toggle-stats");
       else if (k === "l") fire("toggle-light");
       else if (k === "c") setLiveClock(!state.clock.live);
-      else if (k === "a") fire("toggle-ambient");
       else if (k === "?" || k === "/") fire("toggle-help");
       else if (k === "Escape") { openPanel(false); fire("close-overlays"); }
       else return;

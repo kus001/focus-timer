@@ -170,7 +170,7 @@
     const cap = $("#quote-author");
     cap.textContent = who ? who : "";
     cap.hidden = !x.author || !who;
-    box.className = "quote quote-" + x.style;
+    box.className = "quote quote-" + x.style; if (x.style === "mono") window.syncFonts?.();
     box.style.setProperty("--q-size", x.size + "px");
     box.style.setProperty("--q-width", x.width + "px");
     box.style.opacity = x.opacity / 100;
