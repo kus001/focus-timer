@@ -325,6 +325,13 @@
     }
   });
   statsEl.addEventListener("click", (e) => {
+    const dvb = e.target.closest(".dv-switch [data-dv]");
+    if (dvb) {
+      const v = dvb.dataset.dv, stage = $(".dv-stage", statsEl); if (!stage || stage.dataset.v === v) return;
+      st.dayView = v; save(); stage.dataset.v = v;
+      $$(".dv-switch [data-dv]", statsEl).forEach((b) => { b.classList.toggle("active", b === dvb); b.setAttribute("aria-pressed", b === dvb); });
+      return;
+    }
     const pick = e.target.closest(".wg-chip-pick");
     if (pick) {
       wgPick = pick.dataset.v;
@@ -386,6 +393,34 @@
     const dailyHtml = daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
         <i style="height:${x.m ? Math.max(3, (x.m / dMax) * 100) : 0}%"></i>
         <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("");
+    // line view: smooth curve through each day's total (same columns as the bars, so labels and hovers line up)
+    const lx = (i) => ((i + 0.5) / range) * 100, ly = (m) => 100 - (m / dMax) * 92;
+    const pts = daily.map((x, i) => [lx(i), ly(x.m)]);
+    let curve = `M${pts[0][0]},${pts[0][1]}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2, c = (v) => Math.min(100, Math.max(0, v));
+      curve += ` C${p1[0] + (p2[0] - p0[0]) / 6},${c(p1[1] + (p2[1] - p0[1]) / 6)} ${p2[0] - (p3[0] - p1[0]) / 6},${c(p2[1] - (p3[1] - p1[1]) / 6)} ${p2[0]},${p2[1]}`;
+    }
+    const lineHtml = `<svg class="lv-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="lv-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+        <path class="lv-area" d="${curve} L${pts[pts.length - 1][0]},100 L${pts[0][0]},100 Z" fill="url(#lv-fill)"/>
+        <path class="lv-line" d="${curve}" pathLength="1"/></svg>
+      <div class="lv-cols">${daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
+        <i class="pt" style="bottom:${(x.m / dMax) * 92}%"></i>
+        <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("")}</div>`;
+    // heatmap view: calendar weeks (Mon to Sun), each day shaded by how long you focused
+    const hmStart = addDays(daily[0].d, -((daily[0].d.getDay() + 6) % 7));
+    let hmCells = "";
+    for (let d = new Date(hmStart); d <= addDays(today, 6 - ((today.getDay() + 6) % 7)); d = addDays(d, 1)) {
+      const k = ymd(d), m = days[k] || 0, inR = d >= daily[0].d && d <= today;
+      const lvl = !inR ? -1 : m <= 0 ? 0 : m < dMax * 0.25 ? 1 : m < dMax * 0.5 ? 2 : m < dMax * 0.75 ? 3 : 4;
+      hmCells += `<i class="l${lvl}${k === ymd(today) ? " today" : ""}"${inR ? ` data-tip="<b>${fmtMins(m)}</b> ${esc(dayName(d, true))}"` : ""}><span>${d.getDate()}</span>${range === 7 && inR && m ? `<b>${fmtMins(m)}</b>` : ""}</i>`;
+    }
+    const hmRows = Math.round((addDays(today, 6 - ((today.getDay() + 6) % 7)) - hmStart) / 864e5 + 1) / 7;
+    const heatHtml = `<div class="hm-head">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span>${w}</span>`).join("")}</div>
+      <div class="hm-grid" style="--rows:${hmRows}">${hmCells}</div>
+      <div class="legend"><span>Less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span></div>`;
+    const dv = ["bars", "line", "heat"].includes(st.dayView) ? st.dayView : "bars";
 
     // time of day (start hour of each session, minutes)
     const hours = Array(24).fill(0);
@@ -453,8 +488,13 @@
       </div>
       ${goalsHtml()}
       <section class="card">
-        <h3>Focus per day <small>Average ${fmtMins(avg)} a day</small></h3>
-        <div class="bars daily r${range}">${dailyHtml}</div>
+        <h3>Focus per day <span class="dv-right"><small>Average ${fmtMins(avg)} a day</small>
+          <span class="seg dv-switch" role="group" aria-label="Chart style">${[["bars", "chart", "Bars"], ["line", "trend", "Line"], ["heat", "heat", "Heatmap"]].map(([v, ic, t]) => `<button type="button" data-dv="${v}" class="${dv === v ? "active" : ""}" title="${t}" aria-label="${t}" aria-pressed="${dv === v}">${icon(ic)}</button>`).join("")}</span></span></h3>
+        <div class="dv-stage r${range}" data-v="${dv}">
+          <div class="dv-view dv-bars"><div class="bars daily r${range}">${dailyHtml}</div></div>
+          <div class="dv-view dv-line">${lineHtml}</div>
+          <div class="dv-view dv-heat">${heatHtml}</div>
+        </div>
       </section>
       <details class="more-stats"${localStorage.getItem("focus-timer:stats-more") === "1" ? " open" : ""}>
       <summary>More stats <small>${fmtMins(total)} all time · ${st.log.length} session${st.log.length === 1 ? "" : "s"}</small></summary>
