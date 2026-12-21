@@ -246,7 +246,9 @@
   // button shape, remembered per theme (each preset, live gradient and your own colors can have its own)
   const SHAPES = ["pill", "squircle", "ink"];
   const themeKey = () => state.theme.preset || "custom";
-  const shapeNow = () => { const v = (state.shapes || {})[themeKey()]; return SHAPES.includes(v) ? v : "pill"; };
+  // new visitors start on Ink everywhere; setups from before Ink existed keep Pill for themes they never changed
+  if (!SHAPES.includes(state.shapeDefault)) { state.shapeDefault = FRESH ? "ink" : "pill"; save(); }
+  const shapeNow = () => { const v = (state.shapes || {})[themeKey()]; return SHAPES.includes(v) ? v : state.shapeDefault; };
   function setShape(v) {
     if (!SHAPES.includes(v)) return;
     state.shapes = { ...(state.shapes || {}), [themeKey()]: v }; save(); applyTheme();
