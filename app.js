@@ -246,12 +246,16 @@
   // button shape, remembered per theme (each preset, live gradient and your own colors can have its own)
   const SHAPES = ["pill", "squircle", "ink"];
   const themeKey = () => state.theme.preset || "custom";
-  // new visitors start on Ink everywhere; setups from before Ink existed keep Pill for themes they never changed
-  if (!SHAPES.includes(state.shapeDefault)) { state.shapeDefault = FRESH ? "ink" : "pill"; save(); }
-  const shapeNow = () => { const v = (state.shapes || {})[themeKey()]; return SHAPES.includes(v) ? v : state.shapeDefault; };
+  // one button shape for every theme (it used to be saved per theme): keep whatever the current theme showed
+  if (!SHAPES.includes(state.shape)) {
+    const old = (state.shapes || {})[themeKey()];
+    state.shape = SHAPES.includes(old) ? old : SHAPES.includes(state.shapeDefault) ? state.shapeDefault : FRESH ? "ink" : "pill";
+    save();
+  }
+  const shapeNow = () => state.shape;
   function setShape(v) {
     if (!SHAPES.includes(v)) return;
-    state.shapes = { ...(state.shapes || {}), [themeKey()]: v }; save(); applyTheme();
+    state.shape = v; save(); applyTheme();
   }
   function applyTheme() {
     setTimeout(syncThemeColor); setTimeout(syncFonts);
@@ -318,7 +322,7 @@
   function themePayload() {
     return {
       v: 1,
-      theme: { accent: state.theme.accent, text: state.theme.text, bg1: state.theme.bg1, bg2: state.theme.bg2, font: state.theme.font, blur: state.theme.blur, ...(shapeNow() !== "pill" ? { shape: shapeNow() } : {}) },
+      theme: { accent: state.theme.accent, text: state.theme.text, bg1: state.theme.bg1, bg2: state.theme.bg2, font: state.theme.font, blur: state.theme.blur },
       clock: { style: state.clock.style, size: state.clock.size, progress: state.clock.progress, bar: state.clock.bar, font: state.clock.font, weight: state.clock.weight, color: state.clock.color, colorCustom: state.clock.colorCustom, spacing: state.clock.spacing },
       bg: state.bg.type === "gradient" ? { type: "gradient" } : state.bg.type === "live" ? { type: "live", live: state.bg.live, dim: state.bg.liveDim } : { type: state.bg.type, id: state.bg.id, url: state.bg.url, start: state.bg.start || 0, dim: state.bg.dim },
     };
@@ -341,7 +345,6 @@
       if (typeof p.theme.font === "string" && $(`#c-font option[value="${CSS.escape(p.theme.font)}"]`)) t.font = p.theme.font;
       if (Number.isFinite(p.theme.blur)) t.blur = Math.max(0, Math.min(30, p.theme.blur));
       state.theme = { ...state.theme, ...t, preset: "custom" };
-      state.shapes = { ...(state.shapes || {}), custom: SHAPES.includes(p.theme.shape) ? p.theme.shape : "pill" };
     }
     if (p.clock) {
       if (CLOCK_STYLES.some((c) => c.id === p.clock.style)) state.clock.style = p.clock.style;
