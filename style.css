@@ -1938,3 +1938,27 @@ body[data-shape="squircle"] .modes { --hl-r: 15px; }
 /* the real highlight is put in place under the filled glass just before the hand-off, so nothing flickers */
 .modes.jelly.fit-land .mode.active { background: color-mix(in srgb, var(--accent) 20%, #f4f2ee) !important; color: #111 !important;
   box-shadow: 0 0 14px -4px color-mix(in srgb, var(--accent) 55%, transparent) !important; transition: background 0s linear .44s, color 0s linear .44s, box-shadow 0s linear .44s !important; }
+
+/* ---- Top bar buttons follow the button shape ---- */
+/* Ink: bare icons, soft until you point at them */
+body[data-shape="ink"] .topbar .icon-btn { background: none !important; border-color: transparent !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--text) !important; border-radius: 999px !important; opacity: .62 !important;
+  transition: opacity .2s, background .2s !important; }
+body[data-shape="ink"] .topbar .icon-btn:hover, body[data-shape="ink"] .topbar .icon-btn:focus-visible { opacity: 1 !important; background: color-mix(in srgb, var(--text) 9%, transparent) !important; }
+body[data-shape="ink"] .top-actions { gap: 4px; }
+/* Pill and Squircle: the right-hand buttons share one glass capsule with hairline dividers; the menu button is its own small glass shape */
+body:not([data-shape="ink"]) .top-actions { gap: 0; padding: 3px; border-radius: 999px; background: rgba(10,10,14,.3); border: 1px solid rgba(255,255,255,.1);
+  -webkit-backdrop-filter: blur(var(--blur, 14px)); backdrop-filter: blur(var(--blur, 14px)); }
+body:not([data-shape="ink"]) .top-actions .icon-btn, body:not([data-shape="ink"]) #dock-btn { background: none !important; border-color: transparent !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--text) !important; border-radius: 999px !important; width: 36px; height: 36px; opacity: .78 !important; position: relative; }
+body:not([data-shape="ink"]) .top-actions .icon-btn:hover, body:not([data-shape="ink"]) #dock-btn:hover { opacity: 1 !important; background: color-mix(in srgb, var(--text) 10%, transparent) !important; }
+body:not([data-shape="ink"]) .top-actions .icon-btn:not([hidden]) ~ .icon-btn:not([hidden])::before { content: ""; position: absolute; left: -.5px; top: 11px; bottom: 11px; width: 1px; background: rgba(255,255,255,.14); pointer-events: none; }
+body:not([data-shape="ink"]) #dock-btn { width: 44px; height: 44px; background: rgba(10,10,14,.3) !important; border: 1px solid rgba(255,255,255,.1) !important;
+  -webkit-backdrop-filter: blur(var(--blur, 14px)) !important; backdrop-filter: blur(var(--blur, 14px)) !important; }
+body:not([data-shape="ink"]) #dock-btn:hover { background: rgba(10,10,14,.42) !important; }
+body.light:not([data-shape="ink"]) .top-actions, body.light:not([data-shape="ink"]) #dock-btn { background: rgba(255,255,255,.45) !important; border-color: rgba(0,0,0,.08) !important; }
+body.light:not([data-shape="ink"]) .top-actions .icon-btn:not([hidden]) ~ .icon-btn:not([hidden])::before { background: rgba(0,0,0,.12); }
+body[data-shape="squircle"] .top-actions { border-radius: 16px; corner-shape: squircle; }
+body[data-shape="squircle"] .top-actions .icon-btn { border-radius: 12px !important; corner-shape: squircle; }
+body[data-shape="squircle"] #dock-btn { border-radius: 16px !important; corner-shape: squircle; }
+@media (max-width: 600px) { body:not([data-shape="ink"]) .top-actions .icon-btn { width: 32px; height: 32px; } body:not([data-shape="ink"]) #dock-btn { width: 38px; height: 38px; } }
