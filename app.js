@@ -1175,14 +1175,10 @@
       renderLens(sp.target, widthAt(sp.target), 1, 1);
       // Ink: the glass shrinks to a small capsule over the underline, then fades out. Squircle: it drops into the slot and fills with the highlight.
       const cls = document.body.dataset.shape === "ink" ? "ink-land" : "fit-land";
-      if (!reduce) {
-        if (cls === "ink-land") clearMasks();
-        nav.classList.add(cls);
-        setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", cls); clearMasks(); }, cls === "ink-land" ? 560 : 480);
-        return;
-      }
-      nav.classList.add("landing"); // crystal fades, solid highlight fades in under it
-      setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", "landing"); clearMasks(); }, 150);
+      // short and calm, so it also plays with reduced motion on
+      if (cls === "ink-land") clearMasks();
+      nav.classList.add(cls);
+      setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", cls); clearMasks(); }, cls === "ink-land" ? 560 : 480);
     }
 
     nav.addEventListener("pointerdown", (e) => {

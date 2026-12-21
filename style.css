@@ -1962,3 +1962,15 @@ body[data-shape="squircle"] .top-actions { border-radius: 16px; corner-shape: sq
 body[data-shape="squircle"] .top-actions .icon-btn { border-radius: 12px !important; corner-shape: squircle; }
 body[data-shape="squircle"] #dock-btn { border-radius: 16px !important; corner-shape: squircle; }
 @media (max-width: 600px) { body:not([data-shape="ink"]) .top-actions .icon-btn { width: 32px; height: 32px; } body:not([data-shape="ink"]) #dock-btn { width: 38px; height: 38px; } }
+/* capsule hover: a smaller, softer chip with room around it; the dividers next to it step aside */
+body:not([data-shape="ink"]) .top-actions { padding: 4px; gap: 2px; }
+body:not([data-shape="ink"]) .top-actions .icon-btn { width: 38px; height: 34px; }
+body:not([data-shape="ink"]) .top-actions .icon-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent) content-box !important; }
+body:not([data-shape="ink"]) .top-actions .icon-btn:not([hidden]) ~ .icon-btn:not([hidden])::before { left: -1.5px; top: 10px; bottom: 10px; transition: opacity .15s; }
+body:not([data-shape="ink"]) .top-actions .icon-btn:hover::before,
+body:not([data-shape="ink"]) .top-actions .icon-btn:hover + .icon-btn::before,
+body:not([data-shape="ink"]) .top-actions .icon-btn:hover + [hidden] + .icon-btn::before { opacity: 0; }
+body[data-shape="squircle"] .top-actions { border-radius: 18px; }
+body[data-shape="squircle"] .top-actions .icon-btn { border-radius: 13px !important; }
+@media (max-width: 600px) { body:not([data-shape="ink"]) .top-actions .icon-btn { width: 34px; height: 30px; } }
+body:not([data-shape="ink"]) .top-actions .icon-btn { padding: 3px 2px !important; background-clip: content-box !important; }
