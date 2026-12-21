@@ -218,8 +218,9 @@
         <div class="wg-bar"><i style="width:${p.pct}%"></i>${p.status !== "done" ? `<b class="wg-pace" style="left:${p.pace}%" title="Where you'd be at an even pace"></b>` : ""}</div>
         <div class="wg-sub">${sub}</div></li>`;
     }).join("");
-    return `<section class="card goals" id="week-goals">
+    return `<section class="card sw goals" id="week-goals" data-w="goals">
       <h3>Weekly goals <small>${range} · ${dl} day${dl === 1 ? "" : "s"} left</small></h3>
+      <div class="sw-body">
       ${st.weekGoals.length ? `<ul class="wg-list">${rows}</ul>` : ""}
       ${wgOpen ? "" : `<button type="button" class="wg-open">${icon("plus")}${st.weekGoals.length ? "Add goal" : "Set a weekly goal"}</button>`}
       <form class="wg-add" autocomplete="off"${wgOpen ? "" : " hidden"}>
@@ -231,6 +232,7 @@
           <button class="btn btn-ic wg-submit" type="submit">${icon("plus")}Add goal</button>
         </div>
       </form>
+      </div>
     </section>`;
   }
   // ---------- Weekly recap image ----------
@@ -318,8 +320,56 @@
   }
 
   // ---------- Stats page ----------
-  const statsEl = overlay("stats", "Stats", `<div class="seg" id="stats-range"><button data-r="7">7 days</button><button data-r="30">30 days</button></div>`);
+  const statsEl = overlay("stats", "Stats", `<button class="recap-btn" id="recap-btn" type="button" aria-expanded="false">Recap</button><div class="seg" id="stats-range"><button data-r="7">7 days</button><button data-r="30">30 days</button></div>`);
   statsEl.classList.add("stats");
+  const recapPop = document.createElement("section");
+  recapPop.className = "recap recap-pop"; recapPop.id = "recap"; recapPop.hidden = true;
+  recapPop.innerHTML = `<h3>Weekly recap <span class="seg"><button data-w="0">This week</button><button data-w="-1">Last week</button></span></h3>
+    <div class="recap-img" aria-hidden="true"></div>
+    <div class="row-btns"><button class="btn btn-ic" id="recap-save" type="button">${icon("download")}Save image</button></div>`;
+  $(".sheet", statsEl).appendChild(recapPop);
+  const showRecap = (on) => { recapPop.hidden = !on; $("#recap-btn", statsEl).setAttribute("aria-expanded", on); $("#recap-btn", statsEl).classList.toggle("active", on); if (on) renderRecap(); };
+  statsEl.addEventListener("click", (e) => {
+    if (e.target.closest("#recap-btn")) return showRecap(recapPop.hidden);
+    if (!recapPop.hidden && !e.target.closest("#recap")) showRecap(false);
+  });
+  statsEl.addEventListener("keydown", (e) => { if (e.key === "Escape" && !recapPop.hidden) { e.stopPropagation(); showRecap(false); } }, true);
+
+  // ---------- Widgets: drag a title to rearrange; the order is remembered ----------
+  const SW_ALL = ["sum", "day", "goals", "hours", "streak", "subjects", "tasks", "notes"];
+  const swOrder = () => { const o = (Array.isArray(st.statsOrder) ? st.statsOrder : []).filter((k) => SW_ALL.includes(k)); return [...new Set([...o, ...SW_ALL])]; };
+  let dragW = null, flipUntil = 0;
+  const flip = (grid, change) => {
+    const kids = [...grid.children], before = new Map(kids.map((k) => [k, k.getBoundingClientRect()]));
+    change();
+    for (const k of kids) {
+      const a = before.get(k), b = k.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+      if (dx || dy) k.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+    flipUntil = performance.now() + 240;
+  };
+  statsEl.addEventListener("pointerdown", (e) => {
+    const h = e.target.closest(".sw > h3");
+    if (h && !e.target.closest("button, input, .seg")) h.parentElement.draggable = true;
+  });
+  statsEl.addEventListener("pointerup", () => $$(".sw[draggable=true]", statsEl).forEach((c) => { if (c !== dragW) c.draggable = false; }));
+  statsEl.addEventListener("dragstart", (e) => {
+    const c = e.target.closest && e.target.closest(".sw"); if (!c || !c.draggable) return;
+    dragW = c; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.dataset.w);
+    hideTip(); requestAnimationFrame(() => c.classList.add("dragging")); statsEl.classList.add("sw-moving");
+  });
+  statsEl.addEventListener("dragover", (e) => {
+    if (!dragW) return; e.preventDefault(); e.dataTransfer.dropEffect = "move";
+    const over = e.target.closest(".sw"); if (!over || over === dragW || performance.now() < flipUntil) return;
+    const grid = dragW.parentElement, kids = [...grid.children], a = kids.indexOf(dragW), b = kids.indexOf(over);
+    flip(grid, () => grid.insertBefore(dragW, a < b ? over.nextSibling : over));
+  });
+  statsEl.addEventListener("drop", (e) => { if (dragW) e.preventDefault(); });
+  statsEl.addEventListener("dragend", () => {
+    if (!dragW) return;
+    dragW.classList.remove("dragging"); dragW.draggable = false; statsEl.classList.remove("sw-moving");
+    st.statsOrder = [...dragW.parentElement.children].map((c) => c.dataset.w); save(); dragW = null;
+  });
   statsEl.addEventListener("click", (e) => {
     const wb = e.target.closest("#recap [data-w]"); if (wb) { recapWeek = +wb.dataset.w; renderRecap(); return; }
     if (e.target.closest("#recap-save")) {
@@ -484,68 +534,44 @@
       cells += `<i class="l${lvl}"${future ? "" : ` data-tip="<b>${fmtMins(m)}</b> ${esc(d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))}"`}></i>`;
     }
 
-    $(".sheet-body", statsEl).innerHTML = `
-      <div class="sum">
-        <div><span>Today</span><b>${fmtMins(sum(1))}</b>${goalFor(ymd(today)) > 0 ? `<small>of ${fmtMins(goalFor(ymd(today)) * 60)}</small>` : ""}</div>
-        <div><span>This week</span><b>${fmtMins(week)}</b></div>
-        <div><span>Streak</span><b>${cur} day${cur === 1 ? "" : "s"}</b><small>best ${best}</small></div>
-      </div>
-      ${goalsHtml()}
-      <section class="card">
+    const per = range === 7 ? "Last 7 days" : "Last 30 days";
+    const W = {
+      sum: `<section class="card sw sw-sum" data-w="sum"><h3>Overview <small>${fmtMins(total)} all time</small></h3>
+        <div class="sw-body sum">
+          <div class="s-today"><span>Today</span><b>${fmtMins(sum(1))}</b>${goalFor(ymd(today)) > 0 ? `<small>of ${fmtMins(goalFor(ymd(today)) * 60)}</small>` : ""}</div>
+          <div><span>This week</span><b>${fmtMins(week)}</b></div>
+          <div><span>Streak</span><b>${cur} day${cur === 1 ? "" : "s"}</b><small>best ${best}</small></div>
+        </div></section>`,
+      day: `<section class="card sw sw-day" data-w="day">
         <h3>Focus per day <span class="dv-right"><small>Average ${fmtMins(avg)} a day</small>
           <span class="seg dv-switch" role="group" aria-label="Chart style">${[["bars", "chart", "Bars"], ["line", "trend", "Line"], ["heat", "heat", "Heatmap"]].map(([v, ic, t]) => `<button type="button" data-dv="${v}" class="${dv === v ? "active" : ""}" title="${t}" aria-label="${t}" aria-pressed="${dv === v}">${icon(ic)}</button>`).join("")}</span></span></h3>
-        <div class="dv-stage r${range}" data-v="${dv}">
+        <div class="sw-body dv-stage r${range}" data-v="${dv}">
           <div class="dv-view dv-bars"><div class="bars daily r${range}">${dailyHtml}</div></div>
           <div class="dv-view dv-line">${lineHtml}</div>
           <div class="dv-view dv-heat">${heatHtml}</div>
-        </div>
-      </section>
-      <details class="more-stats"${localStorage.getItem("focus-timer:stats-more") === "1" ? " open" : ""}>
-      <summary>More stats <small>${fmtMins(total)} all time · ${st.log.length} session${st.log.length === 1 ? "" : "s"}</small></summary>
-      <div class="two">
-        <section class="card">
-          <h3>Time of day</h3>
-          <p class="lead">${bestLine}</p>
-          <div class="bars hours">${hoursHtml}</div>
-        </section>
-        <section class="card">
-          <h3>Streak <small>Last 16 weeks</small></h3>
+        </div></section>`,
+      goals: goalsHtml(),
+      hours: `<section class="card sw sw-hours" data-w="hours"><h3>Time of day</h3>
+        <div class="sw-body"><p class="lead">${bestLine}</p><div class="bars hours">${hoursHtml}</div></div></section>`,
+      streak: `<section class="card sw sw-streak" data-w="streak"><h3>Streak <small>Last 16 weeks</small></h3>
+        <div class="sw-body">
           <div class="grid-wrap"><div class="wk"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div><div class="grid">${cells}</div></div>
           <div class="legend"><span>Less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span></div>
-        </section>
-      </div>
-      <div class="two">
-        <section class="card">
-          <h3>By task <small>${range === 7 ? "Last 7 days" : "Last 30 days"}</small></h3>
-          <ul class="tasks">${tasksHtml}</ul>
-        </section>
-        <section class="card">
-          <h3>By subject <small>${range === 7 ? "Last 7 days" : "Last 30 days"}</small></h3>
-          <ul class="tasks">${subjHtml}</ul>
-        </section>
-      </div>
-      <div class="two">
-        <section class="card">
-          <h3>Session notes <small>${notes.length ? `Latest ${notes.length}` : ""}</small></h3>
-          <ul class="notes">${notesHtml}</ul>
-        </section>
-        <section class="card recap" id="recap">
-          <h3>Weekly recap <span class="seg"><button data-w="0">This week</button><button data-w="-1">Last week</button></span></h3>
-          <div class="recap-img" aria-hidden="true"></div>
-          <div class="row-btns"><button class="btn btn-ic" id="recap-save" type="button">${icon("download")}Save image</button></div>
-        </section>
-      </div>
-      </details>`;
-    $(".more-stats", statsEl).ontoggle = (e) => localStorage.setItem("focus-timer:stats-more", e.target.open ? "1" : "0");
+        </div></section>`,
+      subjects: `<section class="card sw" data-w="subjects"><h3>By subject <small>${per}</small></h3><div class="sw-body"><ul class="tasks">${subjHtml}</ul></div></section>`,
+      tasks: `<section class="card sw" data-w="tasks"><h3>By task <small>${per}</small></h3><div class="sw-body"><ul class="tasks">${tasksHtml}</ul></div></section>`,
+      notes: `<section class="card sw" data-w="notes"><h3>Session notes <small>${notes.length ? `Latest ${notes.length}` : ""}</small></h3><div class="sw-body"><ul class="notes">${notesHtml}</ul></div></section>`,
+    };
+    $(".sheet-body", statsEl).innerHTML = `<div class="sw-grid">${swOrder().map((k) => W[k]).join("")}</div>`;
     // play the chart's entrance each time it's drawn (open, range switch)
     const stg = $(".dv-stage", statsEl), v0 = stg.dataset.v;
     stg.dataset.v = ""; stg.classList.add("enter");
     requestAnimationFrame(() => requestAnimationFrame(() => { stg.dataset.v = v0; setTimeout(() => stg.classList.remove("enter"), 400); }));
-    renderRecap();
+    if (!recapPop.hidden) renderRecap();
   }
   function toggleStats() {
     if (!statsEl.hidden) return close(statsEl);
-    renderStats(); open(statsEl);
+    showRecap(false); renderStats(); open(statsEl);
   }
   $("#stats-btn").onclick = toggleStats;
   window.addEventListener("toggle-stats", toggleStats);
