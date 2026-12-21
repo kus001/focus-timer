@@ -759,7 +759,7 @@
   }
 
   // ---------- Progress bar ----------
-  const BAR_STYLES = ["line", "rounded", "segments", "dots", "gradient", "glow", "striped", "knob", "outline", "center", "steps"];
+  const BAR_STYLES = ["line", "gradient"];
   const BAR_POS = ["under", "top", "bottom"];
   function sanitizeBar(b) {
     const n = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d);
