@@ -1091,7 +1091,7 @@
     pill.style.setProperty("--sx", sx.toFixed(4));
     pill.style.setProperty("--sy", sy.toFixed(4));
     // hide the real labels under the crystal; the magnified copy inside it takes their place
-    const pad = document.body.dataset.shape === "ink" ? 18 : 8; // how far the glass reaches past the label
+    const pad = document.body.dataset.shape === "ink" && document.body.classList.contains("light") ? 18 : 8; // how far the glass reaches past the label
     const half = (w / 2 + pad) * sx - 1, L = center - half, R = center + half;
     modeBtns().forEach((btn) => {
       const l = L - btn.offsetLeft, r = R - btn.offsetLeft;
@@ -1117,8 +1117,8 @@
     // the glass while you drag: red, green and blue bend by slightly different amounts, so color only
     // shows where something actually crosses the rim
     // (kept to the rim by the map's blue channel, so the middle stays pixel-sharp)
-    // dark pages get their own, calmer map: white letters on black split far more visibly
-    [["glass", 33, 2.3, .045], ["glass-sq", 28, 4, .045], ["glass-dark", 33, 2.3, .022, true], ["glass-dark-sq", 28, 4, .022, true]].map(([id, r, p, c0, dark]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+    // dark has its own map: tighter at the ends, with a wider color split
+    [["glass", 33, 2.3, .045], ["glass-sq", 28, 4, .045], ["glass-dark", 26, 2, .052, true], ["glass-dark-sq", 24, 4, .052, true]].map(([id, r, p, c0, dark]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
       <feImage href="${glassMap(r, p, dark)}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
       ${[[0.36 - c0, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [0.36, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [0.36 + c0, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([k, m, c]) =>
         `<feDisplacementMap in="SourceGraphic" in2="map" scale="${k}" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix values="${m}  0 0 0 1 0" result="${c}"/>`).join("")}
@@ -1148,15 +1148,15 @@
       const lip = (1 - side) * (dist < 20 ? 4 * Math.pow(Math.sin(Math.PI * dist / 20), 2) : 0); // the bar's edge, seen inside
       const m = (lip - fold) / 17, o = (j * W + i) * 4;
       let mx = (nx / nl) * m, my = (ny / nl) * m;
-      // dark: the ends only pull sideways and the top and bottom only up and down, so the page above and below the bar
-      // runs cleanly out to the outline instead of closing into a shape of its own
+      // dark: letters stretch into the ends; just inside the top and bottom it looks outward,
+      // so the bar's edge shows up inside the glass
       if (dark) {
-        const v = Math.min(y, h - y);
-        mx = -Math.sign(nx) * side * 7.5 * Math.pow(Math.max(0, 1 - dist / 13), 1.35) / 17;
-        my = v < 20 ? Math.sign(y - h / 2) * 4 * Math.pow(Math.sin(Math.PI * v / 20), 2) / 17 : 0;
+        const out = (1 - side) * (dist < 22 ? 5 * Math.pow(Math.sin(Math.PI * dist / 22), 2) : 0);
+        mx = ((nx / nl) * out - Math.sign(nx) * side * 6.8 * Math.pow(Math.max(0, 1 - dist / 11), 1.35)) / 17;
+        my = (ny / nl) * out / 17;
       }
       d[o] = 128 + mx * 127; d[o + 1] = 128 + my * 127;
-      d[o + 2] = 255 * Math.max(0, Math.min(1, (18 - dist) / 3)); d[o + 3] = 255;
+      d[o + 2] = 255 * Math.max(0, Math.min(1, ((dark ? 21 - side * 9 : 18) - dist) / 3)); d[o + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
