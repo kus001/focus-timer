@@ -1191,7 +1191,21 @@
       <feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b" mode="screen"/><feGaussianBlur stdDeviation="0.0045" result="bent"/>
       <feColorMatrix in="map" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="rim"/>
       <feComposite in="bent" in2="rim" operator="in"/><feBlend in2="SourceGraphic"/>
+    </filter>`).join("") +
+    // the settings menu: bends a white copy of the labels on a clear background (the panel is see-through,
+    // so there's nothing solid behind it to bend). In light mode the last step turns white into ink.
+    [["glass-menu", 25, 2.2, 166, 50, 8.5, 12], ["glass-menu-sq", 17, 3.4, 166, 50, 8.5, 12], ["glass-tab", 25, 2.2, 82, 58, 5, 8], ["glass-tab-sq", 17, 3.4, 82, 58, 5, 8]].map(([id, r, p, w, h, f, deep]) => {
+      const map = menuMap(r, p, w, h, f, deep), k = 34 / w;
+      return ["", "-light"].map((v) => `<filter id="${id}${v}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage href="${map}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
+      ${[[.92, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [1, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [1.08, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([m, c, n]) =>
+        `<feDisplacementMap in="SourceGraphic" in2="map" scale="${k * m}" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix values="${c}  0 0 0 1 0" result="${n}"/>`).join("")}
+      <feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b" mode="screen"/><feGaussianBlur stdDeviation="0.003" result="bent"/>
+      <feColorMatrix in="map" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="rim"/>
+      <feComposite in="bent" in2="rim" operator="in" result="a"/><feComposite in="SourceGraphic" in2="rim" operator="out" result="b2"/>
+      <feComposite in="a" in2="b2" operator="arithmetic" k2="1" k3="1"/>${v ? `<feColorMatrix values="-.88 0 0 0 1  0 -.88 0 0 1  0 0 -.88 0 1  0 0 0 1 0"/>` : ""}
     </filter>`).join("");
+    }).join("");
     document.body.appendChild(svg);
   }
   // Where each point of the drag glass looks. The middle looks straight through. Just inside the rim it looks
@@ -1227,6 +1241,24 @@
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
   }
+  // The settings menu's glass moves up and down, so words cross its long edges: the bend is even all the way round.
+  function menuMap(r, pw, w, h, f, deep) {
+    const S = 3, W = w * S, H = h * S, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d"), img = ctx.createImageData(W, H), d = img.data;
+    const sdf = (x, y) => {
+      const qx = Math.abs(x - w / 2) - (w / 2 - r), qy = Math.abs(y - h / 2) - (h / 2 - r);
+      return Math.pow(Math.pow(Math.max(qx, 0), pw) + Math.pow(Math.max(qy, 0), pw), 1 / pw) + Math.min(Math.max(qx, qy), 0) - r;
+    };
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = (i + .5) / S, y = (j + .5) / S, dist = Math.max(0, -sdf(x, y)), o = (j * W + i) * 4;
+      const nx = sdf(x + .5, y) - sdf(x - .5, y), ny = sdf(x, y + .5) - sdf(x, y - .5), nl = Math.hypot(nx, ny) || 1;
+      const m = -f * Math.pow(Math.max(0, 1 - dist / deep), 1.3) / 17;
+      d[o] = 128 + (nx / nl) * m * 127; d[o + 1] = 128 + (ny / nl) * m * 127;
+      d[o + 2] = 255 * Math.max(0, Math.min(1, (deep + 1 - dist) / 3)); d[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv.toDataURL();
+  }
   function refractionMap(r, pw) {
     const W = 240, H = 96, cx = W / 2, cy = H / 2;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -1258,6 +1290,87 @@
   }
   // only Chromium browsers draw SVG filters behind an element; Safari and Firefox keep the plain clear glass
   const canRefract = /Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
+
+  // The same glass for the settings menu: grab the highlighted section and slide it to another one.
+  // Works down the side (wide panel) and across the top (small windows).
+  function bindTabGlass() {
+    const nav = $("#panel .tabs"), tabs = $$(".tab", nav);
+    const g = document.createElement("span"); g.className = "tab-glass"; g.setAttribute("aria-hidden", "true");
+    g.innerHTML = `<span class="wash"></span><span class="lens"><span class="warp"><span class="in"></span></span></span><span class="edge"></span><span class="ring"></span>`;
+    nav.append(g); g.classList.toggle("refract", canRefract);
+    const lens = $(".in", g);
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, PAD = 5;
+    let drag = null, raf = 0, landT = 0, pos = 0, vel = 0, target = 0, down = true;
+    const mid = (t) => down ? t.offsetTop + t.offsetHeight / 2 : t.offsetLeft + t.offsetWidth / 2;
+    const near = (p) => tabs.reduce((a, b) => Math.abs(mid(b) - p) < Math.abs(mid(a) - p) ? b : a);
+    // a copy of the labels rides inside the glass, a touch bigger; the real ones are cut out where the glass is
+    const copy = () => {
+      lens.innerHTML = "";
+      for (const t of tabs) {
+        const c = document.createElement("span"), cs = getComputedStyle(t);
+        c.innerHTML = t.innerHTML;
+        for (const k of ["flexDirection", "gap", "padding", "fontSize", "lineHeight", "alignItems", "justifyContent"]) c.style[k] = cs[k];
+        Object.assign(c.style, { left: t.offsetLeft + "px", top: t.offsetTop + "px", width: t.offsetWidth + "px", height: t.offsetHeight + "px" });
+        lens.append(c);
+      }
+    };
+    const cutOut = (x, y, w, h) => {
+      const r = Math.min(document.body.dataset.shape === "squircle" ? 17 : 25, h / 2, w / 2);
+      for (const t of tabs) {
+        const l = x - t.offsetLeft, o = y - t.offsetTop;
+        if (o > t.offsetHeight || o + h < 0 || l > t.offsetWidth || l + w < 0) { t.style.clipPath = ""; continue; }
+        t.style.clipPath = `path(evenodd, "M-20 -20H600V200H-20Z M${l + r} ${o}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z")`;
+      }
+    };
+    const place = (p, pad, t = near(p)) => {
+      const w = t.offsetWidth + pad * 2, h = t.offsetHeight + pad * 2;
+      g.style.width = w + "px"; g.style.height = h + "px";
+      const x = down ? t.offsetLeft - pad : p - w / 2, y = down ? p - h / 2 : t.offsetTop - pad;
+      // bigger over a word; between two words it takes in a little more, so neither disappears
+      const off = Math.min(1, Math.abs(p - mid(t)) / ((down ? t.offsetHeight : t.offsetWidth) / 2)), scale = pad ? 1.07 - .19 * off * off * (3 - 2 * off) : 1;
+      g.style.transform = `translate(${x}px, ${y}px)`;
+      lens.style.transformOrigin = `${x + w / 2}px ${y + h / 2}px`;
+      lens.style.transform = `translate(${-x}px, ${-y}px) scale(${scale})`;
+      if (pad) cutOut(x, y, w, h);
+    };
+    const step = () => { vel = (vel + (target - pos) * .3) * .42; pos += vel; place(pos, PAD); raf = requestAnimationFrame(step); };
+    nav.addEventListener("pointerdown", (e) => {
+      const act = e.target.closest(".tab.active");
+      if (!act || e.button > 0) return;
+      down = getComputedStyle(nav).flexDirection === "column";
+      drag = { id: e.pointerId, from: down ? e.clientY : e.clientX, c0: mid(act), moved: false };
+    });
+    nav.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const box = nav.getBoundingClientRect(), z = box.width / (nav.offsetWidth || 1) || 1; // CSS zoom on big screens
+      const d = ((down ? e.clientY : e.clientX) - drag.from) / z;
+      if (!drag.moved && Math.abs(d) < 4) return;
+      const lo = mid(tabs[0]), hi = mid(tabs[tabs.length - 1]);
+      let t = drag.c0 + d;
+      if (t < lo) t = lo - Math.sqrt(lo - t) * 1.1; else if (t > hi) t = hi + Math.sqrt(t - hi) * 1.1; // rubber past the ends
+      if (!drag.moved) {
+        drag.moved = true; nav.setPointerCapture(e.pointerId);
+        clearTimeout(landT); cancelAnimationFrame(raf); copy(); nav.classList.toggle("down", down);
+        nav.classList.remove("landing"); pos = drag.c0; vel = 0; place(pos, 0); void g.offsetWidth;
+        nav.classList.add("jelly");
+        if (!reduce) raf = requestAnimationFrame(step);
+      }
+      target = t;
+      if (reduce) place(pos = t, PAD);
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const moved = drag.moved; drag = null;
+      if (!moved) return;
+      cancelAnimationFrame(raf);
+      const to = near(pos);
+      nav.classList.add("landing"); place(mid(to), 0, to); tabs.forEach((x) => (x.style.clipPath = "")); // the glass shrinks onto the highlight and melts into it
+      if (!to.classList.contains("active")) to.click();
+      landT = setTimeout(() => { nav.classList.remove("jelly", "landing"); }, 340);
+    };
+    nav.addEventListener("pointerup", end);
+    nav.addEventListener("pointercancel", end);
+  }
 
   function bindPillDrag() {
     const nav = navEl();
@@ -1599,6 +1712,7 @@
     $("#skip-btn").onclick = () => { if (strictBlocks("skip")) return; setMode(nextMode()); renderSessions(); };
     $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; setMode(b.dataset.mode); }));
     bindPillDrag();
+    bindTabGlass();
     bindLiveClock();
     bindLogoPicker();
     $("#settings-btn").onclick = () => openPanel();
