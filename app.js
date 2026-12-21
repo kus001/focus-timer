@@ -1090,13 +1090,6 @@
     pill.style.setProperty("--w", w + "px");
     pill.style.setProperty("--sx", sx.toFixed(4));
     pill.style.setProperty("--sy", sy.toFixed(4));
-    // Ink: only the line is glass, so the labels stay as they are and the closest one lights up
-    if (document.body.dataset.shape === "ink") {
-      const mid = (b) => Math.abs(b.offsetLeft + b.offsetWidth / 2 - center), all = modeBtns();
-      const near = all.reduce((a, b) => (mid(b) < mid(a) ? b : a));
-      all.forEach((b) => b.classList.toggle("near", b === near));
-      return;
-    }
     // hide the real labels under the crystal; the magnified copy inside it takes their place
     const half = (w + 16) * sx / 2 - 6, L = center - half, R = center + half;
     modeBtns().forEach((btn) => {
@@ -1154,6 +1147,81 @@
   // only Chromium browsers draw SVG filters behind an element; Safari and Firefox keep the plain clear glass
   const canRefract = /Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
 
+  // Ink: grab the underline and it gathers into one glass drop. You carry the drop along under the words, and it
+  // spills back into a line where you let go. Drawn as one shape whose two ends and thickness sit on springs.
+  const inkDrop = (() => {
+    const LINE = 1, DROP = 6; // half the thickness of the line and of the drop, in px
+    const s = { L: 0, R: 0, vL: 0, vR: 0, x: 0, vx: 0, g: 0, vg: 0, to: 0, held: false, btn: null, raf: 0, last: 0 };
+    let svg = null, solid, glass, spec;
+    const mix = (a, b, t) => a + (b - a) * t;
+    const ends = (b) => [b.offsetLeft + 4, b.offsetLeft + b.offsetWidth - 4];
+    const spring = (p, v, to, k, d, dt) => { v += ((to - p) * k - v * d) * dt; return [p + v * dt, v]; };
+    function build() {
+      svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "ink-drop"); svg.setAttribute("aria-hidden", "true");
+      svg.innerHTML = `<defs>
+        <linearGradient id="ink-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="b0"/><stop offset=".48" class="b1"/><stop offset="1" class="b2"/></linearGradient>
+        <linearGradient id="ink-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="r0"/><stop offset=".5" class="r1"/><stop offset="1" class="r0"/></linearGradient></defs>
+        <path class="solid"/><path class="glass"/><path class="spec"/>`;
+      navEl().appendChild(svg);
+      [solid, glass, spec] = $$("path", svg);
+    }
+    function draw() {
+      const b = s.btn, G = Math.max(0, Math.min(1, s.g));
+      const y = b.offsetTop + b.offsetHeight - 3 + G * 1.5; // hangs a touch lower than the line, clear of the words
+      const h = mix(LINE, DROP, Math.max(0, Math.min(1.12, s.g))), { L, R } = s;
+      const speed = Math.max(-1, Math.min(1, s.vx / 620)) * G; // moving draws the back end out into a tail
+      const top = [], bottom = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = (1 - Math.cos(Math.PI * i / 40)) / 2, x = mix(L, R, u), e = Math.min(x - L, R - x);
+        const t = (e >= h ? h : Math.sqrt(Math.max(0, h * h - (h - e) ** 2))) * (1 - Math.abs(speed) * .75 * (speed > 0 ? 1 - u : u));
+        top.push(`${x.toFixed(2)},${(y - t).toFixed(2)}`); bottom.unshift(`${x.toFixed(2)},${(y + t).toFixed(2)}`);
+      }
+      const d = "M" + top.join("L") + "L" + bottom.join("L") + "Z", m = (L + R) / 2 + speed * 3.5;
+      solid.setAttribute("d", d); glass.setAttribute("d", d);
+      solid.style.opacity = (1 - G) ** 1.4; glass.style.opacity = Math.min(1, G * 1.6);
+      spec.setAttribute("d", `M${m - 3.5},${y - h * .38}Q${m - 2},${y - h * .72} ${m + 1},${y - h * .7}`);
+      spec.style.opacity = G > .5 ? (G - .5) * 1.7 : 0;
+    }
+    function step(now) {
+      const dt = Math.min(.034, (now - s.last) / 1000 || .016) / 4; s.last = now;
+      let left = 0;
+      for (let i = 0; i < 4; i++) {
+        [s.x, s.vx] = spring(s.x, s.vx, s.to, 900, 46, dt);
+        const tail = Math.min(6, Math.abs(s.vx) / 90);
+        const [tL, tR] = s.held ? [s.x - DROP - (s.vx > 0 ? tail : 0), s.x + DROP + (s.vx < 0 ? tail : 0)] : ends(s.btn);
+        const k = s.held ? 900 : 330, d = s.held ? 46 : 25;
+        [s.L, s.vL] = spring(s.L, s.vL, tL, k, d, dt); [s.R, s.vR] = spring(s.R, s.vR, tR, k, d, dt);
+        [s.g, s.vg] = spring(s.g, s.vg, s.held ? 1 : 0, s.held ? 420 : 210, s.held ? 30 : 27, dt);
+        left = Math.abs(s.L - tL) + Math.abs(s.R - tR) + (Math.abs(s.vL) + Math.abs(s.vR)) / 50 + Math.abs(s.g) * 20;
+      }
+      draw();
+      if (s.held || left > .15) { s.raf = requestAnimationFrame(step); return; }
+      // hand over to the real underline, which is exactly where the drop ended up
+      s.raf = 0;
+      const nav = navEl();
+      nav.classList.add("ink-cut"); nav.classList.remove("jelly");
+      modeBtns().forEach((b) => b.classList.remove("near"));
+      void nav.offsetWidth; nav.classList.remove("ink-cut");
+    }
+    const wake = () => { if (!s.raf) { s.last = performance.now(); s.raf = requestAnimationFrame(step); } };
+    const lightUp = (b) => modeBtns().forEach((x) => x.classList.toggle("near", x === b));
+    return {
+      grab(center) {
+        if (!svg) build();
+        if (!s.raf) { s.btn = $(".mode.active", navEl()); [s.L, s.R] = ends(s.btn); Object.assign(s, { vL: 0, vR: 0, g: 0, vg: 0 }); }
+        Object.assign(s, { held: true, x: center, vx: 0, to: center });
+        draw(); lightUp(s.btn); navEl().classList.add("jelly"); wake();
+      },
+      to(x) {
+        s.to = x;
+        const far = (b) => Math.abs(b.offsetLeft + b.offsetWidth / 2 - x);
+        lightUp(modeBtns().reduce((a, b) => (far(b) < far(a) ? b : a)));
+      },
+      release(btn) { s.held = false; s.btn = btn; s.to = btn.offsetLeft + btn.offsetWidth / 2; lightUp(btn); wake(); },
+    };
+  })();
+
   function bindPillDrag() {
     const nav = navEl();
     if (canRefract) { (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => { buildRefraction(); nav.classList.add("refract"); }, { timeout: 2500 }); }
@@ -1188,12 +1256,9 @@
     function land() {
       cancelAnimationFrame(sp.raf); sp.active = false;
       renderLens(sp.target, widthAt(sp.target), 1, 1);
-      // Ink: the glass shrinks to a small capsule over the underline, then fades out. Squircle: it drops into the slot and fills with the highlight.
-      const cls = document.body.dataset.shape === "ink" ? "ink-land" : "fit-land";
-      // short and calm, so it also plays with reduced motion on
-      if (cls === "ink-land") clearMasks();
-      nav.classList.add(cls);
-      setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", cls); clearMasks(); modeBtns().forEach((b) => b.classList.remove("near")); }, cls === "ink-land" ? 560 : 480);
+      // the glass drops into the slot and fills with the highlight (short and calm, so it also plays with reduced motion on)
+      nav.classList.add("fit-land");
+      setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", "fit-land"); clearMasks(); }, 480);
     }
 
     nav.addEventListener("pointerdown", (e) => {
@@ -1211,11 +1276,16 @@
       // past the ends it resists like stretched rubber
       let t = drag.c0 + dx;
       if (t < lo) t = lo - Math.sqrt(lo - t) * 1.3; else if (t > hi) t = hi + Math.sqrt(t - hi) * 1.3;
+      if (document.body.dataset.shape === "ink") {
+        if (!drag.moved) { drag.moved = true; inkDrop.grab(drag.c0); }
+        sp.x = t; inkDrop.to(t);
+        return;
+      }
       if (!drag.moved) {
         drag.moved = true;
         cancelAnimationFrame(sp.raf);
         prepLens();
-        nav.classList.remove("landing", "ink-land", "fit-land"); nav.classList.add("jelly");
+        nav.classList.remove("landing", "fit-land"); nav.classList.add("jelly");
         Object.assign(sp, { x: drag.c0, v: 0, w: widthAt(drag.c0), grab: reduce ? 1 : 0, grabV: 0, wob: 0, wobV: 0, released: false, active: true });
         if (reduce) { sp.x = t; }
         sp.raf = requestAnimationFrame(step);
@@ -1235,6 +1305,7 @@
         if (strictBlocks("switch modes")) best = modeBtns().find((b) => b.dataset.mode === timer.mode) || best;
         else setMode(best.dataset.mode);
       }
+      if (document.body.dataset.shape === "ink") return inkDrop.release(best);
       sp.target = best.offsetLeft + best.offsetWidth / 2;
       sp.released = true; sp.relT = performance.now();
       if (reduce) { sp.x = sp.target; sp.v = 0; sp.grab = 0; }
