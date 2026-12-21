@@ -1554,6 +1554,14 @@
     $$(".set-mode button").forEach((b) => (b.onclick = () => setPanelMode(b.dataset.setmode)));
     $$("[data-goadv]").forEach((b) => (b.onclick = () => { setPanelMode("advanced"); $("#panel").scrollTop = 0; }));
     setPanelMode(localStorage.getItem("focus-timer:settings-mode") || "simple");
+    // the tab on the panel's edge: same settings, spread out sideways
+    const setPanelWide = (on) => {
+      localStorage.setItem("focus-timer:settings-wide", on ? "1" : "");
+      $("#panel").classList.toggle("wide", on);
+      const b = $("#panel-wide"); b.setAttribute("aria-pressed", on); b.title = on ? "Narrower settings" : "Wider settings";
+    };
+    $("#panel-wide").onclick = () => setPanelWide(!$("#panel").classList.contains("wide"));
+    setPanelWide(!!localStorage.getItem("focus-timer:settings-wide"));
 
     const task = $("#task-input");
     task.value = state.task;

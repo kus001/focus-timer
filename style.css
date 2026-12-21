@@ -1877,3 +1877,51 @@ body:not(.light)[data-shape="squircle"] .modes.refract.jelly:not(.ink-land, .fit
 body:not(.light) .mode-pill .edge { background: rgba(255,255,255,.16); }
 /* plain blending here: a screen blend would cut the glass off from the page behind it */
 body:not(.light) .modes.jelly:not(.ink-land, .fit-land) .mode-pill :is(.fringe, .shine) { mix-blend-mode: normal; }
+
+/* ---- Settings layout: title and detail switch on one line, tabs with icons, clearly separated groups ---- */
+.panel-head { gap: 12px; padding: 14px 16px 8px 20px; }
+.panel-head .set-mode { margin: 0 0 0 auto; }
+.tabs { margin: 4px 14px 6px; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px 7px !important; font-size: 11px !important; line-height: 1.1; }
+.tab > span { display: flex; }
+.tab .ic { width: 18px; height: 18px; }
+.tab-body { padding: 6px 20px 28px; }
+.set-group { padding: 16px 0 14px; border-top: 1px solid color-mix(in srgb, currentColor 9%, transparent); }
+.set-group:first-child { border-top: 0; padding-top: 8px; }
+.set-group > h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; opacity: .92; }
+.set-group > .row { color: color-mix(in srgb, currentColor 86%, transparent); }
+.set-group > .row-btns:last-child { margin-bottom: 2px; }
+
+/* the small handle on the panel's left edge */
+.panel-wide { position: absolute; left: -13px; top: 50%; width: 25px; height: 46px; margin-top: -23px; z-index: 1; display: grid; place-items: center; padding: 0; cursor: pointer;
+  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 26%, rgba(255,255,255,.1)); background: color-mix(in srgb, var(--bg1) 86%, #fff); color: #fff;
+  box-shadow: 0 6px 16px -8px rgba(0,0,0,.6); transition: border-color .2s, background .2s; }
+.panel-wide .ic { width: 15px; height: 15px; opacity: .75; transition: transform .3s ease, opacity .2s; }
+.panel-wide:hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--bg1) 78%, #fff); }
+.panel-wide:hover .ic { opacity: 1; }
+.panel-wide:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.light .panel-wide { background: #fff; color: #23211e; border-color: rgba(0,0,0,.12); box-shadow: 0 6px 16px -8px rgba(40,30,20,.35); }
+.panel:not(.open) .panel-wide { visibility: hidden; }
+@media (max-width: 820px) { .panel-wide { display: none; } }
+
+/* wide: sections down the side, two columns of groups; galleries use the full width */
+@media (min-width: 821px) {
+  .panel { transition: transform .3s ease, width .3s cubic-bezier(.3,.9,.3,1); }
+  .panel.wide { width: min(960px, calc(100vw - 40px)); display: grid; grid-template: auto minmax(0, 1fr) / 178px minmax(0, 1fr); }
+  .panel.wide .panel-wide .ic { transform: rotate(180deg); }
+  .panel.wide .panel-head { grid-column: 1 / -1; padding: 16px 18px 12px 24px; border-bottom: 1px solid color-mix(in srgb, currentColor 9%, transparent); }
+  .panel.wide .tabs { flex-direction: column; margin: 0; padding: 14px 12px !important; gap: 3px !important; border: 0; border-radius: 0; background: none; border-right: 1px solid color-mix(in srgb, currentColor 9%, transparent); }
+  .panel.wide .tab { flex: 0 0 auto !important; flex-direction: row; gap: 11px; padding: 10px 12px !important; font-size: 13.5px !important; text-align: left; }
+  .panel.wide .tab-body { padding: 14px 30px 32px; animation: set-in .22s ease; }
+  .panel.wide .set-cols { columns: 2; column-gap: 48px; }
+  .panel.wide .set-group { break-inside: avoid; border-top: 0; padding: 10px 0 16px; }
+  .panel.wide .set-group.full { column-span: all; padding-bottom: 18px; margin-bottom: 8px; border-bottom: 1px solid color-mix(in srgb, currentColor 9%, transparent); }
+  .panel.wide .set-group.full > .row { width: calc(50% - 24px); }
+  .panel.wide #theme-presets, .panel.wide #live-list { grid-template-columns: repeat(6, 1fr); }
+  .panel.wide #clock-styles { grid-template-columns: repeat(4, 1fr); }
+}
+@keyframes set-in { from { opacity: 0; } }
+.set-group > :is(.preset-grid, .style-grid, .live-list) + .row { margin-top: 8px; }
+/* the evening reminder waits until the wide settings are closed */
+body:has(.panel.open.wide) .plan-nudge { opacity: 0 !important; pointer-events: none !important; }
+@media (max-width: 820px) { body:has(.panel.open) .plan-nudge { opacity: 0 !important; pointer-events: none !important; } }
