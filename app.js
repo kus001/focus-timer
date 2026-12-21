@@ -1194,7 +1194,7 @@
     </filter>`).join("") +
     // the settings menu: bends a white copy of the labels on a clear background (the panel is see-through,
     // so there's nothing solid behind it to bend). In light mode the last step turns white into ink.
-    [["glass-menu", 25, 2.2, 166, 50, 8.5, 12], ["glass-menu-sq", 17, 3.4, 166, 50, 8.5, 12], ["glass-tab", 25, 2.2, 82, 58, 5, 8], ["glass-tab-sq", 17, 3.4, 82, 58, 5, 8]].map(([id, r, p, w, h, f, deep]) => {
+    [["glass-menu", 17, 3.4, 166, 50, 8.5, 12], ["glass-tab", 17, 3.4, 82, 58, 5, 8]].map(([id, r, p, w, h, f, deep]) => {
       const map = menuMap(r, p, w, h, f, deep), k = 34 / w;
       return ["", "-light"].map((v) => `<filter id="${id}${v}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
       <feImage href="${map}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
@@ -1296,7 +1296,7 @@
   function bindTabGlass() {
     const nav = $("#panel .tabs"), tabs = $$(".tab", nav);
     const g = document.createElement("span"); g.className = "tab-glass"; g.setAttribute("aria-hidden", "true");
-    g.innerHTML = `<span class="wash"></span><span class="lens"><span class="warp"><span class="in"></span></span></span><span class="edge"></span><span class="ring"></span>`;
+    g.innerHTML = `<span class="lens"><span class="warp"><span class="in"></span></span></span><span class="edge"></span>`;
     nav.append(g); g.classList.toggle("refract", canRefract);
     const lens = $(".in", g);
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, PAD = 5;
@@ -1315,7 +1315,7 @@
       }
     };
     const cutOut = (x, y, w, h) => {
-      const r = Math.min(document.body.dataset.shape === "squircle" ? 17 : 25, h / 2, w / 2);
+      const r = Math.min(17, h / 2, w / 2);
       for (const t of tabs) {
         const l = x - t.offsetLeft, o = y - t.offsetTop;
         if (o > t.offsetHeight || o + h < 0 || l > t.offsetWidth || l + w < 0) { t.style.clipPath = ""; continue; }
