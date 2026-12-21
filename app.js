@@ -1091,7 +1091,8 @@
     pill.style.setProperty("--sx", sx.toFixed(4));
     pill.style.setProperty("--sy", sy.toFixed(4));
     // hide the real labels under the crystal; the magnified copy inside it takes their place
-    const half = (w + 16) * sx / 2 - 6, L = center - half, R = center + half;
+    const pad = document.body.dataset.shape === "ink" ? 18 : 8; // how far the glass reaches past the label
+    const half = (w / 2 + pad) * sx - 1, L = center - half, R = center + half;
     modeBtns().forEach((btn) => {
       const l = L - btn.offsetLeft, r = R - btn.offsetLeft;
       btn.style.webkitMaskImage = btn.style.maskImage =
@@ -1112,8 +1113,44 @@
     svg.innerHTML = [["lens-refract", 48, 2], ["lens-refract-sq", 40, 4]].map(([id, r, p]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
       <feImage href="${refractionMap(r, p)}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
       <feDisplacementMap in="SourceGraphic" in2="map" scale="0.32" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`).join("") +
+    // the glass while you drag: red, green and blue bend by slightly different amounts, so color only
+    // shows where something actually crosses the rim
+    // (kept to the rim by the map's blue channel, so the middle stays pixel-sharp)
+    [["glass", 33, 2.3], ["glass-sq", 28, 4]].map(([id, r, p]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage href="${glassMap(r, p)}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
+      ${[[0.315, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [0.36, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [0.405, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([k, m, c]) =>
+        `<feDisplacementMap in="SourceGraphic" in2="map" scale="${k}" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix values="${m}  0 0 0 1 0" result="${c}"/>`).join("")}
+      <feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b" mode="screen"/><feGaussianBlur stdDeviation="0.0045" result="bent"/>
+      <feColorMatrix in="map" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="rim"/>
+      <feComposite in="bent" in2="rim" operator="in"/><feBlend in2="SourceGraphic"/>
     </filter>`).join("");
     document.body.appendChild(svg);
+  }
+  // Where each point of the drag glass looks. The middle looks straight through. Just inside the rim it looks
+  // slightly outward, so the bar's own edge shows up inside the glass; right at the rim it folds back inward,
+  // which smears and mirrors whatever is close to it.
+  function glassMap(r, pw) {
+    const w = 116, h = 66, S = 3, W = w * S, H = h * S; // the glass at its usual size
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d"), img = ctx.createImageData(W, H), d = img.data;
+    const sdf = (x, y) => {
+      const qx = Math.abs(x - w / 2) - (w / 2 - r), qy = Math.abs(y - h / 2) - (h / 2 - r);
+      return Math.pow(Math.pow(Math.max(qx, 0), pw) + Math.pow(Math.max(qy, 0), pw), 1 / pw) + Math.min(Math.max(qx, qy), 0) - r;
+    };
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = (i + .5) / S, y = (j + .5) / S, dist = Math.max(0, -sdf(x, y));
+      const nx = sdf(x + .5, y) - sdf(x - .5, y), ny = sdf(x, y + .5) - sdf(x, y - .5), nl = Math.hypot(nx, ny) || 1;
+      const side = (nx / nl) ** 6;   // 1 at the left and right ends, 0 along the top and bottom
+      const fold = side * 12.5 * Math.pow(Math.max(0, 1 - dist / 13), 1.35)          // ends: letters stretch into the rim
+        + (1 - side) * 6 * Math.pow(Math.max(0, 1 - dist / 7), 1.4);                 // top and bottom: a slim fold
+      const lip = (1 - side) * (dist < 20 ? 4 * Math.pow(Math.sin(Math.PI * dist / 20), 2) : 0); // the bar's edge, seen inside
+      const m = (lip - fold) / 17, o = (j * W + i) * 4;
+      d[o] = 128 + (nx / nl) * m * 127; d[o + 1] = 128 + (ny / nl) * m * 127;
+      d[o + 2] = 255 * Math.max(0, Math.min(1, (18 - dist) / 3)); d[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv.toDataURL();
   }
   function refractionMap(r, pw) {
     const W = 240, H = 96, cx = W / 2, cy = H / 2;
@@ -1153,28 +1190,21 @@
     $("#lens").innerHTML = modeBtns().map((b) => `<span>${b.textContent}</span>`).join("");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // spring state (all in px inside the bar)
-    const sp = { x: 0, v: 0, w: 0, target: 0, grab: 0, grabV: 0, wob: 0, wobV: 0, raf: 0, active: false, released: false, best: null };
+    const sp = { x: 0, v: 0, w: 0, target: 0, grab: 0, raf: 0, active: false, released: false, best: null };
     let drag = null;
     const bounds = () => { const b = modeBtns(); return [b[0].offsetLeft + b[0].offsetWidth / 2, b[b.length - 1].offsetLeft + b[b.length - 1].offsetWidth / 2]; };
 
     function step() {
-      // position: under-damped spring toward the pointer (or the chosen mode after release)
-      const k = sp.released ? 0.22 : 0.28, d = sp.released ? 0.6 : 0.62;
+      // position: follows the pointer (or the chosen mode after release) and stops without bouncing
+      const k = 0.3, d = 0.42;
       sp.v = (sp.v + (sp.target - sp.x) * k) * d;
       sp.x += sp.v;
-      // "grab" pop: swells when picked up, relaxes after release
-      const gTarget = sp.released ? 0 : 1;
-      sp.grabV = (sp.grabV + (gTarget - sp.grab) * (sp.released ? 0.3 : 0.18)) * (sp.released ? 0.6 : 0.72); sp.grab += sp.grabV;
-      // jelly: speed stretches it wide and thin; sudden stops kick a wobble
-      const speed = Math.max(-40, Math.min(40, sp.v));
-      sp.wobV = (sp.wobV - sp.wob * 0.3 - speed * 0.0016) * (sp.released ? 0.64 : 0.76); sp.wob += sp.wobV;
-      const stretch = Math.min(0.05, Math.abs(speed) * 0.0025);
-      const sx = 1 + stretch + sp.wob * 0.2 + sp.grab * 0.012;
-      const sy = 1 - stretch * 0.5 - sp.wob * 0.16 + sp.grab * 0.02;
-      sp.w += (widthAt(sp.x) - sp.w) * 0.35;
-      pillEl().style.setProperty("--spd", Math.min(1, Math.abs(speed) / 18 + Math.abs(sp.wob) * 4).toFixed(3)); // drives the light-mode film
-      renderLens(sp.x, sp.w, Math.max(.85, sx), Math.max(.85, sy));
-      const settled = sp.released && ((performance.now() - sp.relT > 240 && Math.abs(sp.target - sp.x) < 3) || Math.abs(sp.target - sp.x) < 0.8 && Math.abs(sp.v) < 0.25 && Math.abs(sp.wob) < 0.012 && Math.abs(sp.grab) < 0.06);
+      // swells out of the highlight when picked up, then holds its shape; speed only leans it a touch wider
+      sp.grab += (1 - sp.grab) * 0.26;
+      const stretch = Math.min(0.02, Math.abs(sp.v) * 0.001);
+      sp.w += (widthAt(sp.x) - sp.w) * 0.2;
+      renderLens(sp.x, sp.w, .9 + sp.grab * .1 + stretch, .82 + sp.grab * .18 - stretch * .5);
+      const settled = sp.released && ((performance.now() - sp.relT > 240 && Math.abs(sp.target - sp.x) < 3) || Math.abs(sp.target - sp.x) < 0.8 && Math.abs(sp.v) < 0.25);
       if (settled) return land();
       sp.raf = requestAnimationFrame(step);
     }
@@ -1209,7 +1239,7 @@
         cancelAnimationFrame(sp.raf);
         prepLens();
         nav.classList.remove("landing", "ink-land", "fit-land"); nav.classList.add("jelly");
-        Object.assign(sp, { x: drag.c0, v: 0, w: widthAt(drag.c0), grab: reduce ? 1 : 0, grabV: 0, wob: 0, wobV: 0, released: false, active: true });
+        Object.assign(sp, { x: drag.c0, v: 0, w: widthAt(drag.c0), grab: 0, released: false, active: true });
         if (reduce) { sp.x = t; }
         sp.raf = requestAnimationFrame(step);
       }
@@ -1230,7 +1260,7 @@
       }
       sp.target = best.offsetLeft + best.offsetWidth / 2;
       sp.released = true; sp.relT = performance.now();
-      if (reduce) { sp.x = sp.target; sp.v = 0; sp.grab = 0; }
+      if (reduce) { sp.x = sp.target; sp.v = 0; }
     };
     nav.addEventListener("pointerup", end);
     nav.addEventListener("pointercancel", end);
