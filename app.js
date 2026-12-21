@@ -1059,6 +1059,7 @@
       sp.style.fontSize = getComputedStyle(b).fontSize;
     });
     $("#lens").style.paddingLeft = modeBtns()[0].offsetLeft + "px";
+    $("#lens").style.gap = getComputedStyle(navEl()).columnGap; // same spacing as the real labels, so nothing shifts at the hand-off
   }
   // width of the lens at a given center: blends between the widths of the neighbouring modes
   function widthAt(center) {
@@ -1171,11 +1172,11 @@
       cancelAnimationFrame(sp.raf); sp.active = false;
       renderLens(sp.target, widthAt(sp.target), 1, 1);
       // Ink: the glass shrinks to a small capsule over the underline, then fades out. Squircle: it drops into the slot and fills with the highlight.
-      const shp = document.body.dataset.shape, cls = shp === "ink" ? "ink-land" : shp === "squircle" ? "sq-land" : "";
-      if (cls && !reduce) {
+      const cls = document.body.dataset.shape === "ink" ? "ink-land" : "fit-land";
+      if (!reduce) {
         if (cls === "ink-land") clearMasks();
         nav.classList.add(cls);
-        setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", cls); clearMasks(); }, cls === "ink-land" ? 560 : 380);
+        setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", cls); clearMasks(); }, cls === "ink-land" ? 560 : 480);
         return;
       }
       nav.classList.add("landing"); // crystal fades, solid highlight fades in under it
@@ -1201,7 +1202,7 @@
         drag.moved = true;
         cancelAnimationFrame(sp.raf);
         prepLens();
-        nav.classList.remove("landing", "ink-land", "sq-land"); nav.classList.add("jelly");
+        nav.classList.remove("landing", "ink-land", "fit-land"); nav.classList.add("jelly");
         Object.assign(sp, { x: drag.c0, v: 0, w: widthAt(drag.c0), grab: reduce ? 1 : 0, grabV: 0, wob: 0, wobV: 0, released: false, active: true });
         if (reduce) { sp.x = t; }
         sp.raf = requestAnimationFrame(step);

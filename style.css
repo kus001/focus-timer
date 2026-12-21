@@ -1919,19 +1919,22 @@ body[data-shape="ink"] .modes.jelly.ink-land .mode-pill {
 body[data-shape="ink"] .modes.jelly.ink-land .mode-pill .lens { opacity: 0 !important; transition: opacity .1s; }
 body[data-shape="ink"] .modes.jelly.ink-land .mode.active { color: var(--text); transition: color .25s; }
 body[data-shape="ink"] .modes.jelly.ink-land .mode.active::after { transform: none; transition: transform .32s cubic-bezier(.2,.8,.2,1) .26s; }
-/* Squircle: the glass drops into the slot, takes the highlight's squircle shape and fills with its color */
-body[data-shape="squircle"] .modes.jelly.sq-land .mode-pill {
-  top: 7px !important; bottom: 7px !important; left: 0 !important; width: var(--w, 0px) !important; border-radius: 15px !important;
-  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-  box-shadow: inset 0 0 0 40px color-mix(in srgb, var(--accent) 20%, #f4f2ee), 0 0 14px -4px color-mix(in srgb, var(--accent) 55%, transparent) !important;
-  transition: top .34s cubic-bezier(.3,1.45,.5,1), bottom .34s cubic-bezier(.3,1.45,.5,1), left .34s cubic-bezier(.3,1.45,.5,1), width .34s cubic-bezier(.3,1.45,.5,1),
-              border-radius .3s, box-shadow .2s ease .12s !important; }
-body[data-shape="squircle"] .modes.jelly.sq-land .mode-pill .lens { transform: none !important; color: #111 !important; font-weight: 600; transition: transform .3s cubic-bezier(.3,1.3,.5,1), color .18s ease .14s; }
-body[data-shape="squircle"] .modes.jelly.sq-land .mode-pill .lens span { color: #111 !important; transition: color .18s ease .14s; }
-body[data-shape="squircle"] .modes.jelly.sq-land .mode-pill .fringe, body[data-shape="squircle"] .modes.jelly.sq-land .mode-pill .shine { opacity: 0 !important; transition: opacity .15s; }
-body[data-shape="squircle"] .modes.jelly .mode-pill .lens { transition: top .34s cubic-bezier(.3,1.45,.5,1), height .34s cubic-bezier(.3,1.45,.5,1), left .34s cubic-bezier(.3,1.45,.5,1); }
-body[data-shape="squircle"] .modes.jelly.sq-land .mode-pill .lens { top: 0 !important; height: 100% !important; left: calc(0px - var(--x, 0px)) !important;
-  transition: top .34s cubic-bezier(.3,1.45,.5,1), height .34s cubic-bezier(.3,1.45,.5,1), left .34s cubic-bezier(.3,1.45,.5,1), transform .3s cubic-bezier(.3,1.3,.5,1), color .18s ease .14s !important; }
-/* the real highlight is already in place under the filled glass, so nothing flickers when the glass goes */
-body[data-shape="squircle"] .modes.jelly.sq-land .mode.active { background: color-mix(in srgb, var(--accent) 20%, #f4f2ee) !important; color: #111 !important;
-  box-shadow: 0 0 14px -4px color-mix(in srgb, var(--accent) 55%, transparent); transition: background 0s linear .3s, color 0s linear .3s !important; }
+
+/* Pill and Squircle: the glass shrinks to the highlight's exact outline, the color grows inside it from the middle,
+   and the glass is gone under it, the same way Ink settles into its underline */
+.mode-pill .fill { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 20%, #f4f2ee); opacity: 0; transform: scale(.45); }
+.modes { --hl-r: 999px; }
+body[data-shape="squircle"] .modes { --hl-r: 15px; }
+.modes.jelly.fit-land .mode-pill {
+  top: 7px !important; bottom: 7px !important; left: 0 !important; width: var(--w, 0px) !important; border-radius: var(--hl-r) !important;
+  transition: top .3s cubic-bezier(.25,1.12,.5,1), bottom .3s cubic-bezier(.25,1.12,.5,1), left .3s cubic-bezier(.25,1.12,.5,1),
+              width .3s cubic-bezier(.25,1.12,.5,1), border-radius .3s ease !important; }
+.modes.jelly.fit-land .mode-pill .fill { opacity: 1; transform: none; transition: transform .34s cubic-bezier(.2,1.15,.4,1) .12s, opacity .14s ease .12s; }
+.modes.jelly.fit-land .mode-pill .fringe, .modes.jelly.fit-land .mode-pill .shine { opacity: 0 !important; transition: opacity .15s !important; }
+.modes.jelly.fit-land .mode-pill .lens { top: 0 !important; height: 100% !important; left: calc(0px - var(--x, 0px)) !important; transform: none !important; color: #111 !important; font-weight: 600;
+  transition: top .3s cubic-bezier(.25,1.12,.5,1), height .3s cubic-bezier(.25,1.12,.5,1), left .3s cubic-bezier(.25,1.12,.5,1), transform .3s cubic-bezier(.25,1.12,.5,1), color .12s ease .13s !important; }
+.modes.jelly.fit-land .mode-pill .lens span { color: #111 !important; transition: color .12s ease .13s; }
+/* the real highlight is put in place under the filled glass just before the hand-off, so nothing flickers */
+.modes.jelly.fit-land .mode.active { background: color-mix(in srgb, var(--accent) 20%, #f4f2ee) !important; color: #111 !important;
+  box-shadow: 0 0 14px -4px color-mix(in srgb, var(--accent) 55%, transparent) !important; transition: background 0s linear .44s, color 0s linear .44s, box-shadow 0s linear .44s !important; }
