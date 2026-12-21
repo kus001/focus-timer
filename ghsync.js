@@ -19,7 +19,7 @@
 
   function theme() {
     const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
-    return { bg1: v("--bg1"), bg2: v("--bg2"), accent: v("--accent"), text: v("--text"), light: document.body.classList.contains("light") };
+    return { bg1: v("--bg1"), bg2: v("--bg2"), accent: v("--accent"), text: v("--text"), light: document.body.classList.contains("light"), live: window.liveInfo?.() || null };
   }
 
   async function gh(path, opts = {}) {
