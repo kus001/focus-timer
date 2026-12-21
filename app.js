@@ -1011,7 +1011,9 @@
     setLiveClock(state.clock.live);
   }
 
-  // Flip cards: keep the cards between ticks and give a card a subtle flap when its digit changes
+  // Flip cards: a real split-flap. The top half falls forward off the hinge with the old digit on its
+  // front, and lands as the bottom half with the new one. Each half carries its own see-through card, so
+  // what's behind the falling flap is clipped along its edge instead of being covered.
   function cardsInto(t, text, extra) {
     const shape = text.replace(/[^:]/g, "0") + "|" + extra;
     if (t.dataset.shape !== shape) {
@@ -1019,15 +1021,76 @@
       t.innerHTML = text.split("").map((ch) => ch === ":" ? `<span class="sep">:</span>` : `<span class="cell"><span class="d">${ch}</span></span>`).join("") + extra;
       return;
     }
-    const cells = t.querySelectorAll(".cell");
-    let i = 0;
-    for (const ch of text) {
-      if (ch === ":") continue;
-      const c = cells[i++], d = c.firstChild;
-      if (d.textContent === ch) continue;
-      d.textContent = ch;
-      c.classList.remove("flap"); void c.offsetWidth; c.classList.add("flap");
+    const cells = [...t.querySelectorAll(".cell")], digits = text.replace(/:/g, "");
+    let order = 0;
+    for (let i = cells.length - 1; i >= 0; i--) { // the last digit leads, the rest ripple after it
+      const c = cells[i], from = c.dataset.to || c.firstChild.textContent, to = digits[i];
+      if (from === to) continue;
+      c.dataset.to = to;
+      if (document.hidden || !c.animate) { stopFlip(c); continue; }
+      flipCard(c, flipPath(c.dataset.now || c.firstChild.textContent, to), order++ * 45);
     }
+  }
+  // one step for a normal tick; a bigger jump rattles through a few digits on the way, like the real thing
+  function flipPath(from, to) {
+    const a = +from, b = +to;
+    if (!(a >= 0 && b >= 0)) return [from, to];
+    const down = (a - b + 10) % 10, up = (b - a + 10) % 10, dir = down <= up ? -1 : 1, n = Math.min(down, up);
+    if (n <= 1 || (a === 0 && b === 5) || (a === 5 && b === 0)) return [from, to]; // 00 to 59 and back is just a tick
+    const mid = n === 2 ? 1 : 2, path = [from];
+    for (let k = mid; k > 0; k--) path.push(String((b - dir * k + 10) % 10));
+    return path.concat(to);
+  }
+  const FLIP = (() => { // the flap's angle over time, and where its free edge sits (perspective included)
+    const N = 14, P = 4.2, fall = [], land = []; // P: viewing distance in half-card heights
+    const edge = (deg) => { const r = deg * Math.PI / 180; return Math.max(0, Math.min(1, Math.cos(r) * P / (P - Math.sin(r)))); };
+    for (let i = 0; i <= N; i++) { const p = i / N, d = 90 * p * p; fall.push({ d, e: edge(d) }); }
+    for (let i = 0; i <= N; i++) { // drops the rest of the way, taps the bottom, lifts a touch and settles
+      const p = i / N, d = p < .5 ? 90 * (1 - Math.pow(p / .5, 1.5)) : 11 * Math.sin((p - .5) / .5 * Math.PI) * (1 - (p - .5));
+      land.push({ d, e: edge(d) });
+    }
+    return { fall, land, P };
+  })();
+  function stopFlip(c) {
+    clearTimeout(c.flipT); (c.flipA || []).forEach((a) => a.cancel()); c.flipA = null;
+    c.querySelectorAll(".hf").forEach((h) => h.remove());
+    c.classList.remove("flipping");
+    if (c.dataset.to) c.firstChild.textContent = c.dataset.to;
+    delete c.dataset.to; delete c.dataset.now;
+  }
+  function flipCard(c, path, delay) {
+    const to = path[path.length - 1];
+    stopFlip(c); c.dataset.to = to; c.dataset.now = path[0]; c.firstChild.textContent = to;
+    const half = (cls, ch) => { const h = document.createElement("span"); h.className = "hf " + cls; h.setAttribute("aria-hidden", "true"); h.innerHTML = `<span class="hd"></span><i></i>`; h.firstChild.textContent = ch; c.appendChild(h); return h; };
+    const top = half("top", path[0]), bot = half("bot", path[0]), fa = half("top fall", path[0]), fb = half("bot land", path[0]);
+    const hh = c.clientHeight / 2; c.style.setProperty("--flip-p", hh * FLIP.P + "px");
+    c.classList.add("flipping"); fa.style.visibility = fb.style.visibility = "hidden";
+    const set = (h, ch) => { h.firstChild.textContent = ch; };
+    const step = (k) => {
+      if (k >= path.length - 1) return stopFlip(c);
+      const last = k === path.length - 2, A = path.length > 2 && !last ? 85 : 210, B = last ? 330 : 70;
+      const old = path[k], nu = path[k + 1];
+      c.dataset.now = nu;
+      set(top, nu); set(bot, old); set(fa, old); set(fb, nu);
+      fa.style.visibility = ""; fb.style.visibility = "hidden";
+      const pct = (v) => (v * 100).toFixed(2) + "%", o = { duration: A, fill: "both" };
+      c.flipA = [
+        fa.animate(FLIP.fall.map((f) => ({ transform: `rotateX(${-f.d}deg)`, filter: `brightness(${(1 - f.d / 90 * .24).toFixed(3)})` })), o),
+        top.animate(FLIP.fall.map((f) => ({ clipPath: `inset(0 0 ${pct(f.e)} 0)` })), o),
+        bot.animate(FLIP.fall.map((f) => ({ filter: `brightness(${(1 - Math.pow(f.d / 90, 2) * .2).toFixed(3)})` })), o),
+        fa.lastChild.animate(FLIP.fall.map((f) => ({ opacity: Math.sin(f.d * Math.PI / 180) })), o),
+      ];
+      c.flipA[0].onfinish = () => {
+        fa.style.visibility = "hidden"; fb.style.visibility = "";
+        const q = { duration: B, fill: "both" }; let land;
+        c.flipA.push(
+          land = fb.animate(FLIP.land.map((f) => ({ transform: `rotateX(${f.d}deg)`, filter: `brightness(${(1 + Math.sin(f.d * Math.PI / 180) * .28).toFixed(3)})` })), q),
+          bot.animate(FLIP.land.map((f) => ({ clipPath: `inset(${pct(f.e)} 0 0 0)`, filter: "brightness(.8)" })), q),
+          fb.lastChild.animate(FLIP.land.map((f) => ({ opacity: Math.sin(f.d * Math.PI / 180) })), q));
+        land.onfinish = () => { const done = c.flipA; if (last) return stopFlip(c); step(k + 1); done.forEach((x) => x.cancel()); };
+      };
+    };
+    if (delay) c.flipT = setTimeout(step, delay, 0); else step(0);
   }
 
   function renderClockStyles() {
@@ -1038,7 +1101,10 @@
       const b = document.createElement("button");
       b.className = "style-opt" + (state.clock.style === s.id ? " active" : "");
       b.innerHTML = `<div class="pv">${s.pv}</div><div>${s.name}</div>`;
-      b.onclick = () => { state.clock.style = s.id; save(); renderClockStyles(); buildClock(); };
+      b.onclick = () => {
+        state.clock.style = s.id; save(); renderClockStyles(); buildClock();
+        if (s.id === "card") $$("#clock .cell").forEach((c, i) => { const n = +c.textContent; flipCard(c, [2, 1, 0].map((k) => String((n + k) % 10)), 120 + i * 70); }); // show it off
+      };
       g.appendChild(b);
     }
     $("#clock-size").value = state.clock.size;
