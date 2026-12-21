@@ -1871,3 +1871,40 @@ body.light .recap-pop { border-color: color-mix(in srgb, var(--accent) 18%, rgba
 .sw-body.sum small { margin-left: 6px; }
 .sw-hours .bars.hours .col:first-child span { left: 0; transform: none; }
 @media (max-height: 760px) { .sw-body.sum .s-today b { font-size: 28px; } .sw-body.sum b { font-size: 19px; } .sw-body.sum { gap: 10px 0; } }
+
+/* ---- Button shape per theme: Pill (default), Squircle, Ink. The drag glass is the same in all three ---- */
+.shape-pick button { padding: 5px 10px; }
+/* squircle: smooth continuous corners (Chromium; other browsers get plain rounded corners) */
+body[data-shape="squircle"] .modes { border-radius: 22px; corner-shape: squircle; }
+body[data-shape="squircle"] .modes .mode { border-radius: 15px; corner-shape: squircle; }
+body[data-shape="squircle"] .mode-pill,
+body[data-shape="squircle"] .modes.jelly .mode-pill { border-radius: 24px; corner-shape: squircle; }
+body[data-shape="squircle"] .modes.snapping .mode-pill { border-radius: 15px; }
+body[data-shape="squircle"] .mode-pill .fringe, body[data-shape="squircle"] .mode-pill .shine { corner-shape: squircle; }
+body[data-shape="squircle"] .modes.refract.jelly .mode-pill { -webkit-backdrop-filter: url(#lens-refract-sq); backdrop-filter: url(#lens-refract-sq); }
+body.light[data-shape="squircle"] .modes.refract.jelly .mode-pill { -webkit-backdrop-filter: url(#lens-refract-sq) blur(1.1px) saturate(1.35); backdrop-filter: url(#lens-refract-sq) blur(1.1px) saturate(1.35); }
+body[data-shape="squircle"] .ctrl { border-radius: 24px; corner-shape: squircle; }
+body[data-shape="squircle"] .ctrl.secondary { border-radius: 20px; }
+body[data-shape="squircle"] .topbar .icon-btn { border-radius: 14px; corner-shape: squircle; }
+
+/* ink: no boxes, just text with an accent underline. The glass lens still appears while you drag */
+body[data-shape="ink"] .modes { background: transparent !important; border-color: transparent !important; box-shadow: none !important; gap: 16px; }
+body[data-shape="ink"] .modes .mode { padding: 8px 4px; border-radius: 6px; color: color-mix(in srgb, var(--text) 55%, transparent); }
+body[data-shape="ink"] .modes .mode:hover { color: var(--text); }
+body[data-shape="ink"] .modes .mode.active, body[data-shape="ink"] .modes.jelly.landing .mode.active { background: none !important; box-shadow: none !important; color: var(--text); }
+body[data-shape="ink"] .modes .mode::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--accent);
+  transform: scaleX(0); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+body[data-shape="ink"] .modes .mode.active::after { transform: none; }
+body[data-shape="ink"] .modes.jelly .mode.active::after { transform: scaleX(0); transition: none; }
+body[data-shape="ink"] .modes.jelly.landing .mode.active::after { transform: none; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+body[data-shape="ink"] .modes.jelly .mode.active { color: color-mix(in srgb, var(--text) 55%, transparent); }
+body[data-shape="ink"] .modes.jelly .mode-pill { top: -8px; bottom: -8px; }
+body[data-shape="ink"] .modes.jelly .mode-pill .lens { top: 8px; height: calc(100% - 16px); }
+body[data-shape="ink"] .mode-pill .lens span { color: var(--text); padding-left: 4px; padding-right: 4px; }
+body[data-shape="ink"] .mode-pill .lens { gap: 16px; }
+body[data-shape="ink"] .ctrl.primary, body[data-shape="ink"] .ctrl.primary.running { background: none !important; border: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text); min-width: 0; padding: 10px 8px; font-size: 22px; position: relative; }
+body[data-shape="ink"] .ctrl.primary::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 3px; height: 3px; border-radius: 3px; background: var(--accent); transition: transform .25s; }
+body[data-shape="ink"] .ctrl.primary.running::after { transform: scaleX(.35); }
+body[data-shape="ink"] .ctrl.secondary { background: none !important; border-color: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body[data-shape="ink"] .controls { gap: 22px; }

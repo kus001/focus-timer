@@ -242,6 +242,14 @@
   const root = document.documentElement;
   window.addEventListener("overlay-change", () => { if (!document.body.classList.contains("overlay-open")) renderClock(); });
   function syncThemeColor() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = state.theme.bg1 || "#141414"; }
+  // button shape, remembered per theme (each preset, live gradient and your own colors can have its own)
+  const SHAPES = ["pill", "squircle", "ink"];
+  const themeKey = () => state.theme.preset || "custom";
+  const shapeNow = () => { const v = (state.shapes || {})[themeKey()]; return SHAPES.includes(v) ? v : "pill"; };
+  function setShape(v) {
+    if (!SHAPES.includes(v)) return;
+    state.shapes = { ...(state.shapes || {}), [themeKey()]: v }; save(); applyTheme();
+  }
   function applyTheme() {
     setTimeout(syncThemeColor); setTimeout(syncFonts);
     const t = state.theme;
@@ -256,6 +264,9 @@
     root.style.setProperty("--blur", t.blur + "px");
     root.style.setProperty("--dim", dimFor());
     root.style.setProperty("--clock-scale", state.clock.size / 100);
+    const shp = shapeNow();
+    document.body.dataset.shape = shp;
+    $$("#shape-pick [data-shape]").forEach((b) => { b.classList.toggle("active", b.dataset.shape === shp); b.setAttribute("aria-pressed", b.dataset.shape === shp); });
     $("#c-accent").value = t.accent; $("#c-text").value = t.text;
     $("#c-bg1").value = t.bg1; $("#c-bg2").value = t.bg2;
     $("#c-font").value = t.font; $("#c-blur").value = t.blur;
@@ -297,13 +308,14 @@
       $("#" + id).addEventListener("input", (e) => { state.theme[key] = e.target.value; state.theme.preset = "custom"; save(); applyTheme(); });
     }
     $("#c-blur").addEventListener("input", (e) => { state.theme.blur = +e.target.value; save(); applyTheme(); });
+    $("#shape-pick").addEventListener("click", (e) => { const b = e.target.closest("[data-shape]"); if (b) setShape(b.dataset.shape); });
   }
 
   // ---------- Share / import ----------
   function themePayload() {
     return {
       v: 1,
-      theme: { accent: state.theme.accent, text: state.theme.text, bg1: state.theme.bg1, bg2: state.theme.bg2, font: state.theme.font, blur: state.theme.blur },
+      theme: { accent: state.theme.accent, text: state.theme.text, bg1: state.theme.bg1, bg2: state.theme.bg2, font: state.theme.font, blur: state.theme.blur, ...(shapeNow() !== "pill" ? { shape: shapeNow() } : {}) },
       clock: { style: state.clock.style, size: state.clock.size, progress: state.clock.progress, bar: state.clock.bar, font: state.clock.font, weight: state.clock.weight, color: state.clock.color, colorCustom: state.clock.colorCustom, spacing: state.clock.spacing },
       bg: state.bg.type === "gradient" ? { type: "gradient" } : state.bg.type === "live" ? { type: "live", live: state.bg.live, dim: state.bg.liveDim } : { type: state.bg.type, id: state.bg.id, url: state.bg.url, start: state.bg.start || 0, dim: state.bg.dim },
     };
@@ -326,6 +338,7 @@
       if (typeof p.theme.font === "string" && $(`#c-font option[value="${CSS.escape(p.theme.font)}"]`)) t.font = p.theme.font;
       if (Number.isFinite(p.theme.blur)) t.blur = Math.max(0, Math.min(30, p.theme.blur));
       state.theme = { ...state.theme, ...t, preset: "custom" };
+      state.shapes = { ...(state.shapes || {}), custom: SHAPES.includes(p.theme.shape) ? p.theme.shape : "pill" };
     }
     if (p.clock) {
       if (CLOCK_STYLES.some((c) => c.id === p.clock.style)) state.clock.style = p.clock.style;
@@ -1079,12 +1092,25 @@
   // Displacement map for a glass bubble: the middle is clear and gently magnified,
   // toward the rim the background is pulled inward and bent, like looking through a lens.
   function buildRefraction() {
-    const W = 240, H = 96, r = H / 2, cx = W / 2, cy = H / 2;
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.setAttribute("aria-hidden", "true");
+    svg.style.position = "absolute";
+    // pill lens (round ends) and squircle lens (smooth, squarer corners): same glass, different outline
+    svg.innerHTML = [["lens-refract", 48, 2], ["lens-refract-sq", 40, 4]].map(([id, r, p]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage href="${refractionMap(r, p)}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="0.32" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`).join("");
+    document.body.appendChild(svg);
+  }
+  function refractionMap(r, pw) {
+    const W = 240, H = 96, cx = W / 2, cy = H / 2;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const ctx = cv.getContext("2d"), img = ctx.createImageData(W, H), d = img.data;
     const sdf = (x, y) => {
       const qx = Math.abs(x - cx) - (W / 2 - r), qy = Math.abs(y - cy) - (H / 2 - r);
-      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+      const ax = Math.max(qx, 0), ay = Math.max(qy, 0);
+      return Math.pow(Math.pow(ax, pw) + Math.pow(ay, pw), 1 / pw) + Math.min(Math.max(qx, qy), 0) - r;
     };
     const edge = H * 0.42;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -1104,15 +1130,7 @@
       d[i] = 128 + ox * 127; d[i + 1] = 128 + oy * 127; d[i + 2] = 128; d[i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.setAttribute("aria-hidden", "true");
-    svg.style.position = "absolute";
-    svg.innerHTML = `<filter id="lens-refract" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-      <feImage href="${cv.toDataURL()}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="0.32" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>`;
-    document.body.appendChild(svg);
+    return cv.toDataURL();
   }
   // only Chromium browsers draw SVG filters behind an element; Safari and Firefox keep the plain clear glass
   const canRefract = /Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
