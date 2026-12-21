@@ -209,7 +209,7 @@
     for (const sel of ["#dock-btn", ".top-actions"]) add(document.querySelector(sel), 10); // not .top-left: a filter on it would pull the centered logo along
     const brand = document.querySelector(".brand"); if (brand && getComputedStyle(brand).position !== "static") add(brand, 10);
     if (document.body.classList.contains("dock-open") && innerWidth >= 600) document.querySelectorAll(".dock .widget").forEach((el) => add(el));
-    const mu = document.querySelector("#music"); if (mu && !mu.hidden) add(mu);
+    document.querySelectorAll("body > .pw:not(.nofit)").forEach((el) => add(el));
     return list;
   }
   const hits = (l, t, w, h, obs) => obs.filter((o) => l < o.r && l + w > o.l && t < o.b && t + h > o.t);
@@ -340,7 +340,7 @@
   // the clock slides over when the dock opens; follow it once layout transitions settle
   document.addEventListener("transitionend", (e) => { if (!drag && e.target.contains?.(document.querySelector("#clock"))) placeQuote(); });
   box.addEventListener("pointerdown", (e) => {
-    if (e.button > 0) return;
+    if (e.button > 0 || document.body.classList.contains("pw-stacked")) return; // stacked: it sits in the page and scrolls
     e.preventDefault(); // stop the browser from starting a text selection or native drag
     const r = box.getBoundingClientRect();
     drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, sx: e.clientX, sy: e.clientY, from: [r.left, r.top], obs: quoteObstacles() };
@@ -386,7 +386,7 @@
   box.addEventListener("dblclick", nextQuote);
   window.addEventListener("next-quote", () => { if (x.show) nextQuote(); });
   addEventListener("resize", () => { if (!drag) placeQuote(); });
-  addEventListener("music-placed", () => { if (!drag) placeQuote(); });
+  addEventListener("widgets-placed", () => { if (!drag) placeQuote(); });
   addEventListener("live-clock", () => setTimeout(() => { if (!drag) placeQuote(); }, 60));
   addEventListener("toggle-dock", () => setTimeout(() => { if (!drag) placeQuote(); }, 350));
 

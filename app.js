@@ -1903,6 +1903,7 @@
       else if (k === "1" || k === "2" || k === "3") { const m = ["focus", "short", "long"][+k - 1]; if (m !== timer.mode && !strictBlocks("switch modes")) setMode(m); }
       else if (k === "q") fire("next-quote");
       else if (k === "o") fire("plan-tomorrow");
+      else if (k === "w") fire("toggle-widgets");
       else if (k === "h") fire("toggle-stats");
       else if (k === "l") fire("toggle-light");
       else if (k === "c") setLiveClock(!state.clock.live);

@@ -667,7 +667,7 @@
   // ---------- Keyboard help ----------
   const KEYS = [
     ["Space", "Start or pause"], ["R", "Reset"], ["J", "Lap: log time so far and jot a note"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],
-    ["F", "Fullscreen"], ["L", "Light or dark mode"], ["C", "Live clock or timer"], ["T", "To-do and calendar"], ["O", "Plan tomorrow"], ["H", "Stats"], [",", "Settings"],
+    ["F", "Fullscreen"], ["L", "Light or dark mode"], ["C", "Live clock or timer"], ["T", "To-do and calendar"], ["W", "Widgets"], ["O", "Plan tomorrow"], ["H", "Stats"], [",", "Settings"],
     ["Q", "Next quote"], ["M", "Background video sound"], ["?", "Shortcuts"],
   ];
   const helpEl = overlay("help", "Keyboard shortcuts");
@@ -714,7 +714,10 @@
     planned: (day) => !!(st.dayGoals && st.dayGoals[day] != null),
     set: (day, h) => { st.dayGoals = st.dayGoals || {}; st.dayGoals[day] = Math.max(0, Math.min(16, Math.round(h * 2) / 2)); for (const k of Object.keys(st.dayGoals)) if (k < ymd(addDays(new Date(), -7))) delete st.dayGoals[k]; save(); renderGoal(); },
   };
+  // for the page widget: today's minutes, the goal in minutes and the streak
+  window.focusToday = () => { const d = dayTotals(), t = ymd(new Date()); return { done: d[t] || 0, goal: Math.round(goalFor(t) * 60), streak: streaks(d).cur }; };
   function renderGoal() {
+    window.dispatchEvent(new Event("focus-stats"));
     const el = $("#goal");
     const goalMin = Math.round(goalFor(ymd(new Date())) * 60);
     const showGoal = goalMin > 0 && st.goalShow;

@@ -410,9 +410,13 @@
     el.textContent = t.sessions ? `From your list \u00b7 ${t.sessions} session${t.sessions > 1 ? "s" : ""}, ${fmtMins(t.mins || 0)}` : "From your list \u00b7 no sessions yet";
   }
   window.addEventListener("task-unlinked", () => renderAll());
-  window.todoStore = { get todos() { return w.todos; } };
+  window.todoStore = {
+    get todos() { return w.todos; },
+    toggle(id) { const t = w.todos.find((x) => x.id === id); if (t) { t.done = !t.done; save(); renderAll(); } },
+    link(id) { const t = w.todos.find((x) => x.id === id); if (t) linkTodo(t); },
+  };
 
-  function renderAll() { renderTodos(); renderCalendar(); renderLink(); if (planEl && !planEl.hidden) renderPlan(); }
+  function renderAll() { renderTodos(); renderCalendar(); renderLink(); if (planEl && !planEl.hidden) renderPlan(); window.dispatchEvent(new Event("todos-changed")); }
 
   // ---------- Plan tomorrow: pick tomorrow's to-dos and a focus target, all saved as you go ----------
   var planEl = null, planMoved = "";
