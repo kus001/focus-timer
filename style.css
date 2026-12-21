@@ -1875,7 +1875,3 @@ body.light .mode-pill .edge { --e: 118,124,134; }
 body:not(.light) .modes.refract.jelly:not(.ink-land, .fit-land) .mode-pill .bend { background: rgba(255,255,255,.03); -webkit-backdrop-filter: url(#glass-dark); backdrop-filter: url(#glass-dark); }
 body:not(.light)[data-shape="squircle"] .modes.refract.jelly:not(.ink-land, .fit-land) .mode-pill .bend { -webkit-backdrop-filter: url(#glass-dark-sq); backdrop-filter: url(#glass-dark-sq); }
 body:not(.light) .mode-pill .edge { background: conic-gradient(from 20deg, rgba(255,255,255,.2), rgba(255,255,255,.42) 25%, rgba(255,255,255,.24) 45%, rgba(255,255,255,.52) 62%, rgba(255,255,255,.42) 80%, rgba(255,255,255,.2)); }
-/* Light mode: a little fog inside the glass, behind the label so the word stays sharp */
-body.light .modes.jelly:not(.ink-land, .fit-land) .mode-pill::before { content: ""; position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit;
-  --f: color-mix(in srgb, var(--accent) 45%, #fff);
-  background: radial-gradient(120% 140% at 50% 50%, color-mix(in srgb, var(--f) 12%, transparent), color-mix(in srgb, var(--f) calc(12% * 2.1), transparent)); }
