@@ -1871,14 +1871,7 @@ body[data-shape="squircle"] .modes.refract.jelly:not(.ink-land, .fit-land) .mode
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; transition: opacity .2s ease; }
 body.light .mode-pill .edge { --e: 118,124,134; }
 .modes.jelly:not(.ink-land, .fit-land) .mode-pill .edge { opacity: 1; }
-/* Dark mode has little light of its own to bend, so the glass brings some: a glow that gathers at the rim and fades inward,
-   a brighter outline with a hint of cool and warm on opposite sides, and a lit line where the bar's edge bends through */
-body:not(.light) .modes.jelly:not(.ink-land, .fit-land) .mode-pill { --l: color-mix(in srgb, var(--accent) 25%, #fff);
-  box-shadow: 0 16px 32px -12px rgba(0,0,0,.7), 0 0 22px -8px color-mix(in srgb, var(--l) 40%, transparent) !important; }
-body:not(.light):not([data-shape="ink"]) .modes.jelly:not(.ink-land, .fit-land) .mode-pill::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; bottom: 8px;
-  border: solid color-mix(in srgb, var(--l) 60%, transparent); border-width: 1.5px 0; }
-body:not(.light) .modes.jelly:not(.ink-land, .fit-land) .mode-pill .bend { opacity: 1;
-  background: linear-gradient(color-mix(in srgb, var(--l) 9%, transparent), transparent 45%, transparent 60%, color-mix(in srgb, var(--l) 7%, transparent));
-  box-shadow: inset 0 0 16px -2px color-mix(in srgb, var(--l) 34%, transparent), inset 0 0 5px color-mix(in srgb, var(--l) 30%, transparent); }
-body:not(.light) .mode-pill .edge { background: conic-gradient(from 20deg, rgba(255,255,255,.5), rgba(255,226,190,.9) 14%, rgba(255,255,255,.75) 26%, rgba(255,255,255,.42) 45%,
-  rgba(255,255,255,.8) 58%, rgba(178,222,255,.95) 66%, rgba(255,255,255,.85) 80%, rgba(255,255,255,.5)); }
+/* Dark mode: no glow and no gloss, just the calmer bend, the faintest lift and a thin grey outline */
+body:not(.light) .modes.refract.jelly:not(.ink-land, .fit-land) .mode-pill .bend { background: rgba(255,255,255,.03); -webkit-backdrop-filter: url(#glass-dark); backdrop-filter: url(#glass-dark); }
+body:not(.light)[data-shape="squircle"] .modes.refract.jelly:not(.ink-land, .fit-land) .mode-pill .bend { -webkit-backdrop-filter: url(#glass-dark-sq); backdrop-filter: url(#glass-dark-sq); }
+body:not(.light) .mode-pill .edge { background: conic-gradient(from 20deg, rgba(255,255,255,.2), rgba(255,255,255,.42) 25%, rgba(255,255,255,.24) 45%, rgba(255,255,255,.52) 62%, rgba(255,255,255,.42) 80%, rgba(255,255,255,.2)); }

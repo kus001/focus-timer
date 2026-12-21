@@ -1117,9 +1117,10 @@
     // the glass while you drag: red, green and blue bend by slightly different amounts, so color only
     // shows where something actually crosses the rim
     // (kept to the rim by the map's blue channel, so the middle stays pixel-sharp)
-    [["glass", 33, 2.3], ["glass-sq", 28, 4]].map(([id, r, p]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-      <feImage href="${glassMap(r, p)}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
-      ${[[0.315, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [0.36, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [0.405, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([k, m, c]) =>
+    // dark pages get their own, calmer map: white letters on black split far more visibly
+    [["glass", 33, 2.3, .045], ["glass-sq", 28, 4, .045], ["glass-dark", 33, 2.3, .022, true], ["glass-dark-sq", 28, 4, .022, true]].map(([id, r, p, c0, dark]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage href="${glassMap(r, p, dark)}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
+      ${[[0.36 - c0, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [0.36, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [0.36 + c0, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([k, m, c]) =>
         `<feDisplacementMap in="SourceGraphic" in2="map" scale="${k}" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix values="${m}  0 0 0 1 0" result="${c}"/>`).join("")}
       <feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b" mode="screen"/><feGaussianBlur stdDeviation="0.0045" result="bent"/>
       <feColorMatrix in="map" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="rim"/>
@@ -1130,7 +1131,7 @@
   // Where each point of the drag glass looks. The middle looks straight through. Just inside the rim it looks
   // slightly outward, so the bar's own edge shows up inside the glass; right at the rim it folds back inward,
   // which smears and mirrors whatever is close to it.
-  function glassMap(r, pw) {
+  function glassMap(r, pw, dark) {
     const w = 116, h = 66, S = 3, W = w * S, H = h * S; // the glass at its usual size
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const ctx = cv.getContext("2d"), img = ctx.createImageData(W, H), d = img.data;
@@ -1146,7 +1147,15 @@
         + (1 - side) * 6 * Math.pow(Math.max(0, 1 - dist / 7), 1.4);                 // top and bottom: a slim fold
       const lip = (1 - side) * (dist < 20 ? 4 * Math.pow(Math.sin(Math.PI * dist / 20), 2) : 0); // the bar's edge, seen inside
       const m = (lip - fold) / 17, o = (j * W + i) * 4;
-      d[o] = 128 + (nx / nl) * m * 127; d[o + 1] = 128 + (ny / nl) * m * 127;
+      let mx = (nx / nl) * m, my = (ny / nl) * m;
+      // dark: the ends only pull sideways and the top and bottom only up and down, so the page above and below the bar
+      // runs cleanly out to the outline instead of closing into a shape of its own
+      if (dark) {
+        const v = Math.min(y, h - y);
+        mx = -Math.sign(nx) * side * 7.5 * Math.pow(Math.max(0, 1 - dist / 13), 1.35) / 17;
+        my = v < 20 ? Math.sign(y - h / 2) * 4 * Math.pow(Math.sin(Math.PI * v / 20), 2) / 17 : 0;
+      }
+      d[o] = 128 + mx * 127; d[o + 1] = 128 + my * 127;
       d[o + 2] = 255 * Math.max(0, Math.min(1, (18 - dist) / 3)); d[o + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
