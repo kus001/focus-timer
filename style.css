@@ -1869,7 +1869,7 @@ body.light[data-shape="squircle"] .modes.jelly:not(.ink-land, .fit-land) .mode-p
 body.light[data-shape="ink"] .modes.jelly:not(.ink-land, .fit-land) .mode-pill { left: -18px; width: calc(var(--w, 0px) + 36px); }
 body.light[data-shape="ink"] .modes.jelly:not(.ink-land, .fit-land) .mode-pill .lens { left: calc(18px - var(--x, 0px)); }
 body.light[data-shape] .modes.jelly:not(.ink-land, .fit-land) .mode-pill :is(.fringe, .shine) { display: none !important; }
-body.light .modes.jelly:not(.ink-land, .fit-land) .mode-pill .lens { font-weight: 600; transform: scale(calc(1.1 / var(--sx, 1)), calc(1.1 / var(--sy, 1))); }
+body.light .modes.jelly:not(.ink-land, .fit-land) .mode-pill .lens { transform: scale(calc(1.1 / var(--sx, 1)), calc(1.1 / var(--sy, 1))); }
 .modes.refract.jelly:not(.ink-land, .fit-land) .mode-pill .bend { opacity: 1; -webkit-backdrop-filter: url(#glass); backdrop-filter: url(#glass); }
 body[data-shape="squircle"] .modes.refract.jelly:not(.ink-land, .fit-land) .mode-pill .bend { -webkit-backdrop-filter: url(#glass-sq); backdrop-filter: url(#glass-sq); }
 /* the outline: a hairline that catches more light on some sides than others */
@@ -1995,7 +1995,7 @@ body.light .style-card .hf i { background: none; }
 .tab-glass .lens, .tab-glass .warp { overflow: hidden; }
 .tab-glass .warp { position: absolute; inset: 0; }
 .tab-glass .in, .tab-glass .in > span { position: absolute; left: 0; top: 0; }
-.tab-glass .in > span { display: flex; box-sizing: border-box; color: #fff; font-weight: 600; white-space: nowrap; }
+.tab-glass .in > span { display: flex; box-sizing: border-box; color: #fff; white-space: nowrap; }
 .tab-glass .in > span > span { display: flex; }
 .tab-glass.refract .warp { filter: url(#glass-tab); }
 .tabs.down .tab-glass.refract .warp { filter: url(#glass-menu); }

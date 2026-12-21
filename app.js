@@ -1309,7 +1309,7 @@
       for (const t of tabs) {
         const c = document.createElement("span"), cs = getComputedStyle(t);
         c.innerHTML = t.innerHTML;
-        for (const k of ["flexDirection", "gap", "padding", "fontSize", "lineHeight", "alignItems", "justifyContent"]) c.style[k] = cs[k];
+        for (const k of ["flexDirection", "gap", "padding", "fontSize", "fontWeight", "fontFamily", "letterSpacing", "lineHeight", "alignItems", "justifyContent"]) c.style[k] = cs[k];
         Object.assign(c.style, { left: t.offsetLeft + "px", top: t.offsetTop + "px", width: t.offsetWidth + "px", height: t.offsetHeight + "px" });
         lens.append(c);
       }
