@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-title" content="Focus" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="style.css?v=125" />
+  <link rel="stylesheet" href="style.css?v=126" />
 </head>
 <body>
   <!-- Background layers -->
@@ -123,7 +123,7 @@
 
   <!-- Settings panel -->
   <aside id="panel" class="panel" aria-hidden="true">
-    <button class="panel-wide" id="panel-wide" type="button" title="Wider settings" aria-pressed="false" data-icon="left"></button>
+    <button class="panel-wide" id="panel-wide" type="button" title="All settings" aria-pressed="false" data-icon="left"></button>
     <div class="panel-head">
       <h2>Settings</h2>
       <div class="set-mode" role="group" aria-label="Settings detail">
@@ -132,6 +132,51 @@
       </div>
       <button class="icon-btn" id="close-panel" title="Close" data-icon="close"></button>
     </div>
+    <div class="simple-page" id="simple-page">
+      <section>
+        <h3>Session</h3>
+        <div data-slot=".dur-presets"></div>
+        <div class="s-nums">
+        <div class="s-num"><span>Focus</span><div data-slot=".stepper:has(#d-focus)"></div></div>
+        <div class="s-num"><span>Short break</span><div data-slot=".stepper:has(#d-short)"></div></div>
+        <div class="s-num"><span>Long break</span><div data-slot=".stepper:has(#d-long)"></div></div>
+        <div class="s-num"><span>Daily goal, hours</span><div data-slot=".stepper:has(#goal-h)"></div></div>
+        </div>
+      </section>
+      <section>
+        <h3>Quick switches</h3>
+        <div class="s-tiles">
+        <button class="s-tile" type="button" data-for="chime"><span data-icon="sound"></span>Sound</button>
+        <button class="s-tile" type="button" data-for="auto-start"><span data-icon="play"></span>Auto-start</button>
+        <button class="s-tile" type="button" data-for="strict" title="Pause twice to give up. Given-up sessions don't count."><span data-icon="lock"></span>Strict</button>
+        <button class="s-tile" type="button" data-for="q-show"><span data-icon="quote"></span>Quotes</button>
+        <button class="s-tile" type="button" data-for="clock-progress"><span data-icon="progress"></span>Progress bar</button>
+        <button class="s-tile" type="button" data-for="live-on" title="Show the time of day instead of the timer"><span data-icon="clock"></span>Live clock</button>
+        </div>
+      </section>
+      <section>
+        <h3>Background <button class="s-link" type="button" data-goto="background">YouTube or image</button></h3>
+        <div data-slot="#live-list"></div>
+      </section>
+      <section>
+        <h3>Theme</h3>
+        <div data-slot="#theme-presets"></div>
+      </section>
+      <section>
+        <h3>Clock</h3>
+        <div data-slot="#clock-styles"></div>
+      </section>
+      <section>
+        <h3>Buttons</h3>
+        <div data-slot="#shape-pick"></div>
+      </section>
+      <section id="s-quotes">
+        <h3>Quotes</h3>
+        <div data-slot="#q-sets"></div>
+      </section>
+      <button class="btn s-all" type="button" data-setmode="advanced">All settings<span data-icon="right"></span></button>
+    </div>
+
     <div class="tabs">
       <button class="tab active" data-tab="timer"><span data-icon="timer"></span>Timer</button>
       <button class="tab" data-tab="clock"><span data-icon="clock"></span>Clock</button>
@@ -145,10 +190,10 @@
       <section class="set-group">
         <h3>Durations (minutes)</h3>
         <div class="dur-presets">
-          <button class="btn" data-dur="25,5,15">25 / 5 / 15</button>
-          <button class="btn" data-dur="50,10,20">50 / 10 / 20</button>
-          <button class="btn" data-dur="90,15,30">90 / 15 / 30</button>
-          <button class="btn" data-dur="15,3,10">15 / 3 / 10</button>
+          <button class="btn" data-dur="25,5,15" title="25 min focus, 5 min break, 15 min long break"><b>25</b><i> / </i><small>5 / 15</small></button>
+          <button class="btn" data-dur="50,10,20" title="50 min focus, 10 min break, 20 min long break"><b>50</b><i> / </i><small>10 / 20</small></button>
+          <button class="btn" data-dur="90,15,30" title="90 min focus, 15 min break, 30 min long break"><b>90</b><i> / </i><small>15 / 30</small></button>
+          <button class="btn" data-dur="15,3,10" title="15 min focus, 3 min break, 10 min long break"><b>15</b><i> / </i><small>3 / 10</small></button>
         </div>
         <div class="row">Focus <span class="stepper"><button data-step="focus,-1" title="Less" data-icon="minus"></button><input type="number" id="d-focus" min="1" max="240" /><button data-step="focus,1" title="More" data-icon="plus"></button></span></div>
         <div class="row">Short break <span class="stepper"><button data-step="short,-1" title="Less" data-icon="minus"></button><input type="number" id="d-short" min="1" max="120" /><button data-step="short,1" title="More" data-icon="plus"></button></span></div>
@@ -463,12 +508,12 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=125"></script>
-  <script src="app.js?v=125"></script>
-  <script src="widgets.js?v=125"></script>
-  <script src="extras.js?v=125"></script>
-  <script src="stats.js?v=125"></script>
-  <script src="gcal.js?v=125"></script>
-  <script src="ghsync.js?v=125"></script>
+  <script src="icons.js?v=126"></script>
+  <script src="app.js?v=126"></script>
+  <script src="widgets.js?v=126"></script>
+  <script src="extras.js?v=126"></script>
+  <script src="stats.js?v=126"></script>
+  <script src="gcal.js?v=126"></script>
+  <script src="ghsync.js?v=126"></script>
 </body>
 </html>

@@ -965,7 +965,7 @@
       bar = document.createElement("div"); bar.id = "live-bar"; bar.className = "live-bar";
       bar.innerHTML = `<button class="lb-zone" type="button" title="Change time zone"></button><button class="lb-timer" type="button" title="Back to the timer (C)"></button>`;
       $("#clock").after(bar);
-      $(".lb-zone", bar).onclick = () => { openPanel(true); $('.tab[data-tab="clock"]')?.click(); setTimeout(() => $("#live-tz")?.focus(), 250); };
+      $(".lb-zone", bar).onclick = () => { openPanel(true); $('.set-mode [data-setmode="advanced"]').click(); $('.tab[data-tab="clock"]')?.click(); setTimeout(() => $("#live-tz")?.focus(), 250); };
       $(".lb-timer", bar).onclick = () => setLiveClock(false);
     }
     bar.hidden = false;
@@ -1545,23 +1545,32 @@
       $$(".tab-body").forEach((b) => (b.hidden = b.dataset.body !== t.dataset.tab));
     }));
 
-    // Simple shows the essentials; Advanced shows every option
+    // Simple = one small page of the essentials; Advanced = every option, in the wide panel.
+    // The simple page borrows the real controls from the tabs, so there is only ever one of each.
+    const slots = $$("[data-slot]").map((slot) => {
+      const el = $(slot.dataset.slot), home = document.createComment(""); el.before(home);
+      return { slot, el, home };
+    });
+    const syncSimple = () => {
+      $$(".s-tile").forEach((t) => { const on = $("#" + t.dataset.for).checked; t.classList.toggle("on", on); t.setAttribute("aria-pressed", on); });
+      $("#s-quotes").hidden = !$("#q-show").checked;
+    };
     const setPanelMode = (m) => {
+      const simple = m === "simple", p = $("#panel");
       localStorage.setItem("focus-timer:settings-mode", m);
-      $("#panel").classList.toggle("simple", m === "simple");
+      p.classList.toggle("simple", simple); p.classList.toggle("wide", !simple);
+      for (const s of slots) simple ? s.slot.append(s.el) : s.home.after(s.el);
       $$(".set-mode button").forEach((b) => { b.classList.toggle("active", b.dataset.setmode === m); b.setAttribute("aria-pressed", b.dataset.setmode === m); });
+      const w = $("#panel-wide"); w.setAttribute("aria-pressed", !simple); w.title = simple ? "All settings" : "Simple settings";
+      syncSimple();
     };
-    $$(".set-mode button").forEach((b) => (b.onclick = () => setPanelMode(b.dataset.setmode)));
-    $$("[data-goadv]").forEach((b) => (b.onclick = () => { setPanelMode("advanced"); $("#panel").scrollTop = 0; }));
-    setPanelMode(localStorage.getItem("focus-timer:settings-mode") || "simple");
-    // the tab on the panel's edge: same settings, spread out sideways
-    const setPanelWide = (on) => {
-      localStorage.setItem("focus-timer:settings-wide", on ? "1" : "");
-      $("#panel").classList.toggle("wide", on);
-      const b = $("#panel-wide"); b.setAttribute("aria-pressed", on); b.title = on ? "Narrower settings" : "Wider settings";
-    };
-    $("#panel-wide").onclick = () => setPanelWide(!$("#panel").classList.contains("wide"));
-    setPanelWide(!!localStorage.getItem("focus-timer:settings-wide"));
+    $$("[data-setmode]").forEach((b) => (b.onclick = () => setPanelMode(b.dataset.setmode)));
+    $$("[data-goto]").forEach((b) => (b.onclick = () => { setPanelMode("advanced"); $(`.tab[data-tab="${b.dataset.goto}"]`).click(); }));
+    $("#panel-wide").onclick = () => setPanelMode($("#panel").classList.contains("simple") ? "advanced" : "simple");
+    $$(".s-tile").forEach((t) => (t.onclick = () => $("#" + t.dataset.for).click()));
+    for (const ev of ["click", "change", "keyup"]) document.addEventListener(ev, () => { if ($("#panel").matches(".open.simple")) setTimeout(syncSimple, 0); });
+    setPanelMode(localStorage.getItem("focus-timer:settings-mode") === "advanced" ? "advanced" : "simple");
+    localStorage.removeItem("focus-timer:settings-wide");
 
     const task = $("#task-input");
     task.value = state.task;
