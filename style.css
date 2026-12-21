@@ -1741,10 +1741,15 @@ body[data-shape="ink"] .modes .mode.active::after { transform: none; }
 body[data-shape="ink"] .modes.jelly .mode.active::after { transform: scaleX(0); transition: none; }
 body[data-shape="ink"] .modes.jelly.landing .mode.active::after { transform: none; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
 body[data-shape="ink"] .modes.jelly .mode.active { color: color-mix(in srgb, var(--text) 55%, transparent); }
-body[data-shape="ink"] .modes.jelly .mode-pill { top: -8px; bottom: -8px; }
-body[data-shape="ink"] .modes.jelly .mode-pill .lens { top: 8px; height: calc(100% - 16px); }
-body[data-shape="ink"] .mode-pill .lens span { color: var(--text); padding-left: 4px; padding-right: 4px; }
-body[data-shape="ink"] .mode-pill .lens { gap: 16px; }
+/* dragging: only the underline turns to glass. It swells from the 2px line into a slim capsule; the labels stay put */
+body[data-shape="ink"] .modes.jelly .mode-pill { top: calc(100% - 15.5px); bottom: 3.5px; left: 0; width: var(--w, 0px); border-radius: 999px; animation: ink-grab .24s cubic-bezier(.3,1.3,.5,1); }
+@keyframes ink-grab { from { top: calc(100% - 9px); bottom: 7px; left: 4px; width: calc(var(--w, 0px) - 8px); } }
+body[data-shape="ink"] .mode-pill .lens { display: none; }
+body[data-shape="ink"] .mode-pill::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 34%, transparent), color-mix(in srgb, var(--accent) 6%, transparent) 45%, color-mix(in srgb, var(--accent) 42%, transparent)); animation: ink-tint .24s ease-out; }
+@keyframes ink-tint { from { box-shadow: inset 0 0 0 8px var(--accent); } to { box-shadow: inset 0 0 0 0 transparent; } }
+body[data-shape="ink"] .modes.jelly .mode { transition: color .18s; }
+body[data-shape="ink"] .modes.jelly .mode.near { color: var(--text); }
 body[data-shape="ink"] .ctrl.primary, body[data-shape="ink"] .ctrl.primary.running { background: none !important; border: 0 !important; box-shadow: none !important;
   -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text); min-width: 0; padding: 10px 8px; font-size: 22px; position: relative; }
 body[data-shape="ink"] .ctrl.primary::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 3px; height: 3px; border-radius: 3px; background: var(--accent); transition: transform .25s; }
@@ -1759,7 +1764,6 @@ body[data-shape="ink"] .modes.jelly.ink-land .mode-pill {
   opacity: 0 !important;
   transition: top .3s cubic-bezier(.3,1.25,.5,1), bottom .3s cubic-bezier(.3,1.25,.5,1), left .3s cubic-bezier(.3,1.25,.5,1), width .3s cubic-bezier(.3,1.25,.5,1),
               border-radius .3s, opacity .22s ease .32s !important; }
-body[data-shape="ink"] .modes.jelly.ink-land .mode-pill .lens { opacity: 0 !important; transition: opacity .1s; }
 body[data-shape="ink"] .modes.jelly.ink-land .mode.active { color: var(--text); transition: color .25s; }
 body[data-shape="ink"] .modes.jelly.ink-land .mode.active::after { transform: none; transition: transform .32s cubic-bezier(.2,.8,.2,1) .26s; }
 

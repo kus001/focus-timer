@@ -1090,6 +1090,13 @@
     pill.style.setProperty("--w", w + "px");
     pill.style.setProperty("--sx", sx.toFixed(4));
     pill.style.setProperty("--sy", sy.toFixed(4));
+    // Ink: only the line is glass, so the labels stay as they are and the closest one lights up
+    if (document.body.dataset.shape === "ink") {
+      const mid = (b) => Math.abs(b.offsetLeft + b.offsetWidth / 2 - center), all = modeBtns();
+      const near = all.reduce((a, b) => (mid(b) < mid(a) ? b : a));
+      all.forEach((b) => b.classList.toggle("near", b === near));
+      return;
+    }
     // hide the real labels under the crystal; the magnified copy inside it takes their place
     const half = (w + 16) * sx / 2 - 6, L = center - half, R = center + half;
     modeBtns().forEach((btn) => {
@@ -1186,7 +1193,7 @@
       // short and calm, so it also plays with reduced motion on
       if (cls === "ink-land") clearMasks();
       nav.classList.add(cls);
-      setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", cls); clearMasks(); }, cls === "ink-land" ? 560 : 480);
+      setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", cls); clearMasks(); modeBtns().forEach((b) => b.classList.remove("near")); }, cls === "ink-land" ? 560 : 480);
     }
 
     nav.addEventListener("pointerdown", (e) => {
