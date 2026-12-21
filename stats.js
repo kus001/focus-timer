@@ -320,7 +320,7 @@
   }
 
   // ---------- Stats page ----------
-  const statsEl = overlay("stats", "Stats", `<button class="recap-btn" id="recap-btn" type="button" aria-expanded="false">Recap</button><div class="seg" id="stats-range"><button data-r="7">7 days</button><button data-r="30">30 days</button></div>`);
+  const statsEl = overlay("stats", "Stats", `<button class="recap-btn" id="recap-btn" type="button" aria-expanded="false">Recap</button><div class="seg" id="stats-mode"><button data-m="simple">Simple</button><button data-m="detailed">Detailed</button></div><div class="seg" id="stats-range"><button data-r="7">7 days</button><button data-r="30">30 days</button></div>`);
   statsEl.classList.add("stats");
   const recapPop = document.createElement("section");
   recapPop.className = "recap recap-pop"; recapPop.id = "recap"; recapPop.hidden = true;
@@ -338,6 +338,8 @@
   // ---------- Widgets: drag a title to rearrange; the order is remembered ----------
   const SW_ALL = ["sum", "day", "goals", "hours", "streak", "subjects", "tasks", "notes"];
   const swOrder = () => { const o = (Array.isArray(st.statsOrder) ? st.statsOrder : []).filter((k) => SW_ALL.includes(k)); return [...new Set([...o, ...SW_ALL])]; };
+  const statsMode = () => (st.statsMode === "detailed" ? "detailed" : "simple");
+  const SW_SIMPLE = ["sum", "goals", "day"];
   let dragW = null, flipUntil = 0;
   const flip = (grid, change) => {
     const kids = [...grid.children], before = new Map(kids.map((k) => [k, k.getBoundingClientRect()]));
@@ -350,7 +352,7 @@
   };
   statsEl.addEventListener("pointerdown", (e) => {
     const h = e.target.closest(".sw > h3");
-    if (h && !e.target.closest("button, input, .seg")) h.parentElement.draggable = true;
+    if (h && statsMode() === "detailed" && !e.target.closest("button, input, .seg")) h.parentElement.draggable = true;
   });
   statsEl.addEventListener("pointerup", () => $$(".sw[draggable=true]", statsEl).forEach((c) => { if (c !== dragW) c.draggable = false; }));
   statsEl.addEventListener("dragstart", (e) => {
@@ -423,6 +425,7 @@
     st.weekGoals.push({ id: Date.now().toString(36), subject, hours: Math.min(100, hours) });
     wgPick = ""; wgOpen = false; save(); renderGoals();
   });
+  $("#stats-mode", statsEl).onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b || b.dataset.m === statsMode()) return; st.statsMode = b.dataset.m; save(); renderStats(); };
   $("#stats-range", statsEl).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; st.range = +b.dataset.r; save(); renderStats(); };
 
   function renderStats() {
@@ -437,6 +440,8 @@
     const since = addDays(today, -(range - 1)); since.setHours(0, 0, 0, 0);
     const inRange = st.log.filter((s) => s.t >= since.getTime());
     $$("#stats-range button", statsEl).forEach((b) => b.classList.toggle("active", +b.dataset.r === range));
+    const mode = statsMode(); statsEl.classList.toggle("simple", mode === "simple");
+    $$("#stats-mode button", statsEl).forEach((b) => { b.classList.toggle("active", b.dataset.m === mode); b.setAttribute("aria-pressed", b.dataset.m === mode); });
 
     // daily bars
     const daily = [];
@@ -462,19 +467,22 @@
       <div class="lv-cols">${daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
         <i class="pt" style="bottom:${(x.m / dMax) * 92}%;--p:${((i + 0.5) / range).toFixed(3)}"></i>
         <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("")}</div>`;
-    // heatmap view: calendar weeks (Mon to Sun), each day shaded by how long you focused
-    const hmStart = addDays(daily[0].d, -((daily[0].d.getDay() + 6) % 7));
-    let hmCells = "", hmN = 0;
-    for (let d = new Date(hmStart); d <= addDays(today, 6 - ((today.getDay() + 6) % 7)); d = addDays(d, 1), hmN++) {
-      const k = ymd(d), m = days[k] || 0, inR = d >= daily[0].d && d <= today;
-      const lvl = !inR ? -1 : m <= 0 ? 0 : m < dMax * 0.25 ? 1 : m < dMax * 0.5 ? 2 : m < dMax * 0.75 ? 3 : 4;
-      hmCells += `<i class="l${lvl}${k === ymd(today) ? " today" : ""}" style="--i:${Math.floor(hmN / 7) + (hmN % 7)}"${inR ? ` data-tip="<b>${fmtMins(m)}</b> ${esc(dayName(d, true))}"` : ""}><span>${d.getDate()}</span>${range === 7 && inR && m ? `<b>${fmtMins(m)}</b>` : ""}</i>`;
-    }
-    const hmRows = Math.round((addDays(today, 6 - ((today.getDay() + 6) % 7)) - hmStart) / 864e5 + 1) / 7;
-    const heatHtml = `<div class="hm-head">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span>${w}</span>`).join("")}</div>
-      <div class="hm-grid" style="--rows:${hmRows}">${hmCells}</div>
-      <div class="legend"><span>Less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span></div>`;
-    const dv = ["bars", "line", "heat"].includes(st.dayView) ? st.dayView : "bars";
+    // subjects view: each day's bar split by subject (untagged time in gray at the bottom)
+    const daySub = {};
+    for (const s of inRange) { const k = ymd(new Date(s.t)); const sj = SUBJ(s) || ""; (daySub[k] = daySub[k] || {})[sj] = (daySub[k][sj] || 0) + s.min; }
+    const subTot = {};
+    Object.values(daySub).forEach((o) => Object.entries(o).forEach(([k, m]) => { if (k) subTot[k] = (subTot[k] || 0) + m; }));
+    const subOrder = Object.keys(subTot).sort((a, b) => subTot[b] - subTot[a]);
+    const segCol = (k) => (k ? window.subjects.color(k) : "var(--untagged)");
+    const subjDaily = daily.map((x, i) => {
+      const o = daySub[ymd(x.d)] || {}, keys = ["", ...subOrder].filter((k) => o[k] > 0);
+      const tip = `<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}` + keys.slice().reverse().map((k) => `<br><i class='sdot' style='--c:${segCol(k)}'></i>${k ? esc(k) : "No subject"} ${fmtMins(o[k])}`).join("");
+      return `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" style="--i:${i}" data-tip="${tip}">
+        <i class="stk" style="height:${x.m ? Math.max(3, (x.m / dMax) * 100) : 0}%">${keys.map((k) => `<u style="flex:${o[k]};background:${segCol(k)}"></u>`).join("")}</i>
+        <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`;
+    }).join("");
+    const subjLegend = subOrder.length ? `<div class="stk-legend">${subOrder.slice(0, 4).map((k) => `<span><i class="sdot" style="--c:${segCol(k)}"></i>${esc(k)}</span>`).join("")}${subOrder.length > 4 ? `<span>+${subOrder.length - 4}</span>` : ""}${Object.values(daySub).some((o) => o[""] > 0) ? `<span><i class="sdot" style="--c:var(--untagged)"></i>No subject</span>` : ""}</div>` : `<div class="stk-legend"><span>Tag tasks with #subject to split these bars</span></div>`;
+    const dv = ["bars", "line", "subj"].includes(st.dayView) ? st.dayView : "bars";
 
     // time of day (start hour of each session, minutes)
     const hours = Array(24).fill(0);
@@ -544,11 +552,11 @@
         </div></section>`,
       day: `<section class="card sw sw-day" data-w="day">
         <h3>Focus per day <span class="dv-right"><small>Average ${fmtMins(avg)} a day</small>
-          <span class="seg dv-switch" role="group" aria-label="Chart style">${[["bars", "chart", "Bars"], ["line", "trend", "Line"], ["heat", "heat", "Heatmap"]].map(([v, ic, t]) => `<button type="button" data-dv="${v}" class="${dv === v ? "active" : ""}" title="${t}" aria-label="${t}" aria-pressed="${dv === v}">${icon(ic)}</button>`).join("")}</span></span></h3>
+          <span class="seg dv-switch" role="group" aria-label="Chart style">${[["bars", "chart", "Bars"], ["line", "trend", "Line"], ["subj", "tag", "By subject"]].map(([v, ic, t]) => `<button type="button" data-dv="${v}" class="${dv === v ? "active" : ""}" title="${t}" aria-label="${t}" aria-pressed="${dv === v}">${icon(ic)}</button>`).join("")}</span></span></h3>
         <div class="sw-body dv-stage r${range}" data-v="${dv}">
           <div class="dv-view dv-bars"><div class="bars daily r${range}">${dailyHtml}</div></div>
           <div class="dv-view dv-line">${lineHtml}</div>
-          <div class="dv-view dv-heat">${heatHtml}</div>
+          <div class="dv-view dv-subj">${subjLegend}<div class="bars daily stk-bars r${range}">${subjDaily}</div></div>
         </div></section>`,
       goals: goalsHtml(),
       hours: `<section class="card sw sw-hours" data-w="hours"><h3>Time of day</h3>
@@ -562,7 +570,7 @@
       tasks: `<section class="card sw" data-w="tasks"><h3>By task <small>${per}</small></h3><div class="sw-body"><ul class="tasks">${tasksHtml}</ul></div></section>`,
       notes: `<section class="card sw" data-w="notes"><h3>Session notes <small>${notes.length ? `Latest ${notes.length}` : ""}</small></h3><div class="sw-body"><ul class="notes">${notesHtml}</ul></div></section>`,
     };
-    $(".sheet-body", statsEl).innerHTML = `<div class="sw-grid">${swOrder().map((k) => W[k]).join("")}</div>`;
+    $(".sheet-body", statsEl).innerHTML = `<div class="sw-grid">${(mode === "simple" ? SW_SIMPLE : swOrder()).map((k) => W[k]).join("")}</div>`;
     // play the chart's entrance each time it's drawn (open, range switch)
     const stg = $(".dv-stage", statsEl), v0 = stg.dataset.v;
     stg.dataset.v = ""; stg.classList.add("enter");
