@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-title" content="Focus" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="style.css?v=111" />
+  <link rel="stylesheet" href="style.css?v=112" />
 </head>
 <body>
   <!-- Background layers -->
@@ -378,6 +378,15 @@
         <p class="hint" id="gc-status"></p>
       </div>
 
+      <h3>GitHub profile</h3>
+      <p class="hint">Shows a focus heatmap in your GitHub README, in this theme's colors.</p>
+      <label class="row">Sync focus heatmap to GitHub <input type="checkbox" id="gh-on" /></label>
+      <div class="gc-box" id="gh-box" hidden>
+        <label class="row" id="gh-token-row">GitHub token <input id="gh-token" class="text" type="password" autocomplete="off" placeholder="ghp_…" style="width:200px" /></label>
+        <div class="row-btns"><a class="btn" id="gh-new" href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Focus%20timer%20heatmap" target="_blank" rel="noopener">Make a token</a><button class="btn" id="gh-sync" type="button" hidden>Sync now</button><button class="btn ghost" id="gh-out" type="button" hidden>Disconnect</button></div>
+        <p class="hint" id="gh-status"></p>
+      </div>
+
       <div class="install-box" id="install-box" hidden>
         <h3>App</h3>
         <div class="row install-row"><span id="install-text">Install as an app</span><button class="btn btn-ic" id="install-btn" type="button"><span data-icon="download"></span>Install</button></div>
@@ -414,11 +423,12 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=111"></script>
-  <script src="app.js?v=111"></script>
-  <script src="widgets.js?v=111"></script>
-  <script src="extras.js?v=111"></script>
-  <script src="stats.js?v=111"></script>
-  <script src="gcal.js?v=111"></script>
+  <script src="icons.js?v=112"></script>
+  <script src="app.js?v=112"></script>
+  <script src="widgets.js?v=112"></script>
+  <script src="extras.js?v=112"></script>
+  <script src="stats.js?v=112"></script>
+  <script src="gcal.js?v=112"></script>
+  <script src="ghsync.js?v=112"></script>
 </body>
 </html>

@@ -2006,3 +2006,6 @@ body.light { --untagged: rgba(0,0,0,.16); }
 }
 @media (max-width: 600px) { #stats.simple .sw-grid { grid-template-columns: minmax(0, 1fr); } }
 .chart-tip .sdot { width: 7px; height: 7px; margin-right: 6px; vertical-align: 0; }
+
+/* GitHub profile sync: link styled as a button */
+a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items: center; }
