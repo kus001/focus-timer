@@ -8,6 +8,9 @@
   const pad = (n) => String(n).padStart(2, "0");
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  // date labels: building a formatter is slow, using one is fast, so each kind is built once
+  const formatters = {};
+  const fmtDate = (d, opts) => (formatters[JSON.stringify(opts)] ??= new Intl.DateTimeFormat(undefined, opts)).format(d);
   const fmtMins = (m) => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? " " + (m % 60) + "m" : ""}` : `${m}m`; };
   const hourLabel = (h) => `${((h + 11) % 12) + 1} ${h < 12 ? "AM" : "PM"}`;
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -193,7 +196,7 @@
   function renderGoals() { const el = document.getElementById("week-goals"); if (el) el.outerHTML = goalsHtml(); }
   function goalsHtml() {
     const now = new Date(), mon = weekStartOf(now), sun = addDays(mon, 6);
-    const range = `${mon.toLocaleDateString(undefined, { month: "short", day: "numeric" })} to ${sun.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+    const range = `${fmtDate(mon, { month: "short", day: "numeric" })} to ${fmtDate(sun, { month: "short", day: "numeric" })}`;
     const dl = 7 - ((now.getDay() + 6) % 7);
     const subs = knownSubjects();
     const used = new Set(st.weekGoals.map((g) => (g.subject || "").toLowerCase()));
@@ -275,13 +278,13 @@
     }
     g.fillStyle = text; g.font = font(600, 34); g.fillText("focus", 142, 124); g.globalAlpha = 1;
     g.globalAlpha = .6; g.font = font(500, 30); g.textAlign = "right";
-    const f = (x) => x.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const f = (x) => fmtDate(x, { month: "short", day: "numeric" });
     g.fillText(`${f(d.mon)} to ${f(d.sun)}, ${d.sun.getFullYear()}`, W - 80, 124); g.textAlign = "left"; g.globalAlpha = 1;
     // headline
     g.globalAlpha = .65; g.font = font(500, 36); g.fillText(offset ? "Last week you focused for" : "This week you focused for", 80, 280); g.globalAlpha = 1;
     g.font = font(700, 170); g.fillText(fmtMins(d.total), 72, 440);
     // stat row
-    const stats = [["Sessions", String(d.sessions)], ["Best day", d.best.m ? d.best.d.toLocaleDateString(undefined, { weekday: "long" }) : "None yet"], ["Current streak", `${d.streak} day${d.streak === 1 ? "" : "s"}`]];
+    const stats = [["Sessions", String(d.sessions)], ["Best day", d.best.m ? fmtDate(d.best.d, { weekday: "long" }) : "None yet"], ["Current streak", `${d.streak} day${d.streak === 1 ? "" : "s"}`]];
     stats.forEach(([k, val], i) => { const x = 80 + i * 320; g.globalAlpha = .55; g.font = font(500, 28); g.fillText(k, x, 540); g.globalAlpha = 1; g.font = font(600, 44); g.fillText(val, x, 596); });
     // bars
     const top = 680, bh = 260, bw = 96, gap = (W - 160 - bw * 7) / 6, mx = Math.max(30, ...d.list.map((x) => x.m));
@@ -290,7 +293,7 @@
       g.fillStyle = accent; g.globalAlpha = x.m ? (x === d.best ? 1 : .55) : .18;
       if (g.roundRect) { g.beginPath(); g.roundRect(bx, top + bh - h, bw, h, [12, 12, 4, 4]); g.fill(); } else g.fillRect(bx, top + bh - h, bw, h);
       g.globalAlpha = .55; g.fillStyle = text; g.font = font(500, 26); g.textAlign = "center";
-      g.fillText(x.d.toLocaleDateString(undefined, { weekday: "short" }), bx + bw / 2, top + bh + 44); g.textAlign = "left"; g.globalAlpha = 1;
+      g.fillText(fmtDate(x.d, { weekday: "short" }), bx + bw / 2, top + bh + 44); g.textAlign = "left"; g.globalAlpha = 1;
     });
     // subjects + top task
     let y = 1080;
@@ -448,7 +451,7 @@
     for (let i = range - 1; i >= 0; i--) { const d = addDays(today, -i); daily.push({ d, m: days[ymd(d)] || 0 }); }
     const dMax = Math.max(30, ...daily.map((x) => x.m));
     const avg = daily.reduce((a, x) => a + x.m, 0) / range;
-    const dayName = (d, long) => d.toLocaleDateString(undefined, long ? { weekday: "short", month: "short", day: "numeric" } : range === 7 ? { weekday: "short" } : { day: "numeric" });
+    const dayName = (d, long) => fmtDate(d, long ? { weekday: "short", month: "short", day: "numeric" } : range === 7 ? { weekday: "short" } : { day: "numeric" });
     const dailyHtml = daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" style="--i:${i}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
         <i style="height:${x.m ? Math.max(3, (x.m / dMax) * 100) : 0}%"></i>
         <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("");
@@ -527,7 +530,7 @@
       : `<li class="none">Add a subject to a task by typing #name, like "Essay #english". Time per subject shows up here.</li>`;
     // notes
     const notes = inRange.filter((s) => s.note).sort((a, b) => b.t - a.t).slice(0, 12);
-    const notesHtml = notes.length ? notes.map((s) => { const sj = SUBJ(s); return `<li><div class="n-meta">${esc(new Date(s.t).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))} · ${esc(new Date(s.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }))} · ${fmtMins(s.min)}${sj ? ` · <span class="sdot-t" style="--c:${window.subjects.color(sj)}">${esc(sj)}</span>` : ""}</div><div class="n-text">${esc(s.note)}</div><div class="n-task">${esc(taskName(s, names))}</div></li>`; }).join("")
+    const notesHtml = notes.length ? notes.map((s) => { const sj = SUBJ(s); return `<li><div class="n-meta">${esc(fmtDate(s.t, { weekday: "short", month: "short", day: "numeric" }))} · ${esc(fmtDate(s.t, { hour: "numeric", minute: "2-digit" }))} · ${fmtMins(s.min)}${sj ? ` · <span class="sdot-t" style="--c:${window.subjects.color(sj)}">${esc(sj)}</span>` : ""}</div><div class="n-text">${esc(s.note)}</div><div class="n-task">${esc(taskName(s, names))}</div></li>`; }).join("")
       : `<li class="none">After each focus session you can jot down what you got done. Your notes show up here.</li>`;
 
     // streak grid: last 16 weeks, Monday first
@@ -539,7 +542,7 @@
       const m = days[ymd(d)] || 0;
       const future = d > today;
       const lvl = future ? -1 : m <= 0 ? 0 : m < maxDay * 0.25 ? 1 : m < maxDay * 0.5 ? 2 : m < maxDay * 0.75 ? 3 : 4;
-      cells += `<i class="l${lvl}"${future ? "" : ` data-tip="<b>${fmtMins(m)}</b> ${esc(d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))}"`}></i>`;
+      cells += `<i class="l${lvl}"${future ? "" : ` data-tip="<b>${fmtMins(m)}</b> ${esc(fmtDate(d, { weekday: "short", month: "short", day: "numeric" }))}"`}></i>`;
     }
 
     const per = range === 7 ? "Last 7 days" : "Last 30 days";
@@ -591,7 +594,7 @@
   const HOUR = 52; // px per hour
   const dvEsc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const dvAll = (s) => [...dayEl.querySelectorAll(s)];
-  const clockAt = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const clockAt = (ms) => fmtDate(ms, { hour: "numeric", minute: "2-digit" });
   function dayEntries(day) {
     const [y, m, d] = day.split("-").map(Number), from = new Date(y, m - 1, d).getTime(), to = from + 864e5;
     return st.log.filter((e) => e.t - e.min * 60000 < to && e.t > from)
@@ -603,7 +606,7 @@
     const items = dayEntries(dvDay), isToday = dvDay === ymd(new Date());
     const names = {}; (window.todoStore?.todos || []).forEach((t) => (names[t.id] = t.text));
     const total = items.reduce((a, x) => a + (x.end - x.start) / 60000, 0);
-    $("h2", dayEl).textContent = isToday ? "Today" : day0.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+    $("h2", dayEl).textContent = isToday ? "Today" : fmtDate(day0, { weekday: "long", month: "long", day: "numeric" });
     // hours shown: 7 AM to 10 PM, stretched to fit any session outside that
     let h0 = 7, h1 = 22;
     for (const x of items) { h0 = Math.min(h0, new Date(x.start).getHours()); h1 = Math.max(h1, Math.ceil((x.end - from) / 36e5)); }

@@ -257,6 +257,7 @@
     if (!SHAPES.includes(v)) return;
     state.shape = v; save(); applyTheme();
   }
+  let favTimer = 0;
   function applyTheme() {
     setTimeout(syncThemeColor); setTimeout(syncFonts);
     const t = state.theme;
@@ -280,7 +281,8 @@
     requestAnimationFrame(() => placePill());
     $$(".preset").forEach((p) => p.classList.toggle("active", p.dataset.preset === t.preset));
     markLib();
-    if (builtStyle) drawFavicon(isRunning() ? currentRemaining() / (state.durations[timer.mode] * 60) : null, isRunning());
+    clearTimeout(favTimer);
+    if (builtStyle) favTimer = setTimeout(() => drawFavicon(isRunning() ? currentRemaining() / (state.durations[timer.mode] * 60) : null, isRunning()), 60);
     const lightNow = nativeMode(t) === "light";
     const mb = $("#mode-btn");
     if (mb) { mb.innerHTML = icon(lightNow ? "moon" : "sun"); mb.title = lightNow ? "Dark mode (L)" : "Light mode (L)"; }
@@ -915,22 +917,24 @@
 
   // ---------- Live clock: the current time (any time zone) in the chosen clock style ----------
   const TZ_POPULAR = ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "America/Toronto", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Africa/Lagos", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland", "UTC"];
+  const formatters = {};
+  const formatter = (locale, opts) => (formatters[locale + JSON.stringify(opts)] ??= new Intl.DateTimeFormat(locale, opts));
   const localTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
   const validTz = (z) => { try { new Intl.DateTimeFormat(undefined, { timeZone: z }); return true; } catch { return false; } };
   const tzOf = () => (state.clock.tz && validTz(state.clock.tz) ? state.clock.tz : localTz());
   const cityOf = (z) => (z === "UTC" ? "UTC" : z.split("/").pop().replace(/_/g, " "));
   const tzLabel = () => (state.clock.tz ? cityOf(state.clock.tz) : "Local time");
   function offsetOf(z) {
-    try { return new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName").value.replace("GMT", "UTC"); }
+    try { return formatter("en-US", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName").value.replace("GMT", "UTC"); }
     catch { return ""; }
   }
   function liveParts() {
     const tz = tzOf(), now = new Date();
-    const g = (o) => new Intl.DateTimeFormat("en-US", { timeZone: tz, ...o }).formatToParts(now);
+    const g = (o) => formatter("en-US", { timeZone: tz, ...o }).formatToParts(now);
     const p24 = g({ hour: "numeric", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
     const v = (parts, t) => +parts.find((x) => x.type === t).value;
     const H = v(p24, "hour") % 24, M = v(p24, "minute"), S = v(p24, "second");
-    const h24 = state.clock.h24 ?? !/[ap]m/i.test(new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(now));
+    const h24 = state.clock.h24 ?? !/[ap]m/i.test(formatter(undefined, { hour: "numeric" }).format(now));
     const h = h24 ? H : (H % 12 || 12), ap = H < 12 ? "AM" : "PM";
     const text = (h24 ? pad(h) : String(h)) + ":" + pad(M) + (state.clock.seconds ? ":" + pad(S) : "");
     return { H, M, S, h, ap, h24, text };
@@ -980,9 +984,10 @@
     const cb = $("#live-on"); if (cb) cb.checked = !!on;
     $("#live-opts")?.classList.toggle("off", !on);
   }
+  const whenIdle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 300));
   function bindLiveClock() {
     const sel = $("#live-tz");
-    if (sel) {
+    if (sel) whenIdle(() => {
       const opt = (z) => `<option value="${z}">${cityOf(z)} (${offsetOf(z)})</option>`;
       const full = (z) => `<option value="${z}">${z.replace(/_/g, " ")} (${offsetOf(z)})</option>`;
       const saved = state.clock.tz && validTz(state.clock.tz) ? state.clock.tz : "";
@@ -999,7 +1004,7 @@
       };
       for (const ev of ["pointerdown", "focus", "keydown"]) sel.addEventListener(ev, fill);
       sel.onchange = () => { state.clock.tz = sel.value; save(); renderClock(); };
-    }
+    });
     const h = $("#live-24");
     if (h) { h.value = state.clock.h24 == null ? "" : state.clock.h24 ? "24" : "12"; h.onchange = () => { state.clock.h24 = h.value === "" ? null : h.value === "24"; save(); renderClock(); }; }
     const on = $("#live-on"); if (on) on.onchange = () => setLiveClock(on.checked);
@@ -1686,7 +1691,21 @@
   // first visit: start on a slow live gradient (Midnight bloom) instead of plain grey; saved setups are never touched
   if (FRESH) setLive("bloom");
   // ---------- Installable app ----------
-  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+    // The page opens from the saved copy. If a newer version was found while it opened, switch to it at once,
+    // but only when nothing has been touched and no timer is running. Otherwise it's used the next time you open the app.
+    let touched = false;
+    for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => (touched = true), { capture: true, once: true });
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data !== "new-version" || touched || isRunning() || performance.now() > 10000) return;
+      if (Date.now() - (+sessionStorage.getItem("focus-timer:updated") || 0) < 60000) return; // never twice in a row
+      sessionStorage.setItem("focus-timer:updated", Date.now());
+      location.reload();
+    });
+    navigator.serviceWorker.startMessages();
+    navigator.serviceWorker.controller?.postMessage(document.querySelector('script[src^="app.js"]').getAttribute("src")); // in case the news came before this page was listening
+  }
   (function installApp() {
     const box = $("#install-box"), btn = $("#install-btn"), text = $("#install-text");
     if (!box) return;
