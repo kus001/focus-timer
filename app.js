@@ -144,6 +144,7 @@
   }
   window.syncFonts = () => syncFonts();
   let state;
+  const FRESH = !localStorage.getItem(STORE_KEY); // first visit on this browser
   try { state = deepMerge(DEFAULTS, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); }
   catch { state = clone(DEFAULTS); }
   // Geist is the default font now: move a saved Inter theme over once
@@ -1666,6 +1667,8 @@
   renderPresets();
   bindThemeInputs();
   bindUI();
+  // first visit: start on a slow live gradient (Midnight bloom) instead of plain grey; saved setups are never touched
+  if (FRESH) setLive("bloom");
   // ---------- Installable app ----------
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   (function installApp() {

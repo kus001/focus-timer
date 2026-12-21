@@ -14,7 +14,7 @@
   let w;
   try { w = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { w = {}; }
   w = {
-    open: window.innerWidth >= 1000,
+    open: false,               // closed on a first visit so the timer sits centered; the menu button opens it
     collapsed: { todo: false, cal: false },
     filter: "all",
     todos: [],
