@@ -2,7 +2,7 @@
 // In small windows there is no room beside the timer, so they stack under it instead. Phones show only the timer.
 (() => {
   const KEY = "focus-timer:page-widgets:v1";
-  const WIDTH = 232, GAP = 28, GAP_MIN = 6, MAX_ROWS = 5;
+  const WIDTH = 232, GAP = 8, GAP_NEAR = 28, GAP_MIN = 6, MAX_ROWS = 5;
   // Columns, left to right: l and r along the window's edges, m and n right beside the timer (wide windows only)
   const SPOTS = ["m2", "n2", "l1", "r1", "l3", "r3", "l2", "r2", "m1", "n1", "m3", "n3"]; // order a tapped widget tries them in: spread out first
   const MAX = 6, NEXT = { l: "m", m: "l", n: "r", r: "n" }, sideOf = (spot) => ("lm".includes(spot[0]) ? "l" : "r"), beside = (side) => (side === "l" ? "m2" : "n2");
@@ -28,11 +28,6 @@
   if (st.count) { st.data.countdown = st.count; delete st.count; }
   if (!st.near) { st.near = 1; if (/[lr]2/.test(st.on.quote)) st.on.quote = beside(st.on.quote[0]); } // the quote has always sat beside the clock there
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
-  if (st.near < 2) { // v137 packed everything against the timer: spread it out once
-    st.near = 2; const used = Object.values(st.on);
-    for (const [id, s] of Object.entries(st.on)) { const to = NEXT[s[0]] + s[1]; if (/[mn][13]/.test(s) && !used.includes(to)) st.on[id] = to; }
-    save();
-  }
   const kindOf = (id) => id.split("-")[0];
   const dataOf = (id) => (st.data[id] = st.data[id] || {});
 
@@ -357,13 +352,12 @@
       rows.forEach((r, i) => { out[side + r] = { x, y: lo + rowH * (i + .5) - 62 * zoom(), w, end: lo + rowH * (i + 1), lo, hi: lo + area }; }); // tops line up across the two columns
       if (rows.length < 3) out[side + 2] = { ...out[side + 1], y: lo + area / 2, quoteOnly: true };
     };
-    // room for two columns on a side: one a little away from the timer, one further out. Otherwise one, never too far off
-    const k = zoom(), air = 52 * k, wide = 110 * k, near = z.l - air - w, far = z.r + air;
-    const two = near >= left + w + air, twoR = far + w + air <= right;
-    if (left + w <= z.l) column("l", Math.max(left, two ? near - wide - w : z.l - 180 * k - w));
-    if (right >= z.r) column("r", Math.min(right, twoR ? far + w + wide : z.r + 180 * k));
-    if (two) column("m", near);
-    if (twoR) column("n", far);
+    // the outer columns hug the window's edges; the ones beside the timer keep some air around it
+    const air = 52 * zoom(), near = z.l - air - w, far = z.r + air;
+    if (left + w <= z.l) column("l", left);
+    if (right >= z.r) column("r", right);
+    if (near >= left + w + air) column("m", near);
+    if (far + w + air <= right) column("n", far);
     return out;
   }
   const usable = (free, id, k) => free[k] && (!free[k].quoteOnly || kindOf(id) === "quote");
@@ -409,11 +403,11 @@
     const height = (id) => els[id].offsetHeight * zoomOf(id);
     const lists = ids.filter((id) => KINDS[kindOf(id)].count && !typingIn(els[id]));
     const show = (id, n) => { if (n && n !== rowsOf[id]) render(id, n); };
-    const most = ids.length > 2 ? 3 : MAX_ROWS; // three in a column: keep each one short
+    const inner = "mn".includes(at[ids[0]][0]), most = inner && ids.length > 2 ? 3 : MAX_ROWS; // three beside the timer: keep each one short
     for (const id of lists) show(id, Math.min(most, Math.max(1, KINDS[kindOf(id)].count(dataOf(id)))));
     const quote = ids.find((id) => kindOf(id) === "quote"), rest = ids.filter((id) => id !== quote);
     // tight column: close the gaps a little, then shorten lists, then close the gaps all the way
-    let gap = GAP * k;
+    let gap = (inner ? GAP_NEAR : GAP) * k;
     const used = () => rest.reduce((a, id) => a + height(id) + gap, 0) + (quote ? 90 : 0) - (quote ? 0 : gap);
     while (used() > room) {
       if (gap > 14 * k) { gap -= 2 * k; continue; }
