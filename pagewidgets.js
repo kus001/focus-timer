@@ -3,7 +3,7 @@
 // In small windows there is no room beside the timer, so they go under it instead. Phones show only the timer.
 (() => {
   const KEY = "focus-timer:page-widgets:v1";
-  const MAX = 3, MAX_HABITS = 5;
+  const MAX = 4, MAX_HABITS = 5; // the quote does not count towards MAX
   const SIZES = { s: [156, 156], m: [328, 156], l: [328, 328] }, SIZE_NAMES = { s: "Small", m: "Medium", l: "Large" };
   const root = document.documentElement, body = document.body;
   const $ = (s, el = document) => el.querySelector(s);
@@ -252,9 +252,9 @@
   const BASIC = ["focus", "todos", "countdown"], ALL = Object.keys(KINDS);
   const sizeOf = (id) => { const { sizes } = KINDS[kindOf(id)], s = st.data[id]?.size; return s && sizes.includes(s) ? s : sizes[0]; };
   for (const id of Object.keys(st.on)) if (!KINDS[kindOf(id)]) delete st.on[id];
-  { // three at most: the quote stays, then the ones that were added first. What was typed in the others is kept.
-    const ids = Object.keys(st.on), quote = window.quoteBox.on, keep = ids.filter((id) => id !== "quote").slice(0, MAX - quote);
-    if (ids.length - (ids.includes("quote") ? 1 : 0) > keep.length) { for (const id of ids) if (id !== "quote" && !keep.includes(id)) delete st.on[id]; save(); }
+  { // drop any over the limit, keeping the ones that were added first. What was typed in the others is kept.
+    const over = Object.keys(st.on).filter((id) => id !== "quote").slice(MAX);
+    if (over.length) { for (const id of over) delete st.on[id]; save(); }
   }
 
   function countForm(box, id, data) {
@@ -490,10 +490,10 @@
     body.classList.toggle("pw-has-focus", !!els.focus && !els.focus.classList.contains("nofit"));
   }
 
-  const count = () => Object.keys(st.on).length;
-  const isFull = () => {
-    if (count() < MAX) return false;
-    window.toast?.("Three widgets is the limit. Remove one first."); return true;
+  const count = () => Object.keys(st.on).filter((id) => id !== "quote").length;
+  const isFull = (kind) => {
+    if (kind === "quote" || count() < MAX) return false;
+    window.toast?.("Four widgets is the limit. Remove one first."); return true;
   };
   // a second countdown or graph gets an id of its own; one that had to go before comes back as it was
   const newId = (kind) => (!(st.on[kind] && KINDS[kind].multi) ? kind : Object.keys(st.data).find((id) => id.startsWith(kind + "-") && !st.on[id]) || `${kind}-${uid()}`);
@@ -504,11 +504,12 @@
     $(".pw-face", els[id]).animate([{ opacity: .2 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
   }
   function add(kind) {
-    if (isFull()) return;
+    if (isFull(kind)) return;
     if (kind === "quote") return window.quoteBox.set(true); // comes back through quote-changed
     const id = newId(kind);
     st.on[id] = 1; save();
     layout(); renderTray(); appear(id);
+    if (els[id]?.classList.contains("nofit")) return window.toast?.("Added, but this window is too small to show it");
     startTyping(id);
   }
   const appear = (id) => els[id]?.animate([{ opacity: 0, scale: .94 }, { opacity: 1, scale: 1 }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
@@ -539,7 +540,6 @@
   function syncQuote() {
     if (drag?.moved) return;
     const q = window.quoteBox, was = st.on.quote;
-    if (q.on && !was && isFull()) return q.set(false);
     if (q.on && !was) {
       st.on.quote = 1; save();
     } else if (!q.on && was) {
@@ -567,7 +567,7 @@
     document.addEventListener("keydown", escDrag, true);
   }
   function lift() {
-    if (drag.fromTray && isFull()) { stopDrag(); return false; }
+    if (drag.fromTray && isFull(drag.id)) { stopDrag(); return false; }
     const { id } = drag, k = zoomOf(id), quote = kindOf(id) === "quote", r = roomNow();
     drag.moved = true;
     let el = els[id];
@@ -707,7 +707,7 @@
     if (!tray.classList.contains("open")) return;
     const focused = document.activeElement?.dataset?.add, scrolled = cards.scrollTop;
     const full = count() >= MAX; tray.classList.toggle("full", full);
-    hint.textContent = full ? "3 of 3 on the page. Remove one to add another" : `${count()} of ${MAX} on the page. ${isStacked(window.layout.timerZone()) ? "Tap" : "Drag or tap"} to add${tileIds().length > 1 && !isStacked(window.layout.timerZone()) ? ", drag one on the page to rearrange" : ""}`;
+    hint.textContent = full ? `${MAX} of ${MAX} on the page. Remove one to add another` : `${count()} of ${MAX} on the page. ${isStacked(window.layout.timerZone()) ? "Tap" : "Drag or tap"} to add${tileIds().length > 1 && !isStacked(window.layout.timerZone()) ? ", drag one on the page to rearrange" : ""}`;
     tray.classList.toggle("all", showAll); fewer.hidden = !showAll;
     cards.replaceChildren(...(showAll ? ALL : BASIC).map((kind) => {
       const on = !!st.on[kind] && !KINDS[kind].multi, c = btn("pw-card" + (on ? " on" : ""), null, () => (on ? remove(kind) : add(kind))), name = node("span", "pw-name", KINDS[kind].name);

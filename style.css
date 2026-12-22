@@ -2203,7 +2203,7 @@ body.pw-drag .pw-tray { translate: -50% calc(100% + 40px); }
 .pw-card:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .pw-card.on { cursor: pointer; }
 .pw-card.on .pw-face { opacity: .4; }
-.pw-tray.full .pw-card:not(.on) { opacity: .5; }
+.pw-tray.full .pw-card:not(.on, [data-add="quote"]) { opacity: .5; }
 .pw-card .pw-face { width: 100%; height: 150px; pointer-events: none; }
 .pw-name { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px 10px 14px; font-size: 13px; font-weight: 500; }
 .pw-name i { display: grid; opacity: .7; }
