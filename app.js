@@ -1900,7 +1900,12 @@
       const [key, d] = b.dataset.step.split(",");
       setDur(key, state.durations[key] + +d);
     }));
-    const markPreset = () => $$("[data-dur]").forEach((b) => b.classList.toggle("active", b.dataset.dur === [state.durations.focus, state.durations.short, state.durations.long].join(",")));
+    const markPreset = () => {
+      const now = [state.durations.focus, state.durations.short, state.durations.long].join(",");
+      $$("[data-dur]").forEach((b) => b.classList.toggle("active", b.dataset.dur === now));
+      window.sessionLengths = now;
+      window.dispatchEvent(new Event("durations-changed"));
+    };
     $$("[data-dur]").forEach((b) => (b.onclick = () => {
       const [f, sh, l] = b.dataset.dur.split(",").map(Number);
       setDur("focus", f); setDur("short", sh); setDur("long", l);

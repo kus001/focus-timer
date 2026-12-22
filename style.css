@@ -467,7 +467,6 @@ body.light .ctrl.primary.running { background: rgba(0,0,0,.06); border-color: rg
 .quote blockquote { margin: 0; }
 .quote figcaption { margin-top: .45em; font-size: .72em; opacity: .65; letter-spacing: .02em; }
 .quote figcaption::before { content: "— "; }
-.quote.dragging { cursor: grabbing; transform: scale(1.02); transition: none; }
 .quote.swap { opacity: 0 !important; }
 .quote-plain { text-shadow: 0 1px 12px rgba(0,0,0,.35); padding: 6px 10px; border-radius: 10px; }
 .quote-plain:hover { background: rgba(255,255,255,.04); }
@@ -731,7 +730,6 @@ body.light .my-theme.active .preset { border-color: var(--text); }
   .controls { gap: 14px; }
   .goal { margin-top: -8px; }
   .quote { font-size: min(calc(var(--q-size) * var(--ui)), 5.4vw); }
-  .quote.nofit { visibility: hidden; }
   /* inputs at 16px so iPhone Safari doesn't zoom in when you tap them */
   input[type=text], input[type=url], input[type=number], input[type=date], select, textarea, .todo-text { font-size: 16px !important; }
   .dock { left: 8px; right: 8px; width: auto; top: calc(62px + env(safe-area-inset-top)); bottom: 8px; }
@@ -915,9 +913,6 @@ body.light .modes { background: rgba(8,8,10,.92); border-color: rgba(0,0,0,.2); 
 
 /* ---- Quote dragged over the timer: the timer frosts, the quote stays sharp; on release it glides away ---- */
 .center { transition: padding .3s ease, filter .25s ease, opacity .25s ease; }
-body.quote-over .center { filter: blur(7px); opacity: .45; }
-body.quote-over .quote { opacity: 1 !important; }
-.quote.returning { transition: left .5s cubic-bezier(.3,1.3,.5,1), top .5s cubic-bezier(.3,1.3,.5,1), opacity .25s; }
 
 /* Sticky header of stats / shortcuts: no bar - a blur + tint that fades out downward so scrolled content dissolves under it */
 .sheet-head {
@@ -1144,7 +1139,6 @@ body.light .help kbd { box-shadow: 0 2px 0 rgba(0,0,0,.16); }
   .tab { padding: 8px 6px !important; font-size: 11.5px !important; flex: 1 1 auto !important; }
 }
 /* phones in landscape: the docked music bar sits in the bottom-right corner instead of across the timer */
-.quote.nofit { visibility: hidden !important; pointer-events: none; }
 
 /* ---- Quick note after a focus session ---- */
 .note-card { position: fixed; z-index: 26; left: 50%; bottom: 84px; width: min(460px, calc(100vw - 24px)); transform: translate(-50%, 16px); opacity: 0;
@@ -1364,9 +1358,7 @@ body.live-clock .modes, body.live-clock .task, body.live-clock .controls, body.l
 .clock.live.style-words .ampm { font-size: .5em; vertical-align: .1em; }
 
 /* quote dragged over the top buttons, the dock or the music player: they frost like the timer does */
-.q-under { filter: blur(6px); opacity: .45; transition: filter .2s, opacity .2s; }
 #dock-btn, .top-actions, .brand, .dock .widget { transition: filter .2s, opacity .2s; }
-.quote.returning { transition: left .5s cubic-bezier(.3,1.3,.5,1), top .5s cubic-bezier(.3,1.3,.5,1), opacity .25s; }
 
 /* Flip cards: split-flap halves, only there while a card is flipping (cardsInto in app.js).
    Plays with reduced motion on too: it's the whole point of picking this clock. */
@@ -2015,23 +2007,24 @@ body.light .panel .tabs.jelly.landing .tab.active { background: #fff !important;
 body.light .pw .pw-face { text-shadow: none; }
 .pw:hover, .pw:focus-within { background: color-mix(in srgb, var(--text) 5%, transparent); }
 .pw-face:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.pw-h { font-size: 13px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-h { display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 13px; white-space: nowrap; }
+.pw-h > span:first-child { flex: 1; min-width: 0; opacity: .65; overflow: hidden; text-overflow: ellipsis; }
+.pw-h small { font-size: 12px; opacity: .55; }
 .pw-big { font-size: 30px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .pw-sub { font-size: 13px; opacity: .65; margin-top: 3px; }
 .pw-bar { height: 3px; border-radius: 3px; margin: 8px 0 7px; background: color-mix(in srgb, var(--text) 18%, transparent); overflow: hidden; }
 .pw-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .6s ease; }
-.pw-todos { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.pw-todos li { display: flex; align-items: baseline; gap: 9px; padding: 3px 0; line-height: 1.4; font-size: 14.5px; transition: opacity .3s; }
-.pw-todos small { font-size: 12px; opacity: .55; flex-shrink: 0; }
-.pw-todos small.late { opacity: 1; color: #e0a458; }
-body.light .pw-todos small.late { color: #a8661c; }
+.pw-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.pw-list li { display: flex; align-items: baseline; gap: 9px; padding: 3px 0; line-height: 1.4; font-size: 14.5px; transition: opacity .3s; }
+.pw-list small { font-size: 12px; opacity: .55; flex-shrink: 0; }
+.pw-list small.late { opacity: 1; color: #e0a458; }
+body.light .pw-list small.late { color: #a8661c; }
 .pw-text { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; text-shadow: inherit; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .pw-tick { position: relative; align-self: flex-start; margin-top: 3px; flex-shrink: 0; width: 15px; height: 15px; padding: 0; border: 1.5px solid currentColor; border-radius: 50%; background: none; opacity: .75; }
 button.pw-tick::after { content: ""; position: absolute; inset: -8px; }
 .pw-tick:hover { opacity: 1; background: color-mix(in srgb, currentColor 25%, transparent); }
-.pw-todos li.done { opacity: .45; }
-.pw-todos li.done .pw-text { text-decoration: line-through; }
-.pw-todos li.done .pw-tick { background: currentColor; }
+.pw-list li.done .pw-text { opacity: .5; text-decoration: line-through; }
+.pw-list li.done .pw-tick { background: currentColor; }
 .pw-link { padding: 4px 0 0; border: 0; background: none; font: inherit; font-size: 13px; color: inherit; opacity: .6; text-shadow: inherit; }
 .pw-link:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
 .pw-form { display: grid; gap: 7px; }
@@ -2048,6 +2041,77 @@ body.light .pw-form input { color-scheme: light; }
 @media (hover: hover) { .pw:hover .pw-x { opacity: .65; } .pw .pw-x:hover { opacity: 1; } }
 body.zen .pw:not(:hover, :focus-within) { opacity: .35; }
 body.pw-has-focus #goal { visibility: hidden; }
+
+/* quotes: the text keeps its own style and size, the widget only places it */
+.pw[data-w="quote"] { width: auto; zoom: 1; }
+.pw[data-w="quote"] .pw-face { padding: 0; text-shadow: none; }
+.pw .quote { position: static; cursor: inherit; }
+.pw[data-w="quote"] .pw-x { top: -10px; right: -26px; }
+body.zen .pw[data-w="quote"] { opacity: 1 !important; }
+.pw-quote { font-weight: 600; font-size: 17px; line-height: 1.2; opacity: .65; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+/* note, habits, where you left off */
+.pw-pre { margin-top: 4px; font-size: 14.5px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.pw-note { display: block; width: calc(100% + 12px); margin: 2px -6px -4px; padding: 3px 6px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 14.5px; line-height: 1.4; text-shadow: inherit; resize: none; cursor: text; user-select: text; -webkit-user-select: text; scrollbar-width: thin; }
+.pw-note::placeholder { color: inherit; opacity: .45; }
+.pw-note:focus { outline: none; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.pw-list small.pw-run { font-variant-numeric: tabular-nums; }
+.pw-del { flex-shrink: 0; align-self: center; width: 18px; height: 18px; display: none; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: .6; }
+.pw-del svg { width: 12px; height: 12px; }
+.pw-del:hover { opacity: 1; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.pw-list li:hover .pw-del, .pw-del:focus-visible { display: grid; }
+.pw-list li:hover .pw-run { display: none; }
+.pw .pw-form { margin-top: 6px; }
+/* goals, subjects, session switch */
+.pw-line { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.pw-line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-line small { font-size: 12.5px; opacity: .65; font-variant-numeric: tabular-nums; }
+.pw-goal { margin-top: 7px; }
+.pw-goal .pw-bar { margin: 5px 0 0; }
+.pw-split { display: flex; gap: 2px; height: 6px; margin: 9px 0 7px; }
+.pw-split i { flex: 1 1 0; min-width: 3px; border-radius: 3px; }
+.pw-subj { padding: 2.5px 0; }
+.pw-dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; }
+.pw-seg, .pw-styles { display: flex; gap: 2px; }
+.pw-seg button, .pw-styles button { padding: 1px 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 12px; line-height: 18px; opacity: .5; text-shadow: inherit; }
+.pw-styles button { width: 22px; height: 20px; padding: 0; display: grid; place-items: center; }
+.pw-styles svg { width: 14px; height: 14px; }
+.pw-seg button:hover, .pw-styles button:hover { opacity: .85; }
+.pw-seg button[aria-pressed="true"], .pw-styles button[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.pw:hover .pw-seg, .pw:hover .pw-styles, .pw:focus-within .pw-seg, .pw:focus-within .pw-styles { margin-right: 20px; }
+.pw-chips { display: flex; gap: 6px; margin: 8px 0 6px; }
+.pw-chips button { flex: 1; height: 34px; padding: 0; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); background: none; color: inherit; font: inherit; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; text-shadow: inherit; transition: background .15s, border-color .15s; }
+.pw-chips button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.pw-chips button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+/* graphs */
+.pw-plot { position: relative; margin-top: 9px; }
+.pw-plot span { display: block; }
+.pw-plot em { font-style: normal; font-size: 11px; line-height: 1; text-align: center; opacity: .5; }
+.pw-plot .now em { opacity: 1; font-weight: 600; }
+.pw-bars, .pw-rings { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.pw-bars span, .pw-rings span { display: grid; gap: 6px; }
+.pw-bars b { display: flex; align-items: flex-end; height: 62px; }
+.pw-bars i { flex: 1; border-radius: 4px 4px 1px 1px; background: color-mix(in srgb, var(--text) 32%, transparent); transition: background .15s; }
+.pw-bars .now i { background: var(--accent); }
+.pw-bars span:hover i { background: color-mix(in srgb, var(--accent) 65%, var(--text)); }
+.pw-rings { padding: 6px 0 2px; }
+.pw-rings b { display: block; }
+.pw-rings svg { display: block; width: 100%; transform: rotate(-90deg); }
+.pw-rings circle { fill: none; stroke-width: 3; stroke: color-mix(in srgb, var(--text) 16%, transparent); }
+.pw-rings circle.v { stroke: var(--accent); stroke-linecap: round; }
+.pw-heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
+.pw-heat span { height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.pw-heat [data-l="1"] { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.pw-heat [data-l="2"] { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.pw-heat [data-l="3"] { background: color-mix(in srgb, var(--accent) 78%, transparent); }
+.pw-heat [data-l="4"] { background: var(--accent); }
+.pw-heat [data-l="x"] { visibility: hidden; }
+.pw-heat span:hover { outline: 1.5px solid currentColor; outline-offset: 1px; }
+.pw-svg, .pw-svg svg { display: block; width: 100%; overflow: visible; }
+.pw-svg .l { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pw-svg .a { fill: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pw-svg circle { fill: var(--accent); }
+.pw-hits { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); }
+.pw-plot + .pw-sub { margin-top: 8px; font-variant-numeric: tabular-nums; }
 
 /* dragging one: soft outlines show where it can go */
 .pw.held { z-index: 13; cursor: grabbing; scale: 1.03; opacity: 1 !important; background: color-mix(in srgb, var(--text) 9%, transparent); transition: opacity .15s, scale .15s; }
@@ -2071,15 +2135,23 @@ body.pw-drag .pw-tray { translate: -50% calc(100% + 40px); }
 .pw-tray-head { display: flex; align-items: center; gap: 10px; padding: 0 2px 10px 4px; font-size: 13px; }
 .pw-tray-head b { font-size: 14.5px; font-weight: 600; }
 .pw-tray-head span { opacity: .6; flex: 1; }
+.pw-fewer { padding: 3px 9px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13px; opacity: .7; }
+.pw-fewer:hover { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.pw-more { flex: 0 0 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-size: 13px; opacity: .75; transition: background .15s, opacity .15s; }
+.pw-more:hover { opacity: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.pw-more svg { width: 18px; height: 18px; }
+.pw-tray.all .pw-cards { display: grid; grid-template-columns: repeat(auto-fill, 218px); justify-content: center; width: min(902px, calc(100vw - 50px)); max-height: calc(100vh - 150px); overflow: hidden auto; touch-action: pan-y; }
+.pw-tray.all .pw-card { touch-action: pan-y; }
 .pw-shut { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; opacity: .7; }
 .pw-shut:hover { opacity: 1; background: color-mix(in srgb, var(--text) 12%, transparent); }
 .pw-shut svg { width: 16px; height: 16px; }
-.pw-cards { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
+.pw-cards { display: flex; gap: 10px; overflow-x: auto; }
+.pw-cards::-webkit-scrollbar { height: 0; }
 .pw-card { flex: 0 0 218px; display: flex; flex-direction: column; justify-content: space-between; padding: 0; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--text) 4%, transparent); text-align: left; cursor: grab; touch-action: pan-x; user-select: none; -webkit-user-select: none; transition: background .15s, border-color .15s; }
 .pw-card:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .pw-card.on { cursor: pointer; }
 .pw-card.on .pw-face { opacity: .4; }
-.pw-card .pw-face { min-height: 122px; }
+.pw-card .pw-face { min-height: 122px; pointer-events: none; }
 .pw-card .pw-text { -webkit-line-clamp: 1; word-break: break-all; }
 .pw-name { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px 10px 14px; font-size: 13px; font-weight: 500; }
 .pw-name i { display: grid; opacity: .7; }
@@ -2097,9 +2169,10 @@ body.pw-stacked .center { flex: 1 0 auto; padding-bottom: 28px; }
 body.pw-stacked .pw-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 14px; width: min(760px, 100%); margin: 0 auto; padding: 0 14px calc(28px + env(safe-area-inset-bottom)); }
 body.pw-stacked.pw-tray-open .pw-stack { padding-bottom: 270px; }
 body.pw-stacked .pw { position: relative; width: auto; cursor: default; touch-action: auto; }
+body.pw-stacked .pw[data-w="quote"] { grid-column: 1 / -1; order: -1; justify-self: center; margin-bottom: 14px; }
+@media (hover: none) { .pw-x { opacity: .5; } }
 body.pw-stacked #goal { visibility: visible; }
 body.pw-stacked.pw-has-focus #goal { display: none; }
-body.pw-stacked .quote { position: relative; left: auto !important; top: auto !important; align-self: center; margin: 0 16px 26px; visibility: visible; cursor: default; touch-action: auto; }
 
 /* ---- Phones: just the timer. No quote, widgets, session dots, goal line or reminders ---- */
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {

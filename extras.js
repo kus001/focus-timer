@@ -161,9 +161,10 @@
     const all = (x.builtin ? builtIn() : []).concat(mine);
     return all.length ? all : builtIn();
   }
+  const changed = () => window.dispatchEvent(new Event("quote-changed"));
   function renderQuote() {
     box.hidden = !x.show;
-    if (!x.show) return;
+    if (!x.show) return changed();
     const list = pool();
     const [text, who] = list[((x.index % list.length) + list.length) % list.length];
     $("#quote-text").textContent = x.style === "condensed" ? `\u201C${text}\u201D` : text;
@@ -175,7 +176,7 @@
     box.style.setProperty("--q-width", x.width + "px");
     box.style.opacity = x.opacity / 100;
     box.style.textAlign = x.align;
-    placeQuote();
+    changed();
   }
   function nextQuote() {
     const n = pool().length;
@@ -188,7 +189,6 @@
     setTimeout(() => { renderQuote(); box.classList.remove("swap"); }, 250);
   }
 
-  // Position is stored as the card's center in % of the window, so it survives resizing.
   // shrink the box to the widest wrapped line so alignment hugs the text
   function shrinkToText() {
     box.style.width = "";
@@ -200,84 +200,33 @@
     const cs = getComputedStyle(box);
     box.style.width = Math.ceil(widest + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) + 1 + "px";
   }
-  // ---------- Smart placement ----------
-  // Everything the quote must not sit on, each with the element to frost while the quote is dragged over it
-  function quoteObstacles() {
-    const list = [], pad = 12;
-    const add = (el, extra = pad) => { if (!el || el.hidden || !el.offsetParent && getComputedStyle(el).position !== "fixed") return; const r = el.getBoundingClientRect(); if (r.width && r.height) list.push({ l: r.left - extra, t: r.top - extra, r: r.right + extra, b: r.bottom + extra, el }); };
-    const z = timerZone(); if (z) list.push({ ...z, el: document.querySelector(".center") });
-    for (const sel of ["#dock-btn", ".top-actions"]) add(document.querySelector(sel), 10); // not .top-left: a filter on it would pull the centered logo along
-    const brand = document.querySelector(".brand"); if (brand && getComputedStyle(brand).position !== "static") add(brand, 10);
-    if (document.body.classList.contains("dock-open") && innerWidth >= 600) document.querySelectorAll(".dock .widget").forEach((el) => add(el));
-    document.querySelectorAll("body > .pw:not(.nofit)").forEach((el) => add(el));
-    return list;
-  }
-  const hits = (l, t, w, h, obs) => obs.filter((o) => l < o.r && l + w > o.l && t < o.b && t + h > o.t);
-  // Try the quote at a few sizes (narrower first, then smaller text) and pick the spot that is
-  // clear of everything and closest to where it should be. Returns [left, top] or null.
-  let baseFont = 0;
-  function setFit(k, maxW) {
+  // Wrap the quote into the room it gets, with smaller text only when it's too tall
+  function fitQuote(maxW, maxH) {
     box.style.fontSize = "";
-    if (!baseFont || k === 1) baseFont = parseFloat(getComputedStyle(box).fontSize);
-    if (k < 1) box.style.fontSize = (baseFont * k).toFixed(2) + "px";
-    box.style.maxWidth = maxW + "px";
-    shrinkToText();
+    box.style.maxWidth = Math.min(maxW, x.width) + "px";
+    const base = parseFloat(getComputedStyle(box).fontSize);
+    for (const k of [1, .88, .76, .66]) {
+      box.style.fontSize = k < 1 ? (base * k).toFixed(2) + "px" : "";
+      shrinkToText();
+      if (box.offsetHeight <= maxH) break;
+    }
     return [box.offsetWidth, box.offsetHeight];
   }
-  function solve(cx, cy, maxW) {
-    const obs = quoteObstacles();
-    const cands = [];
-    for (const k of [1, .88, .76, .66]) for (const f of [1, .8, .64]) cands.push([k, Math.max(150, maxW * f)]);
-    let best = null;
-    for (const [k, mw] of cands) {
-      const [w, h] = setFit(k, mw);
-      const want = [Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)), Math.max(8, Math.min(innerHeight - h - 8, cy - h / 2))];
-      const spot = freeSpot(want[0], want[1], w, h, obs);
-      if (!spot) continue;
-      // distance from the wanted spot, plus a cost for every step of shrinking
-      const score = Math.hypot(spot[0] - want[0], spot[1] - want[1]) + (1 - k) * 900 + (1 - mw / maxW) * 260;
-      if (!best || score < best.score) best = { score, spot, k, mw };
-      if (score < 1) break; // fits right where it should, at full size
-    }
-    if (!best) { setFit(1, maxW); return null; }
-    setFit(best.k, best.mw);
-    return best.spot;
-  }
-  function placeQuote(fallback) {
-    const pinned = fallback ? null : x.pos;
-    box.style.maxWidth = ""; box.style.width = ""; box.style.fontSize = "";
-    const full = Math.min(parseFloat(box.style.getPropertyValue("--q-width")) || x.width, innerWidth - 32);
-    let cx, cy, maxW = full;
-    if (pinned) { cx = (pinned.x / 100) * innerWidth; cy = (pinned.y / 100) * innerHeight; }
-    else {
-      // default: beside the timer (left or right), vertically centered on the clock; under it when there's no room
-      const clock = document.querySelector("#clock").getBoundingClientRect();
-      const dock = document.querySelector("#dock");
-      const dockRight = dock && dock.classList.contains("open") && innerWidth > 999 ? dock.getBoundingClientRect().right : 0;
-      const gapR = innerWidth - clock.right, gapL = clock.left - dockRight;
-      const gap = x.side === "left" ? gapL : gapR;
-      if (gap >= 220) {
-        maxW = Math.min(full, gap - 48);
-        const [qw] = setFit(1, maxW), offset = Math.min(72, Math.max(32, gap * 0.12));
-        cx = x.side === "left" ? clock.left - offset - qw / 2 : clock.right + offset + qw / 2;
-        cy = clock.top + clock.height / 2;
-      } else {
-        const [, qh] = setFit(1, maxW);
-        const z = timerZone();
-        cx = clock.left + clock.width / 2; cy = (z ? z.b : clock.bottom + 120) + qh / 2 + 2;
-      }
-    }
-    let spot = solve(cx, cy, maxW);
-    if (!spot && pinned) return placeQuote(true); // nowhere near where it was dragged: use the default spot for now
-    // no room anywhere, even small (tiny or very short screens): hide it rather than cover anything
-    box.classList.toggle("nofit", !spot);
-    const [l, t] = spot || [cx - box.offsetWidth / 2, cy - box.offsetHeight / 2];
-    box.style.left = l + "px";
-    box.style.top = t + "px";
-  }
-  let drag = null;
-  // Invisible keep-out zone around the timer: the quote can't be dropped inside it.
-  // If it would overlap, it's pushed to the closest edge (left, right, above or below).
+  // The quote is a page widget: pagewidgets.js decides where it goes, this file what it says and how it looks
+  window.quoteBox = {
+    el: box,
+    get on() { return x.show; },
+    set(on) {
+      if (x.show === on) return;
+      const c = $("#q-show"); c.checked = on;
+      for (const ev of ["input", "change"]) c.dispatchEvent(new Event(ev, { bubbles: true }));
+    },
+    get side() { return x.side === "left" ? "l" : "r"; },
+    get oldSpot() { return x.pos; }, // where it was dragged to before it became a widget, in % of the window
+    fit: fitQuote,
+    tap() { if (x.every === "never") nextQuote(); },
+  };
+  // Room taken by the timer, with some air around it
   const ZONE_PAD = 24;
   function timerZone() {
     let z = null;
@@ -290,104 +239,9 @@
     }
     return z && { l: z.l - ZONE_PAD, t: z.t - ZONE_PAD, r: z.r + ZONE_PAD, b: z.b + ZONE_PAD };
   }
-  // Things a floating item (quote, music player) should not cover by default
-  function obstacles(skip) {
-    const list = [], z = timerZone(), pad = 12;
-    if (z) list.push(z);
-    const tb = document.querySelector(".topbar");
-    if (tb) list.push({ l: 0, t: 0, r: innerWidth, b: tb.getBoundingClientRect().bottom });
-    if (document.body.classList.contains("dock-open") && innerWidth >= 600)
-      document.querySelectorAll(".dock .widget").forEach((el) => { const r = el.getBoundingClientRect(); if (r.width && r.height) list.push({ l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad }); });
-    const mu = document.querySelector("#music");
-    if (skip !== "music" && mu && !mu.hidden) { const r = mu.getBoundingClientRect(); if (r.width) list.push({ l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad }); }
-    return list;
-  }
-  // nearest spot to (left, top) that is on screen and clear of every obstacle; null if there is none
-  function freeSpot(left, top, w, h, obs) {
-    const hit = (x, y) => obs.some((o) => x < o.r && x + w > o.l && y < o.b && y + h > o.t);
-    const inView = (x, y) => x >= 8 && y >= 8 && x + w <= innerWidth - 8 && y + h <= innerHeight - 8;
-    if (inView(left, top) && !hit(left, top)) return [left, top];
-    let best = null, bd = Infinity;
-    for (let y = 8; y + h <= innerHeight - 8; y += 10) for (let x = 8; x + w <= innerWidth - 8; x += 10) {
-      const d = Math.hypot(x - left, y - top);
-      if (d < bd && !hit(x, y)) { bd = d; best = [x, y]; }
-    }
-    return best;
-  }
-  window.layout = { timerZone: () => timerZone(), obstacles, freeSpot };
-  function overTimer(left, top, w, h) {
-    const z = timerZone();
-    return !!z && !(left + w <= z.l || left >= z.r || top + h <= z.t || top >= z.b);
-  }
-  function keepOut(left, top, w, h) {
-    const z = timerZone();
-    if (!z || left + w <= z.l || left >= z.r || top + h <= z.t || top >= z.b) return [left, top];
-    const fitsX = (x) => x >= 8 && x + w <= innerWidth - 8, fitsY = (y) => y >= 8 && y + h <= innerHeight - 8;
-    const options = [
-      [z.l - w, top], [z.r, top], [left, z.t - h], [left, z.b],
-    ].filter(([x, y]) => fitsX(x) && fitsY(y));
-    if (!options.length) return null; // window too small to keep them apart
-    options.sort((a, b) => Math.hypot(a[0] - left, a[1] - top) - Math.hypot(b[0] - left, b[1] - top));
-    return options[0];
-  }
-  // keep the default spot right when the dock opens/closes or the clock changes size
-  if (window.ResizeObserver) new ResizeObserver(() => { if (!drag) placeQuote(); }).observe(document.querySelector("#clock"));
-  document.querySelector("#dock-btn")?.addEventListener("click", () => setTimeout(() => { if (!drag) placeQuote(); }, 350));
-  // the clock font can finish loading after the first placement, widening the digits
-  document.fonts?.ready.then(() => { if (!x.pos && !drag) placeQuote(); });
-  addEventListener("load", () => { if (!x.pos && !drag) placeQuote(); });
-  // the clock slides over when the dock opens; follow it once layout transitions settle
-  document.addEventListener("transitionend", (e) => { if (!drag && e.target.contains?.(document.querySelector("#clock"))) placeQuote(); });
-  box.addEventListener("pointerdown", (e) => {
-    if (e.button > 0 || document.body.classList.contains("pw-stacked")) return; // stacked: it sits in the page and scrolls
-    e.preventDefault(); // stop the browser from starting a text selection or native drag
-    const r = box.getBoundingClientRect();
-    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, sx: e.clientX, sy: e.clientY, from: [r.left, r.top], obs: quoteObstacles() };
-    box.classList.remove("returning");
-    box.setPointerCapture(e.pointerId);
-  });
-  box.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
-    drag.moved = true;
-    box.classList.add("dragging");
-    const w = box.offsetWidth, h = box.offsetHeight;
-    const left = Math.max(8, Math.min(innerWidth - w - 8, e.clientX - drag.dx));
-    const top = Math.max(8, Math.min(innerHeight - h - 8, e.clientY - drag.dy));
-    box.style.left = left + "px"; box.style.top = top + "px";
-    // over the timer, the top buttons, the dock or the music player: that part frosts over and the quote stays crisp on top
-    const under = hits(left, top, w, h, drag.obs).map((o) => o.el).filter(Boolean);
-    document.body.classList.toggle("quote-over", under.some((el) => el.matches(".center")));
-    for (const el of drag.obs.map((o) => o.el)) if (el && !el.matches(".center")) el.classList.toggle("q-under", under.includes(el));
-  });
-  const endDrag = () => {
-    if (!drag) return;
-    const moved = drag.moved;
-    drag = null;
-    box.classList.remove("dragging");
-    document.body.classList.remove("quote-over");
-    document.querySelectorAll(".q-under").forEach((el) => el.classList.remove("q-under"));
-    if (moved) {
-      const w = box.offsetWidth, h = box.offsetHeight;
-      const l0 = parseFloat(box.style.left), t0 = parseFloat(box.style.top);
-      // remember where it was dropped; if that spot is taken, glide to the best free spot nearby (smaller if it has to be)
-      x.pos = { x: ((l0 + w / 2) / innerWidth) * 100, y: ((t0 + h / 2) / innerHeight) * 100 };
-      save();
-      if (hits(l0, t0, w, h, quoteObstacles()).length) {
-        box.classList.add("returning");
-        placeQuote();
-        setTimeout(() => box.classList.remove("returning"), 520);
-      }
-    } else if (x.every === "never") nextQuote();
-  };
-  box.addEventListener("pointerup", endDrag);
-  box.addEventListener("pointercancel", endDrag);
+  window.layout = { timerZone };
   box.addEventListener("dblclick", nextQuote);
   window.addEventListener("next-quote", () => { if (x.show) nextQuote(); });
-  addEventListener("resize", () => { if (!drag) placeQuote(); });
-  addEventListener("widgets-placed", () => { if (!drag) placeQuote(); });
-  addEventListener("live-clock", () => setTimeout(() => { if (!drag) placeQuote(); }, 60));
-  addEventListener("toggle-dock", () => setTimeout(() => { if (!drag) placeQuote(); }, 350));
 
   let timer = null;
   function schedule() {
@@ -429,9 +283,9 @@
       draw();
     } }
   $("#q-side").value = x.side;
-  $("#q-side").addEventListener("input", (e) => { x.side = e.target.value; x.pos = null; save(); renderQuote(); });
+  $("#q-side").addEventListener("input", (e) => { x.side = e.target.value; save(); window.dispatchEvent(new Event("quote-home")); });
   $("#q-next").onclick = nextQuote;
-  $("#q-reset").onclick = () => { x.pos = null; save(); placeQuote(); };
+  $("#q-reset").onclick = () => window.dispatchEvent(new Event("quote-home"));
 
   const ui = { "ui-brand": "brand", "ui-task": "task", "ui-dots": "dots", "ui-zen": "zen", "ui-opacity": "opacity" };
   for (const [id, key] of Object.entries(ui)) {
@@ -445,5 +299,4 @@
   { const n = pool().length; if (n > 1) { let i; do { i = Math.floor(Math.random() * n); } while (i === x.index % n); x.index = i; save(); } }
   renderQuote();
   schedule();
-  document.fonts?.ready.then(() => { if (!drag) placeQuote(); });
 })();

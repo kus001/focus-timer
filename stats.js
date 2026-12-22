@@ -716,6 +716,25 @@
   };
   // for the page widget: today's minutes, the goal in minutes and the streak
   window.focusToday = () => { const d = dayTotals(), t = ymd(new Date()); return { done: d[t] || 0, goal: Math.round(goalFor(t) * 60), streak: streaks(d).cur }; };
+  // what the other page widgets need from the session log
+  window.focusData = {
+    days: dayTotals,
+    weekStart: () => weekStartOf(),
+    goals: () => st.weekGoals.map((g) => ({ name: g.subject || "All focus", color: goalColor(g), ...goalProgress(g) })),
+    // minutes per subject since a time, most first; "" is time without a subject
+    subjects(from) {
+      const by = {};
+      for (const e of st.log) if (e.t >= from) { const k = SUBJ(e); by[k] = (by[k] || 0) + e.min; }
+      return Object.entries(by).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]).map(([name, mins]) => ({ name, mins }));
+    },
+    // the last session worth picking up: the newest with a note, or simply the newest
+    last() {
+      const e = [...st.log].reverse().find((s) => s.note) || st.log[st.log.length - 1];
+      if (!e) return null;
+      const todo = e.todo && window.todoStore.todos.find((t) => t.id === e.todo);
+      return { t: e.t, note: e.note || "", todo: todo && !todo.done ? todo.id : "", task: todo ? todo.text : window.subjects.parse(e.task || "").text, raw: e.task || "" };
+    },
+  };
   function renderGoal() {
     window.dispatchEvent(new Event("focus-stats"));
     const el = $("#goal");
