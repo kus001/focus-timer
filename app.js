@@ -1197,7 +1197,7 @@
     pill.style.setProperty("--sx", sx.toFixed(4));
     pill.style.setProperty("--sy", sy.toFixed(4));
     // hide the real labels under the crystal; the magnified copy inside it takes their place
-    const pad = document.body.dataset.shape === "ink" && document.body.classList.contains("light") ? 18 : 8; // how far the glass reaches past the label
+    const pad = document.body.dataset.shape === "ink" ? 18 : 8; // how far the glass reaches past the label
     const half = (w / 2 + pad) * sx - 1, L = center - half, R = center + half;
     modeBtns().forEach((btn) => {
       const l = L - btn.offsetLeft, r = R - btn.offsetLeft;
@@ -1214,10 +1214,10 @@
   function buildRefraction(done) {
     const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 30));
     const LENS = [["lens-refract", 48, 2], ["lens-refract-sq", 40, 4]];
-    const GLASS = [["glass", 33, 2.3, .045], ["glass-sq", 28, 4, .045], ["glass-dark", 26, 2, .052, true], ["glass-dark-sq", 24, 4, .052, true]];
+    const GLASS = [["glass", 33, 2.3, .045], ["glass-sq", 28, 4, .045]];
     const MENU = [["glass-menu", 17, 3.4, 166, 50, 8.5, 12], ["glass-tab", 17, 3.4, 82, 58, 5, 8]];
     const maps = {}, jobs = [
-      ...GLASS.map(([id, r, p, , dark]) => () => (maps[id] = glassMap(r, p, dark))),
+      ...GLASS.map(([id, r, p]) => () => (maps[id] = glassMap(r, p))),
       ...LENS.map(([id, r, p]) => () => (maps[id] = refractionMap(r, p))),
       ...MENU.map(([id, r, p, w, h, f, deep]) => () => (maps[id] = menuMap(r, p, w, h, f, deep))),
     ];
@@ -1237,7 +1237,6 @@
     // the glass while you drag: red, green and blue bend by slightly different amounts, so color only
     // shows where something actually crosses the rim
     // (kept to the rim by the map's blue channel, so the middle stays pixel-sharp)
-    // dark has its own map: tighter at the ends, with a wider color split
     GLASS.map(([id, , , c0]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
       <feImage href="${maps[id]}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
       ${[[0.36 - c0, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [0.36, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [0.36 + c0, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([k, m, c]) =>
@@ -1273,7 +1272,7 @@
   // Where each point of the drag glass looks. The middle looks straight through. Just inside the rim it looks
   // slightly outward, so the bar's own edge shows up inside the glass; right at the rim it folds back inward,
   // which smears and mirrors whatever is close to it.
-  function glassMap(r, pw, dark) {
+  function glassMap(r, pw) {
     const w = 116, h = 66, S = 3, W = w * S, H = h * S; // the glass at its usual size
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const ctx = cv.getContext("2d"), img = ctx.createImageData(W, H), d = img.data;
@@ -1290,15 +1289,8 @@
         + (1 - side) * 6 * Math.pow(Math.max(0, 1 - dist / 7), 1.4);                 // top and bottom: a slim fold
       const lip = (1 - side) * (dist < 20 ? 4 * Math.pow(Math.sin(Math.PI * dist / 20), 2) : 0); // the bar's edge, seen inside
       const m = (lip - fold) / 17;
-      let mx = (nx / nl) * m, my = (ny / nl) * m;
-      // dark: letters stretch into the ends; just inside the top and bottom it looks outward,
-      // so the bar's edge shows up inside the glass
-      if (dark) {
-        const out = (1 - side) * (dist < 22 ? 5 * Math.pow(Math.sin(Math.PI * dist / 22), 2) : 0);
-        mx = ((nx / nl) * out - Math.sign(nx) * side * 6.8 * Math.pow(Math.max(0, 1 - dist / 11), 1.35)) / 17;
-        my = (ny / nl) * out / 17;
-      }
-      out3(mx, my, 255 * Math.max(0, Math.min(1, ((dark ? 21 - side * 9 : 18) - dist) / 3)));
+      const mx = (nx / nl) * m, my = (ny / nl) * m;
+      out3(mx, my, 255 * Math.max(0, Math.min(1, (18 - dist) / 3)));
     });
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();

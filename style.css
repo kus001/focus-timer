@@ -1864,25 +1864,19 @@ a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items
 /* ---- Drag glass: a clear lens. Nothing in the middle but a bigger label; what crosses the rim bends and splits into color ---- */
 .mode-pill .bend, .mode-pill .edge { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; pointer-events: none; opacity: 0; }
 body .modes.jelly:not(.ink-land, .fit-land) .mode-pill { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 10px 24px -14px rgba(0,0,0,.45) !important; }
-body.light .modes.jelly:not(.ink-land, .fit-land) .mode-pill { background: none !important; border-radius: 33px; }
-body.light[data-shape="squircle"] .modes.jelly:not(.ink-land, .fit-land) .mode-pill { border-radius: 28px; }
-body.light[data-shape="ink"] .modes.jelly:not(.ink-land, .fit-land) .mode-pill { left: -18px; width: calc(var(--w, 0px) + 36px); }
-body.light[data-shape="ink"] .modes.jelly:not(.ink-land, .fit-land) .mode-pill .lens { left: calc(18px - var(--x, 0px)); }
-body.light[data-shape] .modes.jelly:not(.ink-land, .fit-land) .mode-pill :is(.fringe, .shine) { display: none !important; }
-body.light .modes.jelly:not(.ink-land, .fit-land) .mode-pill .lens { transform: scale(calc(1.1 / var(--sx, 1)), calc(1.1 / var(--sy, 1))); }
+body .modes.jelly:not(.ink-land, .fit-land) .mode-pill { background: none !important; border-radius: 33px; }
+body[data-shape="squircle"] .modes.jelly:not(.ink-land, .fit-land) .mode-pill { border-radius: 28px; }
+body[data-shape="ink"] .modes.jelly:not(.ink-land, .fit-land) .mode-pill { left: -18px; width: calc(var(--w, 0px) + 36px); }
+body[data-shape="ink"] .modes.jelly:not(.ink-land, .fit-land) .mode-pill .lens { left: calc(18px - var(--x, 0px)); }
+body[data-shape] .modes.jelly:not(.ink-land, .fit-land) .mode-pill :is(.fringe, .shine) { display: none !important; }
+body .modes.jelly:not(.ink-land, .fit-land) .mode-pill .lens { transform: scale(calc(1.1 / var(--sx, 1)), calc(1.1 / var(--sy, 1))); }
 .modes.refract.jelly:not(.ink-land, .fit-land) .mode-pill .bend { opacity: 1; -webkit-backdrop-filter: url(#glass); backdrop-filter: url(#glass); }
 body[data-shape="squircle"] .modes.refract.jelly:not(.ink-land, .fit-land) .mode-pill .bend { -webkit-backdrop-filter: url(#glass-sq); backdrop-filter: url(#glass-sq); }
 /* the outline: a hairline that catches more light on some sides than others */
-.mode-pill .edge { --e: 255,255,255; padding: 1px; background: conic-gradient(from 20deg, rgba(var(--e),.3), rgba(var(--e),.58) 25%, rgba(var(--e),.36) 45%, rgba(var(--e),.68) 62%, rgba(var(--e),.58) 80%, rgba(var(--e),.3));
+.mode-pill .edge { --e: 255,255,255; padding: 1px; background: conic-gradient(from 20deg, rgba(var(--e),.16), rgba(var(--e),.36) 25%, rgba(var(--e),.2) 45%, rgba(var(--e),.42) 62%, rgba(var(--e),.34) 80%, rgba(var(--e),.16));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; transition: opacity .2s ease; }
-body.light .mode-pill .edge { --e: 118,124,134; }
+body.light .mode-pill .edge { --e: 118,124,134; background: conic-gradient(from 20deg, rgba(var(--e),.3), rgba(var(--e),.58) 25%, rgba(var(--e),.36) 45%, rgba(var(--e),.68) 62%, rgba(var(--e),.58) 80%, rgba(var(--e),.3)); }
 .modes.jelly:not(.ink-land, .fit-land) .mode-pill .edge { opacity: 1; }
-/* Dark mode: the dim colored ring and the faint accent tint, with the same bending and color split at the rim */
-body:not(.light) .modes.refract.jelly:not(.ink-land, .fit-land) .mode-pill .bend { -webkit-backdrop-filter: url(#glass-dark); backdrop-filter: url(#glass-dark); }
-body:not(.light)[data-shape="squircle"] .modes.refract.jelly:not(.ink-land, .fit-land) .mode-pill .bend { -webkit-backdrop-filter: url(#glass-dark-sq); backdrop-filter: url(#glass-dark-sq); }
-body:not(.light) .mode-pill .edge { background: rgba(255,255,255,.16); }
-/* plain blending here: a screen blend would cut the glass off from the page behind it */
-body:not(.light) .modes.jelly:not(.ink-land, .fit-land) .mode-pill :is(.fringe, .shine) { mix-blend-mode: normal; }
 
 /* ---- Settings layout: title and detail switch on one line, tabs with icons, clearly separated groups ---- */
 .panel-head { gap: 12px; padding: 14px 16px 8px 20px; }
