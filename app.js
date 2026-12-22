@@ -1638,6 +1638,8 @@
     $("#skip-btn").classList.toggle("locked", lock);
     $("#lap-btn").hidden = !(timer.mode === "focus" && (isRunning() || currentRemaining() < state.durations.focus * 60));
     $("#modes").classList.toggle("locked", lock);
+    const strict = !!state.behavior.strict; // hides the widgets, see pagewidgets.js
+    if (document.body.classList.contains("strict") !== strict) { document.body.classList.toggle("strict", strict); window.dispatchEvent(new Event("strict-changed")); }
     const zenOn = localStorage.getItem("focus-timer:zen") !== "off";
     document.body.classList.toggle("zen", zenOn && isRunning() && !$("#panel").classList.contains("open"));
   }

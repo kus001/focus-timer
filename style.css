@@ -477,7 +477,6 @@ body.light .ctrl.primary.running { background: rgba(0,0,0,.06); border-color: rg
 .quote-mono { font-family: "JetBrains Mono", monospace; font-size: calc(var(--q-size) * .88); padding: 6px 10px; }
 body.light .quote-plain, body.light .quote-serif { text-shadow: none; }
 body.light .quote-card { background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.06); }
-body.zen .quote { opacity: .35 !important; }
 
 /* ---------- Interface options ---------- */
 body.no-brand .brand { display: none; }
@@ -2039,7 +2038,8 @@ body.light .pw-form input { color-scheme: light; }
 .pw-x:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
 .pw-x:focus-visible { opacity: 1; }
 @media (hover: hover) { .pw:hover .pw-x { opacity: .65; } .pw .pw-x:hover { opacity: 1; } }
-body.zen .pw:not(:hover, :focus-within) { opacity: .35; }
+/* strict mode: just the timer, until it is switched off again */
+body.strict .pw, body.strict .pw-stack, body.strict .quote { display: none !important; }
 body.pw-has-focus #goal { visibility: hidden; }
 
 /* quotes: the text keeps its own style and size, the widget only places it */
@@ -2047,7 +2047,6 @@ body.pw-has-focus #goal { visibility: hidden; }
 .pw[data-w="quote"] .pw-face { padding: 0; text-shadow: none; }
 .pw .quote { position: static; cursor: inherit; }
 .pw[data-w="quote"] .pw-x { top: -10px; right: -26px; }
-body.zen .pw[data-w="quote"] { opacity: 1 !important; }
 .pw-quote { font-weight: 600; font-size: 17px; line-height: 1.2; opacity: .65; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 /* note, habits, where you left off */
 .pw-pre { margin-top: 4px; font-size: 14.5px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }

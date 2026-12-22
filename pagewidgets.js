@@ -41,6 +41,7 @@
   const editing = new Set(); // countdowns whose name and date are being typed
   let addingHabit = false;
   let drag = null;
+  const strict = () => body.classList.contains("strict");
   const phone = matchMedia("(max-width: 600px), (max-height: 500px) and (pointer: coarse)"); // same as "Phones: just the timer" in style.css
 
   // ---------- Pieces the widgets share ----------
@@ -433,7 +434,7 @@
 
   function layout(glide) {
     if (drag?.moved) return;
-    if (phone.matches) { body.classList.remove("pw-stacked", "pw-has-focus"); return; }
+    if (phone.matches || strict()) { body.classList.remove("pw-stacked", "pw-has-focus"); return; }
     const ids = Object.keys(st.on), z = window.layout.timerZone();
     if (!z) return;
     const stacked = ids.some((id) => kindOf(id) !== "quote") && isStacked(z);
@@ -659,6 +660,7 @@
   }
   function openTray(on = !tray.classList.contains("open")) {
     if (on && phone.matches) return;
+    if (on && strict()) return void window.toast?.("Strict mode hides your widgets. Turn it off to see them.");
     if (on) showAll = false;
     tray.classList.toggle("open", on); tray.inert = !on;
     body.classList.toggle("pw-tray-open", on);
@@ -684,6 +686,7 @@
   document.addEventListener("transitionend", (e) => { if (e.target === $(".center") && e.propertyName.startsWith("padding")) layout(true); });
   for (const ev of ["todos-changed", "focus-stats", "session-note", "durations-changed"]) addEventListener(ev, refresh);
   addEventListener("overlay-change", () => { if (!body.classList.contains("overlay-open")) refresh(); });
+  addEventListener("strict-changed", () => { if (strict()) openTray(false); refresh(); });
   addEventListener("quote-changed", syncQuote);
   addEventListener("quote-home", () => syncQuote(true));
   let day = ymd(new Date());
