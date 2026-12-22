@@ -2,9 +2,9 @@
 // In small windows there is no room beside the timer, so they stack under it instead. Phones show only the timer.
 (() => {
   const KEY = "focus-timer:page-widgets:v1";
-  const WIDTH = 232, GAP = 8, MAX_ROWS = 5;
+  const WIDTH = 232, GAP = 28, GAP_MIN = 6, MAX_ROWS = 5;
   // Columns, left to right: l and r along the window's edges, m and n right beside the timer (wide windows only)
-  const SPOTS = ["m2", "n2", "m1", "n1", "m3", "n3", "l2", "r2", "l1", "r1", "l3", "r3"]; // order a tapped widget tries them in
+  const SPOTS = ["m2", "n2", "l1", "r1", "l3", "r3", "l2", "r2", "m1", "n1", "m3", "n3"]; // order a tapped widget tries them in: spread out first
   const MAX = 6, NEXT = { l: "m", m: "l", n: "r", r: "n" }, sideOf = (spot) => ("lm".includes(spot[0]) ? "l" : "r"), beside = (side) => (side === "l" ? "m2" : "n2");
   const root = document.documentElement, body = document.body;
   const $ = (s, el = document) => el.querySelector(s);
@@ -28,6 +28,11 @@
   if (st.count) { st.data.countdown = st.count; delete st.count; }
   if (!st.near) { st.near = 1; if (/[lr]2/.test(st.on.quote)) st.on.quote = beside(st.on.quote[0]); } // the quote has always sat beside the clock there
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+  if (st.near < 2) { // v137 packed everything against the timer: spread it out once
+    st.near = 2; const used = Object.values(st.on);
+    for (const [id, s] of Object.entries(st.on)) { const to = NEXT[s[0]] + s[1]; if (/[mn][13]/.test(s) && !used.includes(to)) st.on[id] = to; }
+    save();
+  }
   const kindOf = (id) => id.split("-")[0];
   const dataOf = (id) => (st.data[id] = st.data[id] || {});
 
@@ -122,7 +127,6 @@
     },
     habits: {
       name: "Daily habits",
-      count: (data) => (data.items || []).length,
       face(box, { id, data, rows, preview }) {
         const sample = preview && !data.items?.length;
         const items = sample ? [{ id: "a", text: "Gym" }, { id: "b", text: "Read 10 pages" }, { id: "c", text: "Sleep by 11" }] : data.items || [];
@@ -156,7 +160,7 @@
           i.onblur = () => { take(); addingHabit = false; setTimeout(() => { redraw(id); renderTray(); }, 0); };
           i.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); i.onblur = null; addingHabit = false; redraw(id); } };
           box.append(f);
-        } else if (items.length < MAX_ROWS) box.append(btn("pw-link", "Add a habit", () => { addingHabit = true; redraw(id); $("input", els[id]).focus(); }));
+        } else if (items.length < MAX_ROWS) box.append(btn("pw-link" + (items.length ? " pw-quiet" : ""), "Add a habit", () => { addingHabit = true; redraw(id); $("input", els[id]).focus(); }));
       },
     },
     goals: {
@@ -172,6 +176,7 @@
           top.append(node("span", "", g.name), node("small", "", g.mins >= g.target ? "Done" : `${fmtMins(g.mins)} of ${fmtMins(g.target)}`));
           r.append(top, bar(g.pct, g.color)); box.append(r);
         }
+        if (list.length > rows) box.append(more(list.length - rows, (e) => { e.stopPropagation(); openStats(); }));
       },
     },
     subjects: {
@@ -180,7 +185,7 @@
         const week = data.range === "week", now = new Date();
         let list = window.focusData.subjects((week ? window.focusData.weekStart() : addDays(now, 0)).getTime());
         if (preview && !list.length) list = [{ name: "math", mins: 80 }, { name: "english", mins: 45 }, { name: "chem", mins: 25 }];
-        const h = header(box, "By subject");
+        const h = header(box, "Subjects", node("small", "pw-when", week ? "this week" : "today"));
         const seg = node("span", "pw-seg");
         for (const [v, label] of [["day", "Today"], ["week", "Week"]]) {
           const b = btn("", label, () => { data.range = v; save(); redraw(id); renderTray(); }); b.setAttribute("aria-pressed", (v === "week") === week); seg.append(b);
@@ -351,11 +356,13 @@
       rows.forEach((r, i) => { out[side + r] = { x, y: lo + rowH * (i + .5) - 62 * zoom(), w, end: lo + rowH * (i + 1), lo, hi: lo + area }; }); // tops line up across the two columns
       if (rows.length < 3) out[side + 2] = { ...out[side + 1], y: lo + area / 2, quoteOnly: true };
     };
-    if (left + w <= z.l) column("l", left);
-    if (right >= z.r) column("r", right);
-    const gap = 16 * zoom(), near = z.l - gap - w, far = z.r + gap;
-    if (near >= left + w + gap) column("m", near);
-    if (far + w + gap <= right) column("n", far);
+    // room for two columns on a side: one a little away from the timer, one further out. Otherwise one, never too far off
+    const k = zoom(), air = 52 * k, wide = 110 * k, near = z.l - air - w, far = z.r + air;
+    const two = near >= left + w + air, twoR = far + w + air <= right;
+    if (left + w <= z.l) column("l", Math.max(left, two ? near - wide - w : z.l - 180 * k - w));
+    if (right >= z.r) column("r", Math.min(right, twoR ? far + w + wide : z.r + 180 * k));
+    if (two) column("m", near);
+    if (twoR) column("n", far);
     return out;
   }
   const usable = (free, id, k) => free[k] && (!free[k].quoteOnly || kindOf(id) === "quote");
@@ -401,18 +408,25 @@
     const height = (id) => els[id].offsetHeight * zoomOf(id);
     const lists = ids.filter((id) => KINDS[kindOf(id)].count && !typingIn(els[id]));
     const show = (id, n) => { if (n && n !== rowsOf[id]) render(id, n); };
-    for (const id of lists) show(id, Math.min(MAX_ROWS, Math.max(1, KINDS[kindOf(id)].count(dataOf(id)))));
+    const most = ids.length > 2 ? 3 : MAX_ROWS; // three in a column: keep each one short
+    for (const id of lists) show(id, Math.min(most, Math.max(1, KINDS[kindOf(id)].count(dataOf(id)))));
     const quote = ids.find((id) => kindOf(id) === "quote"), rest = ids.filter((id) => id !== quote);
-    const used = () => rest.reduce((a, id) => a + height(id) + GAP * k, 0) + (quote ? 90 : 0);
-    while (used() > room) { const long = lists.filter((id) => rowsOf[id] > 2).sort((a, b) => rowsOf[b] - rowsOf[a])[0]; if (!long) break; show(long, rowsOf[long] - 1); }
+    // tight column: close the gaps a little, then shorten lists, then close the gaps all the way
+    let gap = GAP * k;
+    const used = () => rest.reduce((a, id) => a + height(id) + gap, 0) + (quote ? 90 : 0) - (quote ? 0 : gap);
+    while (used() > room) {
+      if (gap > 14 * k) { gap -= 2 * k; continue; }
+      const long = lists.filter((id) => rowsOf[id] > 2).sort((a, b) => rowsOf[b] - rowsOf[a])[0];
+      if (long) show(long, rowsOf[long] - 1); else if (gap > GAP_MIN * k) gap -= 2 * k; else break;
+    }
     const items = ids.map((id) => {
       const s = free[at[id]];
       return id === quote ? { id, ...quoteAt(at[id], s, free, room - used() + 90) } : { id, x: s.x, y: Math.min(s.y, Math.max(s.lo, s.end - height(id))), h: height(id) };
     });
-    let total = items.reduce((a, i) => a + i.h + GAP * k, -GAP * k);
-    while (total > room && items.length > 1) { const out = items.pop(); els[out.id].classList.add("nofit"); total -= out.h + GAP * k; }
-    items.forEach((it, i) => { it.y = Math.max(it.y, i ? items[i - 1].y + items[i - 1].h + GAP * k : lo); });
-    for (let i = items.length - 1, floor = hi; i >= 0; i--) { items[i].y = Math.min(items[i].y, floor - items[i].h); floor = items[i].y - GAP * k; }
+    let total = items.reduce((a, i) => a + i.h + gap, -gap);
+    while (total > room && items.length > 1) { const out = items.pop(); els[out.id].classList.add("nofit"); total -= out.h + gap; }
+    items.forEach((it, i) => { it.y = Math.max(it.y, i ? items[i - 1].y + items[i - 1].h + gap : lo); });
+    for (let i = items.length - 1, floor = hi; i >= 0; i--) { items[i].y = Math.min(items[i].y, floor - items[i].h); floor = items[i].y - gap; }
     for (const it of items) put(it.id, it);
   }
   function put(id, p) { const el = els[id], k = zoomOf(id); el.style.left = p.x / k + "px"; el.style.top = p.y / k + "px"; }
@@ -463,7 +477,7 @@
   };
   // a second countdown or graph gets an id of its own
   const newId = (kind) => (st.on[kind] && KINDS[kind].multi ? `${kind}-${uid()}` : kind);
-  const freeSpot = (id, prefer = []) => { const free = spots(window.layout.timerZone()), taken = [...Object.values(st.on), ...Object.values(assign(free))], open = [...prefer, ...SPOTS].filter((k) => !taken.includes(k)); return open.find((k) => usable(free, id, k)) || open[0]; };
+  const freeSpot = (id, prefer = []) => { const free = spots(window.layout.timerZone()), taken = [...Object.values(st.on), ...Object.values(assign(free))], open = [...prefer, ...(free.m2 || free.n2 ? [] : ["l2", "r2"]), ...SPOTS].filter((k) => !taken.includes(k)); return open.find((k) => usable(free, id, k)) || open[0]; };
 
   function add(kind) {
     if (isFull()) return;

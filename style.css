@@ -2065,7 +2065,7 @@ body.zen .pw[data-w="quote"] { opacity: 1 !important; }
 .pw-line { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .pw-line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pw-line small { font-size: 12.5px; opacity: .65; font-variant-numeric: tabular-nums; }
-.pw-goal { margin-top: 7px; }
+.pw-goal { margin-top: 10px; }
 .pw-goal .pw-bar { margin: 5px 0 0; }
 .pw-split { display: flex; gap: 2px; height: 6px; margin: 9px 0 7px; }
 .pw-split i { flex: 1 1 0; min-width: 3px; border-radius: 3px; }
@@ -2077,7 +2077,14 @@ body.zen .pw[data-w="quote"] { opacity: 1 !important; }
 .pw-styles svg { width: 14px; height: 14px; }
 .pw-seg button:hover, .pw-styles button:hover { opacity: .85; }
 .pw-seg button[aria-pressed="true"], .pw-styles button[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--text) 12%, transparent); }
-.pw:hover .pw-seg, .pw:hover .pw-styles, .pw:focus-within .pw-seg, .pw:focus-within .pw-styles { margin-right: 20px; }
+/* controls stay out of sight until you point at the widget, and the title row makes room for the x */
+.pw .pw-seg, .pw .pw-styles, .pw .pw-quiet { opacity: 0; transition: opacity .15s; }
+.pw:hover .pw-seg, .pw:hover .pw-styles, .pw:focus-within .pw-seg, .pw:focus-within .pw-styles { opacity: 1; }
+.pw:hover .pw-quiet, .pw:focus-within .pw-quiet { opacity: .6; }
+.pw .pw-seg { display: none; }
+.pw:hover .pw-seg, .pw:focus-within .pw-seg { display: flex; }
+.pw:hover .pw-when, .pw:focus-within .pw-when, .pw-card .pw-when { display: none; }
+.pw:hover .pw-h, .pw:focus-within .pw-h { padding-right: 22px; }
 .pw-chips { display: flex; gap: 6px; margin: 8px 0 6px; }
 .pw-chips button { flex: 1; height: 34px; padding: 0; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); background: none; color: inherit; font: inherit; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; text-shadow: inherit; transition: background .15s, border-color .15s; }
 .pw-chips button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
@@ -2170,7 +2177,7 @@ body.pw-stacked .pw-stack { display: grid; grid-template-columns: repeat(auto-fi
 body.pw-stacked.pw-tray-open .pw-stack { padding-bottom: 270px; }
 body.pw-stacked .pw { position: relative; width: auto; cursor: default; touch-action: auto; }
 body.pw-stacked .pw[data-w="quote"] { grid-column: 1 / -1; order: -1; justify-self: center; margin-bottom: 14px; }
-@media (hover: none) { .pw-x { opacity: .5; } }
+@media (hover: none) { .pw .pw-seg { display: flex; } .pw .pw-when { display: none; } .pw-x { opacity: .5; } .pw .pw-h { padding-right: 22px; } .pw .pw-seg, .pw .pw-styles { opacity: 1; } .pw .pw-quiet { opacity: .6; } }
 body.pw-stacked #goal { visibility: visible; }
 body.pw-stacked.pw-has-focus #goal { display: none; }
 
