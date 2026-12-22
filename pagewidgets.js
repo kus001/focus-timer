@@ -692,7 +692,7 @@
     }
     slide(before);
   }
-  function stopDrag() {
+  function stopDrag(stillDown) {
     removeEventListener("pointermove", moveDrag);
     removeEventListener("pointerup", endDrag);
     removeEventListener("pointercancel", cancelDrag);
@@ -707,7 +707,8 @@
     // the click that follows a drag must not open or tick anything
     const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
     addEventListener("click", eat, { capture: true, once: true });
-    setTimeout(() => removeEventListener("click", eat, true), 0);
+    const done = () => setTimeout(() => removeEventListener("click", eat, true), 0);
+    if (stillDown) addEventListener("pointerup", done, { capture: true, once: true }); else done(); // after Esc that click only comes when the button is let go
     return d;
   }
   function endDrag() {
@@ -732,8 +733,8 @@
     if (d.fromTray) { delete els[d.id]; delete shown[d.id]; if (d.id.includes("-")) delete st.data[d.id]; discard(d.id, d.el); if (d.id === "quote") window.quoteBox.set(false); }
     layout(true);
   }
-  function cancelDrag() { const d = stopDrag(); if (d) putBack(d); }
-  function escDrag(e) { if (e.key === "Escape") { e.stopPropagation(); cancelDrag(); } }
+  function cancelDrag(e) { const d = stopDrag(e?.type === "keydown"); if (d) putBack(d); }
+  function escDrag(e) { if (e.key === "Escape") { e.stopPropagation(); cancelDrag(e); } }
 
   // ---------- Tray ----------
   const tray = node("section", "pw-tray"), cards = node("div", "pw-cards"), opener = $("#widgets-btn");
