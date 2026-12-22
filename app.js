@@ -661,8 +661,18 @@
     const g = motion.g.getContext("2d");
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w, h);
     g.globalCompositeOperation = motion.light ? "multiply" : "screen";
+    // each color field's gradient only depends on its color and size, so it's made once and reused
+    const fkey = look.blobs.join() + w + "x" + W + "x" + H;
+    if (motion.fkey !== fkey) {
+      motion.fkey = fkey;
+      motion.fields = look.blobs.map((c, i) => {
+        const R = (LIVE_SPOTS[i][2] * vm / 2) * Math.SQRT2 * f, gr = g.createRadialGradient(0, 0, 0, 0, 0, R);
+        gr.addColorStop(0, rgbaOf(c, 1)); gr.addColorStop(.3, rgbaOf(c, .6)); gr.addColorStop(.52, rgbaOf(c, .18)); gr.addColorStop(.7, rgbaOf(c, 0)); gr.addColorStop(1, rgbaOf(c, 0));
+        return { R, gr };
+      });
+    }
     look.blobs.forEach((c, i) => {
-      const [dur, k0, k1, k2] = BLOB_KF[i], [px, py, ps] = LIVE_SPOTS[i];
+      const [dur, k0, k1, k2] = BLOB_KF[i], [px, py] = LIVE_SPOTS[i], { R, gr } = motion.fields[i];
       let k = k0;
       if (!motion.reduce) {
         const u = pingPong(sec, dur * sp);
@@ -672,10 +682,7 @@
       // spot inside the rotating field (150% of the screen, centered), then rotated around the screen's center
       const lx = -0.25 * W + (px / 100) * 1.5 * W + k[0] * vm - W / 2, ly = -0.25 * H + (py / 100) * 1.5 * H + k[1] * vm - H / 2;
       const x = W / 2 + lx * cs - ly * sn, y = H / 2 + lx * sn + ly * cs;
-      const R = (ps * vm / 2) * Math.SQRT2 * f;
       g.setTransform(1, 0, 0, 1, 0, 0); g.translate(x * f, y * f); g.rotate(rot); g.scale(k[2], k[3]);
-      const gr = g.createRadialGradient(0, 0, 0, 0, 0, R);
-      gr.addColorStop(0, rgbaOf(c, 1)); gr.addColorStop(.3, rgbaOf(c, .6)); gr.addColorStop(.52, rgbaOf(c, .18)); gr.addColorStop(.7, rgbaOf(c, 0)); gr.addColorStop(1, rgbaOf(c, 0));
       g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R * .7, 0, Math.PI * 2); g.fill();
     });
     const ctx = cv.getContext("2d");
@@ -687,8 +694,16 @@
     const el = $("#bg-live");
     if (!el.classList.contains("on") || motion.reduce) return;
     // 15 redraws a second; 6 while the window isn't focused (it's moving very slowly, you won't see the difference)
-    if (now - (motion.lastBlob || 0) >= 1000 / (motion.away ? 6 : 15) - 4 && !document.body.classList.contains("overlay-open")) { motion.lastBlob = now; drawLive(); }
-    motion.blobTimer = requestAnimationFrame(blobFrame);
+    const gap = 1000 / (motion.away ? 6 : 15) - 4;
+    if (document.body.classList.contains("overlay-open")) return nextBlob(100); // covered by a sheet: just look again soon
+    if (now - (motion.lastBlob || 0) < gap) return nextBlob(0);
+    motion.lastBlob = now; drawLive();
+    nextBlob(gap - 16);
+  }
+  // Rest between redraws, then line up with the screen's refresh again for the exact frame
+  function nextBlob(wait) {
+    if (wait <= 0) { motion.blobTimer = requestAnimationFrame(blobFrame); return; }
+    motion.blobWait = setTimeout(() => { motion.blobWait = 0; nextBlob(0); }, wait);
   }
   function zoomFrame() {
     motion.zoomTimer = 0;
@@ -700,12 +715,12 @@
     motion.zoomTimer = setTimeout(zoomFrame, 250);
   }
   function startMotion() {
-    if (!motion.blobTimer) { motion.lastBlob = 0; motion.blobTimer = requestAnimationFrame(blobFrame); }
+    if (!motion.blobTimer && !motion.blobWait) { motion.lastBlob = 0; motion.blobTimer = requestAnimationFrame(blobFrame); }
     if (!motion.zoomTimer) zoomFrame();
   }
   // window hidden or minimized: everything stops (a muted video background pauses too); unfocused: the background eases off
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { clearTimeout(motion.zoomTimer); motion.zoomTimer = 0; cancelAnimationFrame(motion.blobTimer); motion.blobTimer = 0; }
+    if (document.hidden) { clearTimeout(motion.zoomTimer); motion.zoomTimer = 0; cancelAnimationFrame(motion.blobTimer); clearTimeout(motion.blobWait); motion.blobTimer = motion.blobWait = 0; }
     else startMotion();
     if (ytPlayer && ytPlayer.pauseVideo && state.bg.type === "youtube" && state.bg.muted) { try { document.hidden ? ytPlayer.pauseVideo() : ytPlayer.playVideo(); } catch {} }
   });
@@ -861,6 +876,27 @@
     renderClock();
   }
 
+  // The timer ticks 4 times a second but the screen rarely changes, and every change makes the browser lay out
+  // and redraw the glass around it: only touch the page when there's something new to show.
+  function setHTML(el, html) { if (el.shownHTML !== html) { el.shownHTML = html; el.innerHTML = html; } }
+  function setTitle(v) { if (document.title !== v) document.title = v; }
+  // Slow progress (bar, ring, hand) moves by a fraction of a pixel per tick. `len` gives the length of its whole path
+  // in screen pixels: when a tick moves less than `min` pixels, it waits until they add up and is then set directly.
+  // Faster moves and jumps (reset, switching modes) glide with their CSS transition.
+  function setProgress(el, frac, len, min, apply) {
+    const last = el.shownFrac, seen = el.seenFrac; el.seenFrac = frac;
+    if (last === frac) return;
+    const L = last == null ? 0 : len(), now = performance.now(), slow = L > 0 && Math.abs(frac - seen) * L < min;
+    if (slow) {
+      if (now < el.glideEnd) return; // let a jump finish gliding first
+      if (Math.abs(frac - last) * L < min && frac > 0 && frac < 1) return;
+    } else el.glideEnd = now + 900;
+    el.shownFrac = frac;
+    el.style.transition = slow ? "none" : "";
+    apply(frac);
+  }
+  const screenPx = (el) => el.getBoundingClientRect().width * (window.devicePixelRatio || 1);
+
   function renderClock() {
     if (builtStyle !== state.clock.style || builtLive !== !!state.clock.live) return buildClock();
     const total = state.durations[timer.mode] * 60;
@@ -877,18 +913,21 @@
       cardsInto(t, text, "");
     } else if (st === "words") {
       const mins = Math.ceil(left / 60);
-      t.innerHTML = left <= 60 && left > 0
+      setHTML(t, left <= 60 && left > 0
         ? `<b>${words(Math.ceil(left))}</b> second${Math.ceil(left) === 1 ? "" : "s"} left`
-        : `<b>${words(mins)}</b> minute${mins === 1 ? "" : "s"} left`;
+        : `<b>${words(mins)}</b> minute${mins === 1 ? "" : "s"} left`);
     } else {
-      t.textContent = text;
+      setHTML(t, text);
     }
     if (held || state.clock.live) { /* the live clock draws its own ring and hands */ }
-    else if (st === "ring") $(".prog", c).style.strokeDashoffset = 282.74 * (1 - frac);
+    else if (st === "ring") { const el = $(".prog", c); setProgress(el, frac, () => screenPx(el.ownerSVGElement) * .9 * Math.PI, .25, (f) => (el.style.strokeDashoffset = 282.74 * (1 - f))); }
     if (st === "analog" && !state.clock.live && !held) {
-      $(".wedge", c).style.background = `conic-gradient(var(--accent) ${frac * 360}deg, transparent 0)`;
-      $(".wedge", c).style.opacity = .55;
-      $(".hand", c).style.transform = `rotate(${frac * 360}deg)`;
+      const hand = $(".hand", c), wedge = $(".wedge", c);
+      setProgress(hand, frac, () => screenPx($(".dial", c)) * Math.PI, .25, (f) => {
+        wedge.style.background = `conic-gradient(var(--accent) ${f * 360}deg, transparent 0)`;
+        wedge.style.opacity = .55;
+        hand.style.transform = `rotate(${f * 360}deg)`;
+      });
     }
     const pb = $("#pbar");
     if (pb && pb.classList.contains("pbar-steps")) {
@@ -901,10 +940,10 @@
       }
     }
     const fill = $("#pbar i");
-    if (fill && !held) fill.style.width = (state.clock.bar.direction === "drain" ? frac : 1 - frac) * 100 + "%";
+    if (fill && !held) setProgress(fill, state.clock.bar.direction === "drain" ? frac : 1 - frac, () => screenPx(pb), 1, (f) => (fill.style.width = f * 100 + "%"));
 
     const label = { focus: "Focus", short: "Short break", long: "Long break" }[timer.mode];
-    document.title = state.clock.live && !isRunning() ? `${liveParts().text} · ${tzLabel()}` : state.behavior.title ? `${fmt(left)} · ${label}` : "Focus timer";
+    setTitle(state.clock.live && !isRunning() ? `${liveParts().text} · ${tzLabel()}` : state.behavior.title ? `${fmt(left)} · ${label}` : "Focus timer");
     if (!held) renderLiveBar(left, label);
     drawFavicon(frac, isRunning());
     // heads-up a minute before the end
@@ -919,8 +958,10 @@
   const TZ_POPULAR = ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "America/Toronto", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Africa/Lagos", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland", "UTC"];
   const formatters = {};
   const formatter = (locale, opts) => (formatters[locale + JSON.stringify(opts)] ??= new Intl.DateTimeFormat(locale, opts));
-  const localTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const validTz = (z) => { try { new Intl.DateTimeFormat(undefined, { timeZone: z }); return true; } catch { return false; } };
+  let tzHere = "", tzAsked = 0; // looked up again once a minute, in case the computer changes time zone
+  const localTz = () => { if (!tzHere || Date.now() - tzAsked > 60000) { tzHere = Intl.DateTimeFormat().resolvedOptions().timeZone; tzAsked = Date.now(); } return tzHere; };
+  const tzOk = {};
+  const validTz = (z) => { if (!(z in tzOk)) { try { new Intl.DateTimeFormat(undefined, { timeZone: z }); tzOk[z] = true; } catch { tzOk[z] = false; } } return tzOk[z]; };
   const tzOf = () => (state.clock.tz && validTz(state.clock.tz) ? state.clock.tz : localTz());
   const cityOf = (z) => (z === "UTC" ? "UTC" : z.split("/").pop().replace(/_/g, " "));
   const tzLabel = () => (state.clock.tz ? cityOf(state.clock.tz) : "Local time");
@@ -945,15 +986,13 @@
     if (st === "card") cardsInto(t, L.text, amp);
     else if (st === "words") {
       const hw = words(L.h24 ? L.H : L.h);
-      t.innerHTML = (L.M === 0 ? `<b>${hw}</b> o'clock` : `<b>${hw}</b> ${L.M < 10 ? "oh " : ""}${words(L.M)}`) + (L.h24 ? "" : ` <span class="ampm">${L.ap.toLowerCase()}</span>`);
+      setHTML(t, (L.M === 0 ? `<b>${hw}</b> o'clock` : `<b>${hw}</b> ${L.M < 10 ? "oh " : ""}${words(L.M)}`) + (L.h24 ? "" : ` <span class="ampm">${L.ap.toLowerCase()}</span>`));
     } else if (st === "analog") {
-      t.textContent = L.text + (L.h24 ? "" : " " + L.ap);
+      setHTML(t, L.text + (L.h24 ? "" : " " + L.ap));
       const hh = $(".lh-h", c), mm = $(".lh-m", c), ss = $(".lh-s", c);
       if (hh) { hh.style.transform = `rotate(${(L.H % 12) * 30 + L.M * .5}deg)`; mm.style.transform = `rotate(${L.M * 6 + L.S * .1}deg)`; ss.style.transform = `rotate(${L.S * 6}deg)`; ss.hidden = !state.clock.seconds; }
     } else {
-      t.innerHTML = "";
-      t.append(L.text);
-      if (amp) t.insertAdjacentHTML("beforeend", amp);
+      setHTML(t, L.text + amp);
     }
     if (st === "ring") $(".prog", c).style.strokeDashoffset = 282.74 * (1 - (L.M * 60 + L.S) / 3600); // ring fills over the hour
   }
@@ -970,8 +1009,9 @@
     }
     bar.hidden = false;
     const z = tzOf();
-    $(".lb-zone", bar).textContent = `${tzLabel()} · ${offsetOf(z)}`;
-    $(".lb-timer", bar).textContent = isRunning() ? `${label} · ${fmt(left)} left` : "Back to timer";
+    const say = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+    say($(".lb-zone", bar), `${tzLabel()} · ${offsetOf(z)}`);
+    say($(".lb-timer", bar), isRunning() ? `${label} · ${fmt(left)} left` : "Back to timer");
   }
   let liveTick = null;
   function setLiveClock(on) {
@@ -1170,22 +1210,36 @@
 
   // Displacement map for a glass bubble: the middle is clear and gently magnified,
   // toward the rim the background is pulled inward and bent, like looking through a lens.
-  function buildRefraction() {
+  // The maps take a while to draw, so each one waits for its own idle moment instead of freezing the page together.
+  function buildRefraction(done) {
+    const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 30));
+    const LENS = [["lens-refract", 48, 2], ["lens-refract-sq", 40, 4]];
+    const GLASS = [["glass", 33, 2.3, .045], ["glass-sq", 28, 4, .045], ["glass-dark", 26, 2, .052, true], ["glass-dark-sq", 24, 4, .052, true]];
+    const MENU = [["glass-menu", 17, 3.4, 166, 50, 8.5, 12], ["glass-tab", 17, 3.4, 82, 58, 5, 8]];
+    const maps = {}, jobs = [
+      ...GLASS.map(([id, r, p, , dark]) => () => (maps[id] = glassMap(r, p, dark))),
+      ...LENS.map(([id, r, p]) => () => (maps[id] = refractionMap(r, p))),
+      ...MENU.map(([id, r, p, w, h, f, deep]) => () => (maps[id] = menuMap(r, p, w, h, f, deep))),
+    ];
+    const next = () => { jobs.shift()(); if (jobs.length) later(next); else { addFilters(maps, LENS, GLASS, MENU); done(); } };
+    next();
+  }
+  function addFilters(maps, LENS, GLASS, MENU) {
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.setAttribute("aria-hidden", "true");
     svg.style.position = "absolute";
     // pill lens (round ends) and squircle lens (smooth, squarer corners): same glass, different outline
-    svg.innerHTML = [["lens-refract", 48, 2], ["lens-refract-sq", 40, 4]].map(([id, r, p]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-      <feImage href="${refractionMap(r, p)}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
+    svg.innerHTML = LENS.map(([id]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage href="${maps[id]}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
       <feDisplacementMap in="SourceGraphic" in2="map" scale="0.32" xChannelSelector="R" yChannelSelector="G"/>
     </filter>`).join("") +
     // the glass while you drag: red, green and blue bend by slightly different amounts, so color only
     // shows where something actually crosses the rim
     // (kept to the rim by the map's blue channel, so the middle stays pixel-sharp)
     // dark has its own map: tighter at the ends, with a wider color split
-    [["glass", 33, 2.3, .045], ["glass-sq", 28, 4, .045], ["glass-dark", 26, 2, .052, true], ["glass-dark-sq", 24, 4, .052, true]].map(([id, r, p, c0, dark]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-      <feImage href="${glassMap(r, p, dark)}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
+    GLASS.map(([id, , , c0]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage href="${maps[id]}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
       ${[[0.36 - c0, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [0.36, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [0.36 + c0, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([k, m, c]) =>
         `<feDisplacementMap in="SourceGraphic" in2="map" scale="${k}" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix values="${m}  0 0 0 1 0" result="${c}"/>`).join("")}
       <feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b" mode="screen"/><feGaussianBlur stdDeviation="0.0045" result="bent"/>
@@ -1194,8 +1248,8 @@
     </filter>`).join("") +
     // the settings menu: bends a white copy of the labels on a clear background (the panel is see-through,
     // so there's nothing solid behind it to bend). In light mode the last step turns white into ink.
-    [["glass-menu", 17, 3.4, 166, 50, 8.5, 12], ["glass-tab", 17, 3.4, 82, 58, 5, 8]].map(([id, r, p, w, h, f, deep]) => {
-      const map = menuMap(r, p, w, h, f, deep), k = 34 / w;
+    MENU.map(([id, , , w]) => {
+      const map = maps[id], k = 34 / w;
       return ["", "-light"].map((v) => `<filter id="${id}${v}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
       <feImage href="${map}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
       ${[[.92, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [1, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [1.08, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([m, c, n]) =>
@@ -1208,6 +1262,14 @@
     }).join("");
     document.body.appendChild(svg);
   }
+  // The glass is the same on all four sides: work out the top left quarter and mirror it into the others
+  function eachQuarter(d, W, H, at) {
+    const put = (i, j, mx, my, rim) => { const o = (j * W + i) * 4; d[o] = 128 + mx * 127; d[o + 1] = 128 + my * 127; d[o + 2] = rim; d[o + 3] = 255; };
+    for (let j = 0; j < H / 2; j++) for (let i = 0; i < W / 2; i++) at(i, j, (mx, my, rim) => {
+      const I = W - 1 - i, J = H - 1 - j;
+      put(i, j, mx, my, rim); put(I, j, -mx, my, rim); put(i, J, mx, -my, rim); put(I, J, -mx, -my, rim);
+    });
+  }
   // Where each point of the drag glass looks. The middle looks straight through. Just inside the rim it looks
   // slightly outward, so the bar's own edge shows up inside the glass; right at the rim it folds back inward,
   // which smears and mirrors whatever is close to it.
@@ -1219,14 +1281,15 @@
       const qx = Math.abs(x - w / 2) - (w / 2 - r), qy = Math.abs(y - h / 2) - (h / 2 - r);
       return Math.pow(Math.pow(Math.max(qx, 0), pw) + Math.pow(Math.max(qy, 0), pw), 1 / pw) + Math.min(Math.max(qx, qy), 0) - r;
     };
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    eachQuarter(d, W, H, (i, j, out3) => {
       const x = (i + .5) / S, y = (j + .5) / S, dist = Math.max(0, -sdf(x, y));
+      if (dist >= 22) return out3(0, 0, 0); // the middle looks straight through
       const nx = sdf(x + .5, y) - sdf(x - .5, y), ny = sdf(x, y + .5) - sdf(x, y - .5), nl = Math.hypot(nx, ny) || 1;
       const side = (nx / nl) ** 6;   // 1 at the left and right ends, 0 along the top and bottom
       const fold = side * 12.5 * Math.pow(Math.max(0, 1 - dist / 13), 1.35)          // ends: letters stretch into the rim
         + (1 - side) * 6 * Math.pow(Math.max(0, 1 - dist / 7), 1.4);                 // top and bottom: a slim fold
       const lip = (1 - side) * (dist < 20 ? 4 * Math.pow(Math.sin(Math.PI * dist / 20), 2) : 0); // the bar's edge, seen inside
-      const m = (lip - fold) / 17, o = (j * W + i) * 4;
+      const m = (lip - fold) / 17;
       let mx = (nx / nl) * m, my = (ny / nl) * m;
       // dark: letters stretch into the ends; just inside the top and bottom it looks outward,
       // so the bar's edge shows up inside the glass
@@ -1235,9 +1298,8 @@
         mx = ((nx / nl) * out - Math.sign(nx) * side * 6.8 * Math.pow(Math.max(0, 1 - dist / 11), 1.35)) / 17;
         my = (ny / nl) * out / 17;
       }
-      d[o] = 128 + mx * 127; d[o + 1] = 128 + my * 127;
-      d[o + 2] = 255 * Math.max(0, Math.min(1, ((dark ? 21 - side * 9 : 18) - dist) / 3)); d[o + 3] = 255;
-    }
+      out3(mx, my, 255 * Math.max(0, Math.min(1, ((dark ? 21 - side * 9 : 18) - dist) / 3)));
+    });
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
   }
@@ -1249,13 +1311,13 @@
       const qx = Math.abs(x - w / 2) - (w / 2 - r), qy = Math.abs(y - h / 2) - (h / 2 - r);
       return Math.pow(Math.pow(Math.max(qx, 0), pw) + Math.pow(Math.max(qy, 0), pw), 1 / pw) + Math.min(Math.max(qx, qy), 0) - r;
     };
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const x = (i + .5) / S, y = (j + .5) / S, dist = Math.max(0, -sdf(x, y)), o = (j * W + i) * 4;
+    eachQuarter(d, W, H, (i, j, out3) => {
+      const x = (i + .5) / S, y = (j + .5) / S, dist = Math.max(0, -sdf(x, y));
+      if (dist >= deep + 1) return out3(0, 0, 0);
       const nx = sdf(x + .5, y) - sdf(x - .5, y), ny = sdf(x, y + .5) - sdf(x, y - .5), nl = Math.hypot(nx, ny) || 1;
       const m = -f * Math.pow(Math.max(0, 1 - dist / deep), 1.3) / 17;
-      d[o] = 128 + (nx / nl) * m * 127; d[o + 1] = 128 + (ny / nl) * m * 127;
-      d[o + 2] = 255 * Math.max(0, Math.min(1, (deep + 1 - dist) / 3)); d[o + 3] = 255;
-    }
+      out3((nx / nl) * m, (ny / nl) * m, 255 * Math.max(0, Math.min(1, (deep + 1 - dist) / 3)));
+    });
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
   }
@@ -1374,7 +1436,7 @@
 
   function bindPillDrag() {
     const nav = navEl();
-    if (canRefract) { (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => { buildRefraction(); nav.classList.add("refract"); }, { timeout: 2500 }); }
+    if (canRefract) { (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => buildRefraction(() => nav.classList.add("refract")), { timeout: 2500 }); }
     $("#lens").innerHTML = modeBtns().map((b) => `<span>${b.textContent}</span>`).join("");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // spring state (all in px inside the bar)

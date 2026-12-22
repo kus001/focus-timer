@@ -257,16 +257,17 @@
   $("#cal-next").onclick = () => { const d = monthDate(); setMonth(new Date(d.getFullYear(), d.getMonth() + 1, 1)); };
   $("#cal-today").onclick = () => { w.selected = todayStr(); setMonth(new Date()); };
 
+  const monthName = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }), dayLetter = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
   function renderCalendar() {
     const first = monthDate();
-    $("#cal-title").textContent = first.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    $("#cal-title").textContent = monthName.format(first);
     const grid = $("#cal-grid");
     grid.innerHTML = "";
     // weekday headers, starting Sunday
     const base = new Date(2023, 0, 1); // a Sunday
     for (let i = 0; i < 7; i++) {
       const h = document.createElement("div"); h.className = "dow";
-      h.textContent = new Date(base.getFullYear(), 0, 1 + i).toLocaleDateString(undefined, { weekday: "narrow" });
+      h.textContent = dayLetter.format(new Date(base.getFullYear(), 0, 1 + i));
       grid.appendChild(h);
     }
     const start = new Date(first); start.setDate(1 - first.getDay());
