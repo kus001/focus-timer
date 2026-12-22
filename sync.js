@@ -34,25 +34,27 @@
   const same = (s) => String(s || "").trim().toLowerCase();
 
   // Everything here as records, plus which parts could be read. A part that is missing or damaged is skipped,
-  // never taken as "all deleted".
-  function collect() {
-    const recs = new Map(), parts = new Set(), add = (id, v) => { if (!stale(id)) recs.set(id, tidy(v)); };
-    const s = store.read(S), w = store.read(W), p = store.read(P), x = store.read(X), l = store.read(L);
-    if (Array.isArray(s?.log)) { parts.add("s"); for (const e of s.log.slice(-LOG_MAX)) if (isObj(e) && e.t > 0) add("s:" + e.t, e); }
-    if (Array.isArray(s?.weekGoals)) { parts.add("g"); for (const g of s.weekGoals) if (isObj(g) && g.id) add("g:" + g.id, g); }
-    if (isObj(s?.dayGoals)) for (const [d, h] of Object.entries(s.dayGoals)) add("n:" + d, { h: h || "none" });
-    if (s) {
+  // never taken as "all deleted". Each saved key is only taken apart again when its text changed.
+  const TAKE = {
+    [S](s, add, parts) {
+      if (Array.isArray(s?.log)) { parts.add("s"); for (const e of s.log.slice(-LOG_MAX)) if (isObj(e) && e.t > 0) add("s:" + e.t, e); }
+      if (Array.isArray(s?.weekGoals)) { parts.add("g"); for (const g of s.weekGoals) if (isObj(g) && g.id) add("g:" + g.id, g); }
+      if (isObj(s?.dayGoals)) for (const [d, h] of Object.entries(s.dayGoals)) add("n:" + d, { h: h || "none" });
+      if (!s) return {};
       if (s.goal != null) add("x:goal", { h: s.goal || "none", hide: s.goalShow === false });
       if (s.goalHit) add("x:hit", { d: s.goalHit });
       if (isObj(s.weekGoalHit)) for (const k of Object.keys(s.weekGoalHit)) add("k:" + k, { y: 1 });
-    }
-    if (Array.isArray(w?.todos)) {
+      return { full: (s.log?.length || 0) >= LOG_MAX, first: s.log?.[0]?.t || 0 };
+    },
+    [W](w, add, parts) {
+      if (!Array.isArray(w?.todos)) return;
       parts.add("t");
       const list = w.todos.filter((t) => isObj(t) && t.id);
       for (const t of list) add("t:" + t.id, t);
       if (list.length) add("x:order", { ids: list.map((t) => t.id) });
-    }
-    if (isObj(p?.data)) {
+    },
+    [P](p, add, parts) {
+      if (!isObj(p?.data)) return;
       const { note, countdown, habits } = p.data;
       if (note?.text != null) add("x:note", { text: note.text });
       if (countdown?.date) add("x:countdown", { name: countdown.name, date: countdown.date });
@@ -60,41 +62,57 @@
         parts.add("h"); add("x:habits", { ids: habits.items.map((h) => h.id) });
         for (const h of habits.items) add("h:" + h.id, h);
       }
-      for (const [d, ids] of Object.entries(habits?.done || {})) for (const id of Array.isArray(ids) ? ids : []) { parts.add("d"); add(`d:${d}|${id}`, { y: 1 }); }
+      for (const [d, ids] of Object.entries(habits?.done || {})) for (const id of Array.isArray(ids) ? ids : []) add(`d:${d}|${id}`, { y: 1 });
       if (habits?.done) parts.add("d");
+    },
+    [X](x, add) { if (x?.custom != null) add("x:quotes", { text: x.custom }); },
+    [L](l, add, parts, raw) { if (Array.isArray(l)) { parts.add("l"); for (const e of l) if (isObj(e) && e.id) raw("l:" + e.id, sorted(e)); } }, // a theme keeps its zeros: they mean something
+  };
+  const took = {}; // key -> what it held last time, already taken apart
+  function collect() {
+    const recs = new Map(), hashes = new Map(), parts = new Set(); let info = {};
+    for (const k in TAKE) {
+      const raw = localStorage.getItem(k), day = ymd(Date.now()); // some records expire with the date
+      if (took[k]?.raw !== raw || took[k].day !== day) {
+        const c = (took[k] = { raw, day, recs: [], parts: new Set() }), set = (id, v) => { if (!stale(id)) c.recs.push([id, v, hash(v)]); };
+        c.info = TAKE[k](store.read(k), (id, v) => set(id, tidy(v)), c.parts, set);
+      }
+      for (const [id, v, h] of took[k].recs) { recs.set(id, v); hashes.set(id, h); }
+      for (const x of took[k].parts) parts.add(x);
+      info = { ...info, ...took[k].info };
     }
-    if (x?.custom != null) add("x:quotes", { text: x.custom });
-    if (Array.isArray(l)) { parts.add("l"); for (const e of l) if (isObj(e) && e.id) recs.set("l:" + e.id, sorted(e)); } // a theme keeps its zeros: they mean something
-    return { recs, parts, full: (s?.log?.length || 0) >= LOG_MAX, first: s?.log?.[0]?.t || 0 };
+    return { recs, hashes, parts, ...info };
   }
 
   // Dates whatever changed here since the last look. Runs right after each change, so an edit made offline keeps its real time.
   function stamp(cfg, now = collect()) {
-    if (!cfg.seen) return now;
+    if (!cfg.seen) return false;
+    let any = false;
     const t = (cfg.clock = Math.max(Date.now(), cfg.clock + 1)), seen = cfg.seen;
-    for (const [id, v] of now.recs) { const h = hash(v); if (seen[id]?.[1] !== h) seen[id] = [t, h]; }
+    for (const id of now.recs.keys()) { const h = now.hashes.get(id); if (seen[id]?.[1] !== h) { seen[id] = [t, h]; any = true; } }
     for (const id in seen) {
       if (stale(id)) { delete seen[id]; continue; }
       if (seen[id].length < 2 || now.recs.has(id) || !now.parts.has(kind(id))) continue;
       if (kind(id) === "s" && now.full && +id.slice(2) < now.first) { delete seen[id]; continue; } // only the oldest sessions making room
-      seen[id] = [t];
+      seen[id] = [t]; any = true;
     }
-    return now;
+    return any;
   }
 
   // This device's records in the shared form: { id: [at, value] } or [at] for deleted
   const share = (cfg, now) => Object.fromEntries(Object.entries(cfg.seen).map(([id, e]) => [id, e.length < 2 ? e : [e[0], now.recs.get(id)]]).filter(([, e]) => e.length < 2 || e[1] !== undefined));
 
   // The newer one wins. Same time: deleted wins, then whichever reads later, so every device picks the same one.
-  function newer(a, b) {
+  function newer(a, b, id) {
     if (!a || !b) return a || b;
+    if (id === "x:hit" && a[1]?.d !== b[1]?.d) return a[1]?.d > b[1]?.d ? a : b; // the last day the goal was reached only moves forward
     if (a[0] !== b[0]) return a[0] > b[0] ? a : b;
     if (a.length < 2 || b.length < 2) return a.length < 2 ? a : b;
     return JSON.stringify(a[1]) >= JSON.stringify(b[1]) ? a : b;
   }
   function mergeRecs(a, b) {
     const out = {};
-    for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) out[id] = newer(a[id], b[id]);
+    for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) out[id] = newer(a[id], b[id], id);
     // old markers and the oldest sessions past the limit go
     const old = Date.now() - GONE_DAYS * 864e5;
     for (const id in out) if (stale(id) || (out[id].length < 2 && out[id][0] < old)) delete out[id];
@@ -146,8 +164,8 @@
   // Only parts that differ are written. The app's own "another tab saved this" code then picks them up.
   function apply(all, now) {
     const has = (id) => all[id]?.length > 1, val = (id) => all[id]?.[1], of = (k) => Object.keys(all).filter((id) => kind(id) === k && has(id));
-    const changed = (k) => { const a = of(k); return a.length !== [...now.recs.keys()].filter((id) => kind(id) === k).length || a.some((id) => !now.recs.has(id) || hash(val(id)) !== hash(now.recs.get(id))); };
-    const differs = (id) => has(id) && (!now.recs.has(id) || hash(val(id)) !== hash(now.recs.get(id)));
+    const changed = (k) => { const a = of(k); return a.length !== [...now.recs.keys()].filter((id) => kind(id) === k).length || a.some((id) => !now.recs.has(id) || hash(val(id)) !== now.hashes.get(id)); };
+    const differs = (id) => has(id) && (!now.recs.has(id) || hash(val(id)) !== now.hashes.get(id));
     const clone = (v) => structuredClone(v), out = {}, added = { s: 0, t: 0 };
     let less = {}; // days that went down, for the GitHub heatmap
     const part = (k, empty) => (out[k] ??= store.read(k) ?? empty);
@@ -183,7 +201,7 @@
     if (changed("g")) part(S, {}).weekGoals = of("g").sort().map((id) => clone(val(id)));
     for (const id of of("n")) if (differs(id)) (part(S, {}).dayGoals ??= {})[id.slice(2)] = +val(id).h || 0;
     if (differs("x:goal")) Object.assign(part(S, {}), { goal: +val("x:goal").h || 0, goalShow: !val("x:goal").hide });
-    if (differs("x:hit") && val("x:hit").d === ymd(Date.now())) part(S, {}).goalHit = val("x:hit").d;
+    if (differs("x:hit")) part(S, {}).goalHit = val("x:hit").d;
     for (const id of of("k")) if (differs(id)) (part(S, {}).weekGoalHit ??= {})[id.slice(2)] = true;
 
     const widget = (k) => { const p = part(P, {}); p.on ??= {}; p.data ??= {}; return (p.data[k] ??= {}); };
@@ -242,7 +260,7 @@
   const field = () => { const a = document.activeElement; return a?.matches?.("textarea, input:not([type=checkbox], [type=range], [type=radio])") && !a.closest("#panel, .task") ? a : null; };
   const busy = () => !document.hidden && (held || (field() && Date.now() - typed < 60000));
 
-  let running = false, again = false, timer = 0, message = "", bad = "", dirty = true, drift = 0;
+  let running = false, again = false, timer = 0, message = "", bad = "", dirty = true;
   const later = (ms) => { clearTimeout(timer); timer = setTimeout(sync, ms); };
   const locked = (fn) => (navigator.locks ? navigator.locks.request("focus-timer-sync", fn) : fn());
 
@@ -263,16 +281,20 @@
     } finally { running = false; render(); if (again) { again = false; if (bad !== "key") later(1000); } }
   }
 
+  // between frames, so a sync never makes the page stutter
+  const calm = () => new Promise((done) => (document.hidden || !window.requestIdleCallback ? done() : requestIdleCallback(done, { timeout: 400 })));
   async function round() {
     let gist = await findGist(load().gistId), created = false;
     if (!gist) { gist = await gh.api("/gists", { method: "POST", body: JSON.stringify({ ...pack({}), public: false }) }); created = true; }
     if (created) { const first = await findGist(""); if (first && first.id !== gist.id) gist = first; } // two devices starting at once settle on one
     const rawOf = (g) => g.files?.[FILE]?.raw_url || "";
     if (!dirty && load().seen && load().raw && load().raw === rawOf(gist)) return done(rawOf(gist));
-    dirty = false;
+    dirty = false; await calm();
     let theirs = await fileOf(gist), there = text(theirs); // there: what the gist holds right now
     for (let turn = 0; turn < 4; turn++) {
+      await calm();
       const all = settle(theirs, gist.id);
+      await calm();
       if (!all || text(all) === there) break;
       const read = gist.history?.[0]?.version;
       const res = await gh.api("/gists/" + gist.id, { method: "PATCH", body: JSON.stringify(pack(all)) });
@@ -304,12 +326,10 @@
     for (const [id, e] of Object.entries(all)) {
       if (e.length < 2) { if (!after.recs.has(id)) cfg.seen[id] = e; }
       else if (kind(id) === "m") { cfg.extra[id] = e[1].m; cfg.seen[id] = [e[0], hash(e[1])]; }
-      else if (after.recs.has(id)) cfg.seen[id] = [e[0], hash(e[1])];
+      else if (after.recs.has(id)) cfg.seen[id] = [e[0], after.hashes.get(id)]; // as it reads here, so only a real change counts as one
       else if (!after.parts.has(kind(id))) cfg.seen[id] = [e[0], hash(e[1])];
     }
     cfg.gistId = gistId; save(cfg);
-    // the app may tidy what it was handed (an order without the newest to-do, say): share that too, but never go round in circles
-    if ([...after.recs].some(([id, v]) => cfg.seen[id]?.[1] !== hash(v)) && drift++ < 3) again = dirty = true; else drift = 0;
     if (joining && (got.s || got.t)) window.toast?.(`Synced: added ${[got.s && `${got.s} session${got.s === 1 ? "" : "s"}`, got.t && `${got.t} to-do${got.t === 1 ? "" : "s"}`].filter(Boolean).join(" and ")}`);
     return all;
   }
@@ -317,13 +337,14 @@
 
   // ---------- When ----------
   const WATCH = new Set([S, W, P, X, L]);
-  let soon = 0;
+  let soon = 0, unsent = false;
   store.onSave = (k) => {
     if (writing || !WATCH.has(k)) return;
-    dirty = true; clearTimeout(soon); soon = setTimeout(() => {
+    unsent ||= dirty; dirty = true; // counts at once, in case the page is closed or synced before the look below
+    clearTimeout(soon); soon = setTimeout(() => {
+      const was = unsent; unsent = false;
       const cfg = load(); if (!cfg.seen) return; // off for now: still keep the dates right
-      const was = cfg.clock, before = JSON.stringify(cfg.seen); stamp(cfg);
-      if (JSON.stringify(cfg.seen) === before) { cfg.clock = was; return; } // a view setting, not something to share
+      if (!stamp(cfg)) { dirty = was; return; } // a view setting, not something to share
       save(cfg); if (bad !== "key") later(3000);
     }, 400);
   };
