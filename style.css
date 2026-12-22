@@ -2161,15 +2161,15 @@ body.light .pw-tools > span { background: rgba(255,255,255,.97); color: #1c1c1f;
 .pw-hits { position: absolute; inset: -6px 0 0; display: flex; }
 .pw-hits span { flex: 1; }
 
-/* dragging one: soft outlines show where it can go */
+/* dragging one: an outline shows where it lands */
 .pw.held { z-index: 13; cursor: grabbing; scale: 1.03; transition: opacity .15s, scale .15s; }
 .pw.held.going { opacity: .3 !important; scale: .9; }
 body.pw-drag .plan-nudge, body.pw-tray-open .plan-nudge { visibility: hidden; }
 body.pw-drag, body.pw-drag * { cursor: grabbing !important; }
 .pw-guides { position: fixed; inset: 0; z-index: 2; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s; }
 body.pw-drag .pw-guides { visibility: visible; opacity: 1; }
-.pw-guides i { position: absolute; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--text) 16%, transparent); transition: border-color .15s, background .15s; }
-.pw-guides i.on { border-color: color-mix(in srgb, var(--accent) 75%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.pw-guides i { position: absolute; box-sizing: border-box; visibility: hidden; border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); transition: left .22s, top .22s, width .22s, height .22s; }
+.pw-guides i.on { visibility: inherit; }
 .pw-bin { position: fixed; z-index: 12; left: 50%; bottom: 20px; translate: -50% 90px; padding: 14px 26px; border-radius: 16px; font-size: 14px; white-space: nowrap; pointer-events: none; visibility: hidden; transition: translate .28s cubic-bezier(.2,.8,.2,1), visibility .28s, border-color .15s; }
 body.pw-drag .pw-bin { translate: -50% 0; visibility: visible; }
 .pw-bin.over { border-color: var(--accent); }

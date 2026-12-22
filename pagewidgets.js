@@ -1,12 +1,9 @@
-// Widgets on the main page: up to three tiles, each small, medium or large, in spots around the timer they snap to.
+// Widgets on the main page: the quote right of the timer, everything else in one grid left of it, small, medium or large.
 // In small windows there is no room beside the timer, so they go under it instead. Phones show only the timer.
 (() => {
   const KEY = "focus-timer:page-widgets:v1";
   const MAX = 3, MAX_HABITS = 5;
   const SIZES = { s: [156, 156], m: [328, 156], l: [328, 328] }, SIZE_NAMES = { s: "Small", m: "Medium", l: "Large" };
-  // Columns, left to right: l and r along the window's edges, m and n beside the timer (wider windows only)
-  const SPOTS = ["m2", "n2", "l2", "r2", "l1", "r1", "l3", "r3", "m1", "n1", "m3", "n3"]; // order a tapped widget tries them in
-  const NEXT = { l: "m", m: "l", n: "r", r: "n" }, sideOf = (spot) => ("lm".includes(spot[0]) ? "l" : "r"), beside = (side) => (side === "l" ? "m2" : "n2");
   const root = document.documentElement, body = document.body;
   const $ = (s, el = document) => el.querySelector(s);
   const pad = (n) => String(n).padStart(2, "0");
@@ -24,11 +21,10 @@
 
   let st;
   try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { st = {}; }
-  // on: widget id -> spot, first one gets its way when space is tight. data: what a widget remembers, its size included.
+  // on: the widgets on the page, in grid order. data: what a widget remembers, its size included.
   // Kinds you can have several of use ids like "countdown-x1"
   st = { on: {}, data: {}, ...st };
   if (st.count) { st.data.countdown = st.count; delete st.count; }
-  if (!st.near) { st.near = 1; if (/[lr]2/.test(st.on.quote)) st.on.quote = beside(st.on.quote[0]); } // the quote has always sat beside the clock there
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
   const kindOf = (id) => id.split("-")[0];
   const dataOf = (id) => (st.data[id] = st.data[id] || {});
@@ -36,6 +32,7 @@
   const els = {};            // id -> element on the page
   const shown = {};          // id -> size it is drawn in now
   let placed = {};           // id -> where it is now
+  let keep = "";             // the one whose size was just picked: the others shrink first
   const editing = new Set(); // countdowns whose name and date are being typed
   let addingHabit = false;
   let drag = null;
@@ -380,76 +377,55 @@
   // What the window leaves around the timer
   function roomNow() {
     const k = zoom(), dock = dockRight();
-    return { k, z: window.layout.timerZone(), lo: $(".topbar").getBoundingClientRect().bottom + 4, hi: innerHeight - 24, left: Math.max(dock && dock + 18, edge()), right: innerWidth - edge(), air: 52 * k, gap: 16 * k };
+    return { k, z: window.layout.timerZone(), lo: $(".topbar").getBoundingClientRect().bottom + 4, hi: innerHeight - 24, left: Math.max(dock && dock + 18, edge()) };
   }
-  // The columns a tile this wide fits in, as x positions
-  function columns(w, r) {
-    const { z } = r, near = z.l - r.air - w, far = z.r + r.air, step = SIZES.s[0] * r.k + r.gap, out = {};
-    if (r.left + w <= z.l) out.l = r.left;
-    if (r.right - w >= z.r) out.r = r.right - w;
-    if (near >= r.left + step) out.m = near;
-    if (far + w <= r.right - step) out.n = far;
-    return out;
-  }
-  // Three rows to a column, fewer when a tall tile leaves no real difference between them
-  function rowsFor(h, r) {
-    const slack = r.hi - r.lo - h, y = (n) => Math.max(r.lo, Math.min(r.hi - h, r.lo + ((r.hi - r.lo) * (n - .5)) / 3 - h / 2));
-    return slack < 0 ? {} : Object.fromEntries((slack < 60 * r.k ? [2] : slack < 190 * r.k ? [1, 3] : [1, 2, 3]).map((n) => [n, y(n)]));
-  }
-  // Every spot a widget could take, as rectangles
-  function spotsOf(id, size, r) {
-    if (kindOf(id) === "quote") return quoteSpots(r);
-    const [w, h] = SIZES[size].map((n) => n * r.k), rows = rowsFor(h, r), out = {};
-    for (const [c, x] of Object.entries(columns(w, r))) for (const [n, y] of Object.entries(rows)) out[c + n] = { x, y, w, h, size };
-    return out;
-  }
-  // The quote wraps to its own width: level with the clock in the middle spot beside it, along the column's edge in the others
-  function quoteBeside(side, maxH) {
-    const c = $("#clock").getBoundingClientRect(), z = window.layout.timerZone(), dock = dockRight();
-    const gap = side === "l" ? c.left - dock : innerWidth - c.right;
-    if (gap < 220) return null;
-    const off = Math.min(72, Math.max(32, gap * .12)), room = side === "l" ? z.l - dock - 8 : innerWidth - 8 - z.r;
-    if (room < 150) return null;
-    const fit = [Math.min(gap - 48, room), maxH], [w, h] = window.quoteBox.fit(...fit);
-    return { x: side === "l" ? Math.max(dock + 8, Math.min(c.left - off - w, z.l - w)) : Math.min(innerWidth - 8 - w, Math.max(c.right + off, z.r)), y: c.top + c.height / 2 - h / 2, w, h, fit };
-  }
-  function quoteBelow() {
-    const c = $("#clock").getBoundingClientRect(), z = window.layout.timerZone(), fit = [innerWidth - 32, innerHeight - z.b - 10], [w, h] = window.quoteBox.fit(...fit);
-    return h <= fit[1] ? { x: c.left + c.width / 2 - w / 2, y: z.b + 2, w, h, fit } : null;
-  }
-  function quoteSpots(r) {
-    const W = 232 * r.k, cols = columns(W, r), out = {};
-    for (const [c, x] of Object.entries(cols)) {
-      const side = sideOf(c), inner = c === "m" || c === "n", split = side === "l" ? "m" in cols : "n" in cols;
-      const fit = [split ? W : side === "l" ? r.z.l - x : x + W - r.z.r, r.hi - r.lo], [w, h] = window.quoteBox.fit(...fit);
-      for (const [n, y] of Object.entries(rowsFor(h, r))) if (n !== "2" || (!inner && split)) out[c + n] = { x: (side === "l") !== inner ? x : x + W - w, y, w, h, fit };
+  // The grid left of the timer: two small squares wide, filled in order, every tile in the first gap it fits
+  function grid(ids, r) {
+    const { k, z } = r, [S] = SIZES.s, G = 16, step = S + G, cols = z.l - 12 * k - r.left >= (S + step) * k ? 2 : 1;
+    const list = z.l - r.left < S * k ? [] : [...ids], size = Object.fromEntries(list.map((id) => [id, cols === 1 ? "s" : sizeOf(id)]));
+    for (;;) {
+      const full = new Set(), at = {}, span = (id) => [size[id] === "s" ? 1 : 2, size[id] === "l" ? 2 : 1];
+      for (const id of list) for (let n = 0; !at[id]; n++) {
+        const [w, h] = span(id), c = n % cols, row = Math.floor(n / cols), cells = [];
+        for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) cells.push(`${c + i},${row + j}`);
+        if (c + w <= cols && !cells.some((x) => full.has(x))) { cells.forEach((x) => full.add(x)); at[id] = [c, row, w, h]; }
+      }
+      const wide = Math.max(0, ...list.map((id) => at[id][0] + at[id][2])), rows = Math.max(0, ...list.map((id) => at[id][1] + at[id][3]));
+      const W = (wide * step - G) * k, H = (rows * step - G) * k;
+      if (!list.length || H <= r.hi - r.lo) {
+        const room = z.l - r.left, x = Math.max(r.left, z.l - Math.max(52 * k, Math.min(110 * k, room * .12)) - W), y = Math.max(r.lo, Math.min(r.hi - H, (z.t + z.b - H) / 2));
+        return Object.fromEntries(list.map((id) => { const [c, row, w, h] = at[id]; return [id, { x: x + c * step * k, y: y + row * step * k, w: (w * step - G) * k, h: (h * step - G) * k, size: size[id], low: row > 0 && row + h === rows }]; }));
+      }
+      // too tall for the window: shrink the biggest one a step, or leave the last one out
+      const big = list.filter((id) => size[id] !== "s").sort((a, b) => (a === keep) - (b === keep) || "sml".indexOf(size[b]) - "sml".indexOf(size[a]) || list.indexOf(b) - list.indexOf(a))[0];
+      if (big) size[big] = size[big] === "l" && KINDS[kindOf(big)].sizes.includes("m") ? "m" : "s"; else list.pop();
     }
-    for (const side of "lr") { const p = quoteBeside(side, r.hi - r.lo); if (p) out[beside(side)] = p; }
-    return out;
   }
-
-  const hits = (a, b, gap) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
-  // Place the widgets one after the other. Each tries its own spot, slides up or down past whatever is there, then the rest of
-  // that side, then a smaller size, and only then the other side. What still doesn't fit waits off the page.
+  // The quote wraps to its own width, level with the clock on its right, or under the timer when that side is too narrow
+  function quoteSpot(tiles, r) {
+    const c = $("#clock").getBoundingClientRect(), z = r.z, gap = innerWidth - c.right, room = innerWidth - 8 - z.r;
+    if (gap >= 220 && room >= 150) {
+      const off = Math.min(72, Math.max(32, gap * .12)), fit = [Math.min(gap - 48, room), r.hi - r.lo], [w, h] = window.quoteBox.fit(...fit);
+      return { x: Math.min(innerWidth - 8 - w, Math.max(c.right + off, z.r)), y: c.top + c.height / 2 - h / 2, w, h, fit };
+    }
+    const mid = c.left + c.width / 2, beside = Math.max(0, ...tiles.filter((t) => t.y + t.h > z.b).map((t) => t.x + t.w + 16));
+    const fit = [Math.min(innerWidth - 32, 2 * (mid - beside)), innerHeight - z.b - 10], [w, h] = window.quoteBox.fit(...fit);
+    return h <= fit[1] ? { x: mid - w / 2, y: z.b + 2, w, h, fit } : null;
+  }
+  const tileIds = () => Object.keys(st.on).filter((id) => id !== "quote");
   function solve(ids, r) {
-    const out = {}, taken = [];
-    const tryAt = (p) => {
-      const clear = (q) => q.y >= r.lo && q.y + q.h <= r.hi && !taken.some((t) => hits(q, t, r.gap));
-      if (!taken.some((t) => hits(p, t, r.gap))) return p;
-      const ys = taken.flatMap((t) => [t.y - r.gap - p.h - .5, t.y + t.h + r.gap + .5]).map((y) => ({ ...p, y })).filter(clear);
-      return ys.sort((a, b) => Math.abs(a.y - p.y) - Math.abs(b.y - p.y))[0];
-    };
-    for (const id of ids) {
-      const want = st.on[id], sizes = kindOf(id) === "quote" ? [""] : ["l", "m", "s"].slice(["l", "m", "s"].indexOf(sizeOf(id))).filter((s) => KINDS[kindOf(id)].sizes.includes(s));
-      const near = [want, NEXT[want[0]] + want[1], ...SPOTS.filter((k) => sideOf(k) === sideOf(want))], spots = sizes.map((s) => spotsOf(id, s, r));
-      let got = null;
-      for (const keys of [near, SPOTS]) for (const sp of spots) for (const key of keys) if (!got && sp[key]) { const p = tryAt(sp[key]); if (p) got = { ...p, key }; }
-      if (!got && id === "quote") { const p = quoteBelow(); if (p && !taken.some((t) => hits(p, t, 0))) got = { ...p, key: want }; }
-      if (got) { out[id] = got; taken.push(got); }
-    }
+    const out = grid(ids.filter((id) => id !== "quote"), r), q = ids.includes("quote") && quoteSpot(Object.values(out), r);
+    if (q) out.quote = q;
     return out;
   }
-  function put(id, p) { const el = els[id], k = zoomOf(id); el.style.left = p.x / k + "px"; el.style.top = p.y / k + "px"; el.classList.toggle("under", p.y - 40 * zoom() < $(".topbar").getBoundingClientRect().bottom); }
+  function put(id, p) { const el = els[id], k = zoomOf(id); el.style.left = p.x / k + "px"; el.style.top = p.y / k + "px"; el.classList.toggle("under", !!p.low || p.y - 40 * zoom() < $(".topbar").getBoundingClientRect().bottom); }
+  // slide the widgets from where they were (rects by id) to where they are now
+  function slide(before) {
+    for (const id in before) {
+      const k = zoomOf(id), now = els[id].getBoundingClientRect(), dx = (before[id].left - now.left) / k, dy = (before[id].top - now.top) / k;
+      if (Math.abs(dx) + Math.abs(dy) > 2) els[id].animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  }
 
   function layout(glide) {
     if (drag?.moved) return;
@@ -467,15 +443,12 @@
       if (fresh) els[id] = build(id);
       if (els[id].parentNode !== home) home.append(els[id]);
       if (fresh || (size && shown[id] !== size && !typingIn(els[id]))) render(id, size);
+      if (id !== "quote") els[id].style.order = ids.indexOf(id);
       els[id].classList.toggle("nofit", !stacked && !placed[id]);
       if (stacked) { els[id].style.left = els[id].style.top = ""; els[id].classList.remove("under"); } else if (placed[id]) put(id, placed[id]);
     }
     if (st.on.quote) window.quoteBox.fit(...(stacked ? [Math.min(560, innerWidth - 64), 400] : placed.quote?.fit || [300, 300]));
-    if (glide) for (const id of ids) {
-      if (!before[id]) continue;
-      const k = zoomOf(id), now = els[id].getBoundingClientRect(), dx = (before[id].left - now.left) / k, dy = (before[id].top - now.top) / k;
-      if (Math.abs(dx) + Math.abs(dy) > 2) els[id].animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
-    }
+    if (glide) slide(before);
     // the widget says the same thing as the line under the timer, so only one of them shows
     body.classList.toggle("pw-has-focus", !!els.focus && !els.focus.classList.contains("nofit"));
   }
@@ -487,14 +460,8 @@
   };
   // a second countdown or graph gets an id of its own; one that had to go before comes back as it was
   const newId = (kind) => (!(st.on[kind] && KINDS[kind].multi) ? kind : Object.keys(st.data).find((id) => id.startsWith(kind + "-") && !st.on[id]) || `${kind}-${uid()}`);
-  function freeSpot(id, prefer = []) {
-    const r = roomNow(), taken = Object.values(placed), spots = spotsOf(id, sizeOf(id), r), open = [...prefer, ...SPOTS].filter((k) => spots[k]);
-    return open.find((k) => !taken.some((t) => hits(spots[k], t, r.gap))) || open[0] || "l2";
-  }
-  const first = (id, spot) => { const { [id]: _, ...rest } = st.on; st.on = { [id]: spot, ...rest }; }; // the one just touched gets its way
-
   function setSize(id, size) {
-    dataOf(id).size = size; first(id, st.on[id]); save();
+    dataOf(id).size = size; keep = id; save();
     layout(true); render(id); renderTray();
     if (!body.classList.contains("pw-stacked") && shown[id] !== size) window.toast?.(`${SIZE_NAMES[size]} doesn't fit in this window`);
     $(".pw-face", els[id]).animate([{ opacity: .2 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
@@ -503,7 +470,7 @@
     if (isFull()) return;
     if (kind === "quote") return window.quoteBox.set(true); // comes back through quote-changed
     const id = newId(kind);
-    st.on[id] = freeSpot(id); save();
+    st.on[id] = 1; save();
     layout(); renderTray(); appear(id);
     startTyping(id);
   }
@@ -518,7 +485,7 @@
   }
   function remove(id) {
     const el = els[id];
-    delete st.on[id]; delete els[id]; delete shown[id]; delete placed[id]; editing.delete(id);
+    delete st.on[id]; delete els[id]; delete shown[id]; delete placed[id]; editing.delete(id); if (keep === id) keep = "";
     if (id.includes("-")) delete st.data[id];
     if (kindOf(id) === "habits") addingHabit = false;
     save();
@@ -531,23 +498,18 @@
     el.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .9 }], { duration: 180, easing: "ease-in", fill: "forwards" }).onfinish = () => { el.remove(); layout(true); };
     renderTray();
   }
-  // Quotes can also be switched on, off and moved from Settings
-  function syncQuote(home) {
+  // Quotes can also be switched on and off from Settings
+  function syncQuote() {
     if (drag?.moved) return;
     const q = window.quoteBox, was = st.on.quote;
     if (q.on && !was && isFull()) return q.set(false);
-    if (q.on && (!was || home === true)) {
-      const old = !was && home !== true && q.oldSpot; // first time as a widget: stay near where it was dragged
-      const want = old ? (old.x < 22 ? "l" : old.x < 50 ? "m" : old.x < 78 ? "n" : "r") + (old.y < 36 ? 1 : old.y < 66 ? 2 : 3) : beside(q.side);
-      const other = Object.keys(st.on).find((id) => id !== "quote" && (st.on[id] === want || placed[id]?.key === want));
-      if (other && was) st.on[other] = was;
-      first("quote", other && !was ? freeSpot("quote", SPOTS.filter((k) => sideOf(k) === q.side)) : want);
-      save();
+    if (q.on && !was) {
+      st.on.quote = 1; save();
     } else if (!q.on && was) {
       delete st.on.quote; delete placed.quote; save();
       if (els.quote) { discard("quote", els.quote); delete els.quote; }
     }
-    layout(home === true); renderTray();
+    layout(); renderTray();
     if (q.on && !was && tray.classList.contains("open")) appear("quote");
   }
 
@@ -581,17 +543,11 @@
     const from = (drag.fromTray ? drag.src : el).getBoundingClientRect();
     drag.w = el.offsetWidth * k; drag.h = el.offsetHeight * k;
     drag.dx = Math.min(drag.w - 10, drag.sx - from.left); drag.dy = Math.min(drag.h - 6, drag.sy - from.top);
-    // where it would land in each spot
-    drag.to = quote ? spotsOf(id, "", r) : ["l", "m", "s"].slice("lms".indexOf(sizeOf(id))).filter((s) => KINDS[kindOf(id)].sizes.includes(s)).map((s) => spotsOf(id, s, r)).find((o) => Object.keys(o).length) || {};
-    if (quote) window.quoteBox.fit(drag.w, 400);
+    drag.quote = quote; drag.room = r; drag.order = tileIds().filter((x) => x !== id).sort((a, b) => (placed[a]?.y ?? 1e6) - (placed[b]?.y ?? 1e6) || (placed[a]?.x ?? 1e6) - (placed[b]?.x ?? 1e6)); // as they read on the page
+    if (quote) drag.home = quoteSpot(Object.values(grid(drag.order, r)), r);
     el.classList.add("held");
     bin.textContent = drag.fromTray ? "Drop here to cancel" : "Drop here to remove";
-    guides.replaceChildren(...Object.entries(drag.to).map(([key, p]) => {
-      const g = node("i"); g.dataset.s = key;
-      const out = quote ? 6 : 0;
-      g.style.cssText = `left:${p.x - out}px;top:${p.y - out}px;width:${p.w + out * 2}px;height:${p.h + out * 2}px;border-radius:${22 * r.k}px`;
-      return g;
-    }));
+    guides.replaceChildren(node("i")); guides.firstChild.style.borderRadius = (quote ? 14 : 22 * r.k) + "px";
     body.classList.add("pw-drag");
     getSelection()?.removeAllRanges();
     return true;
@@ -603,11 +559,31 @@
     drag.el.style.left = x / k + "px"; drag.el.style.top = y / k + "px";
     const b = bin.getBoundingClientRect();
     drag.out = e.clientX > b.left - 30 && e.clientX < b.right + 30 && e.clientY > b.top - 20;
-    let best = null, bd = Infinity;
-    for (const [key, p] of Object.entries(drag.to)) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = key; } }
-    drag.spot = drag.out ? null : best;
     bin.classList.toggle("over", drag.out); drag.el.classList.toggle("going", drag.out);
-    for (const g of guides.children) g.classList.toggle("on", g.dataset.s === drag.spot);
+    aim(x + drag.w / 2, y + drag.h / 2);
+  }
+  // Try the held tile in every place of the order, take the one closest to the pointer and let the others make room
+  function aim(cx, cy) {
+    const { id, order, room } = drag;
+    let best = { at: -1, tiles: drag.quote ? {} : grid(order, room) }, bd = Infinity;
+    if (drag.quote) best = { at: drag.out ? -1 : 0, spot: drag.home };
+    else if (!drag.out) for (let at = 0; at <= order.length; at++) {
+      const tiles = grid(order.toSpliced(at, 0, id), room), p = tiles[id], d = p ? Math.hypot(p.x + p.w / 2 - cx, p.y + p.h / 2 - cy) : 1e6;
+      if (d < bd) { bd = d; best = { at, tiles, spot: p }; }
+    }
+    if (best.at === drag.at) return;
+    drag.at = best.at;
+    const g = guides.firstChild, p = best.at >= 0 && best.spot, o = drag.quote ? 8 : 0;
+    g.classList.toggle("on", !!p);
+    if (p) g.style.cssText += `;left:${p.x - o}px;top:${p.y - o}px;width:${p.w + 2 * o}px;height:${p.h + 2 * o}px`;
+    if (drag.quote) return;
+    const before = Object.fromEntries(order.filter((x) => placed[x]).map((x) => [x, els[x].getBoundingClientRect()]));
+    for (const x of order) {
+      const t = best.tiles[x]; els[x].classList.toggle("nofit", !t); if (!t) continue;
+      if (shown[x] !== t.size && !typingIn(els[x])) render(x, t.size);
+      put(x, t);
+    }
+    slide(before);
   }
   function stopDrag() {
     removeEventListener("pointermove", moveDrag);
@@ -627,11 +603,9 @@
   function endDrag() {
     const d = stopDrag(); if (!d) return;
     if (d.out && !d.fromTray) return remove(d.id);
-    if (!d.spot) return putBack(d);
-    // dropped on another widget: the two trade places
-    const other = Object.keys(placed).find((id) => placed[id].key === d.spot && id !== d.id);
-    if (other) st.on[other] = placed[d.id]?.key || NEXT[d.spot[0]] + d.spot[1];
-    first(d.id, d.spot); save();
+    if (d.at < 0) return putBack(d);
+    if (d.quote) st.on.quote = 1; else st.on = Object.fromEntries([...d.order.toSpliced(d.at, 0, d.id), ...(st.on.quote ? ["quote"] : [])].map((id) => [id, 1]));
+    save();
     layout(true); renderTray();
     if (d.fromTray) startTyping(d.id);
   }
@@ -708,7 +682,6 @@
   addEventListener("overlay-change", () => { if (!body.classList.contains("overlay-open")) refresh(); });
   addEventListener("strict-changed", () => { if (strict()) openTray(false); refresh(); });
   addEventListener("quote-changed", syncQuote);
-  addEventListener("quote-home", () => syncQuote(true));
   let day = ymd(new Date());
   setInterval(() => { const d = ymd(new Date()); if (d !== day) { day = d; refresh(); } }, 30000);
   syncQuote();

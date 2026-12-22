@@ -142,7 +142,7 @@
   try { x = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { x = {}; }
   x = {
     show: true, every: "session", style: "condensed", size: 24, width: 300, opacity: 60, align: "right",
-    author: false, builtin: true, custom: "", pos: null, index: 0, side: "right",
+    author: false, builtin: true, custom: "", index: 0,
     ui: { brand: true, task: true, dots: true, zen: true, opacity: 100 },
     ...x,
   };
@@ -221,8 +221,6 @@
       const c = $("#q-show"); c.checked = on;
       for (const ev of ["input", "change"]) c.dispatchEvent(new Event(ev, { bubbles: true }));
     },
-    get side() { return x.side === "left" ? "l" : "r"; },
-    get oldSpot() { return x.pos; }, // where it was dragged to before it became a widget, in % of the window
     fit: fitQuote,
     tap() { if (x.every === "never") nextQuote(); },
   };
@@ -282,10 +280,7 @@
       box.onclick = (e) => { const b = e.target.closest("[data-set]"); if (!b) return; const k = b.dataset.set; x.sets[k] = x.sets[k] === false; if (!Object.keys(COLLECTIONS).some((c) => x.sets[c] !== false)) x.sets[k] = true; save(); draw(); nextQuote(); };
       draw();
     } }
-  $("#q-side").value = x.side;
-  $("#q-side").addEventListener("input", (e) => { x.side = e.target.value; save(); window.dispatchEvent(new Event("quote-home")); });
   $("#q-next").onclick = nextQuote;
-  $("#q-reset").onclick = () => window.dispatchEvent(new Event("quote-home"));
 
   const ui = { "ui-brand": "brand", "ui-task": "task", "ui-dots": "dots", "ui-zen": "zen", "ui-opacity": "opacity" };
   for (const [id, key] of Object.entries(ui)) {
