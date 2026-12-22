@@ -38,7 +38,7 @@
       const sub = [goal && (done >= goal ? "Goal reached" : `of ${fmtMins(goal)}`), streak > 1 && `${streak} days in a row`].filter(Boolean).join(" \u00b7 ");
       if (sub) box.append(node("div", "pw-sub", sub));
     },
-    todos(box, preview) {
+    todos(box, preview, max = 3) {
       const today = ymd(new Date());
       const open = window.todoStore.todos.filter((t) => !t.done);
       // overdue and dated ones first, soonest on top; the rest keep their order
@@ -50,7 +50,7 @@
         return;
       }
       const ul = node("ul", "pw-todos");
-      for (const t of next.slice(0, 3)) {
+      for (const t of next.slice(0, max)) {
         const li = node("li"), text = node(preview ? "span" : "button", "pw-text", t.text);
         const tick = node(preview ? "span" : "button", "pw-tick");
         const color = t.subject && window.subjects?.color?.(t.subject);
@@ -66,7 +66,7 @@
         ul.append(li);
       }
       box.append(ul);
-      if (next.length > 3 && !preview) { const more = node("button", "pw-link", `${next.length - 3} more`); more.onclick = openTodos; box.append(more); }
+      if (next.length > max && !preview) { const more = node("button", "pw-link", `${next.length - max} more`); more.onclick = openTodos; box.append(more); }
     },
     countdown(box, preview) {
       if (!preview && (editing || !st.count.date)) return countForm(box);
@@ -123,7 +123,16 @@
     const el = els[id]; if (!el) return;
     const face = $(".pw-face", el); face.replaceChildren();
     if (TITLES[id]) face.title = id === "countdown" && (editing || !st.count.date) ? "" : TITLES[id];
-    faces[id](face, false);
+    faces[id](face, false, rows);
+  }
+  // The to-do list grows with what's on it: down first, then up, until it meets another widget or the edge
+  let rows = 3;
+  function fitTodos(el, room, k) {
+    const count = window.todoStore.todos.filter((t) => !t.done).length;
+    const show = (n) => { if (n !== rows || $(".pw-todos", el)?.children.length !== Math.min(n, count)) { rows = n; render("todos"); } };
+    let n = Math.max(1, Math.min(count, Math.floor(room / (27 * k))));
+    show(n);
+    while (n > 1 && el.offsetHeight * k > room) show(--n);
   }
   function refresh() {
     for (const id of Object.keys(els)) if (!(id === "countdown" && $("form", els[id]))) render(id);
@@ -145,8 +154,8 @@
     const left = Math.max(dock, edge()), right = innerWidth - edge() - w;
     rows.forEach((r, i) => {
       const y = top + rowH * (i + .5) - 62 * zoom(); // tops line up across the two columns
-      if (left + w <= z.l) out["l" + r] = { x: left, y, w, end: top + rowH * (i + 1) };
-      if (right >= z.r) out["r" + r] = { x: right, y, w, end: top + rowH * (i + 1) };
+      if (left + w <= z.l) out["l" + r] = { x: left, y, w, end: top + rowH * (i + 1), lo: top, hi: top + area };
+      if (right >= z.r) out["r" + r] = { x: right, y, w, end: top + rowH * (i + 1), lo: top, hi: top + area };
     });
     return out;
   }
@@ -167,13 +176,25 @@
     body.classList.toggle("pw-stacked", stacked);
     const free = stacked ? {} : spots(z), at = assign(free);
     let shown = false;
-    for (const id of ids) {
+    const placed = [];
+    for (const id of ids.sort((a, b) => (a === "todos") - (b === "todos"))) { // to-dos last: they take the room that's left
       if (!els[id]) { els[id] = build(id); render(id); }
       const el = els[id], home = stacked ? stack : body, s = free[at[id]];
       if (el.parentNode !== home) home.append(el);
       el.classList.toggle("nofit", !stacked && !s);
-      if (s) { el.style.left = s.x / k + "px"; el.style.top = Math.min(s.y, s.end - el.offsetHeight * k) / k + "px"; }
-      else { el.style.left = el.style.top = ""; }
+      if (s) {
+        let y;
+        if (id === "todos") {
+          let { lo, hi } = s;
+          for (const o of placed) if (o.x === s.x) { if (o.y < s.y) lo = Math.max(lo, o.b + 8); else hi = Math.min(hi, o.y - 8); }
+          fitTodos(el, hi - lo, k);
+          y = Math.max(lo, Math.min(s.y, hi - el.offsetHeight * k));
+        } else y = Math.min(s.y, s.end - el.offsetHeight * k);
+        placed.push({ x: s.x, y, b: y + el.offsetHeight * k });
+        el.style.left = s.x / k + "px"; el.style.top = y / k + "px";
+      } else {
+        if (id === "todos" && stacked) fitTodos(el, 10 * 27 * k, k); el.style.left = el.style.top = "";
+      }
       if (id === "focus") shown = stacked || !!s;
       if (glide && before[id]) {
         const now = el.getBoundingClientRect(), dx = (before[id].left - now.left) / k, dy = (before[id].top - now.top) / k;
@@ -188,8 +209,9 @@
   function add(id, spot) {
     if (!spot) {
       const z = window.layout.timerZone(), free = isStacked(z) ? {} : spots(z), taken = Object.values(assign(free));
-      const q = $("#quote"), qr = q && !q.hidden && !q.classList.contains("nofit") ? q.getBoundingClientRect() : null;
-      const clear = (s) => !qr || s.x > qr.right || s.x + s.w < qr.left || s.y > qr.bottom || s.y + 130 * zoom() < qr.top;
+      // a spot the quote or a long to-do list isn't already using
+      const inUse = [...document.querySelectorAll("#quote:not([hidden], .nofit), body > .pw:not(.nofit)")].map((e) => e.getBoundingClientRect());
+      const clear = (s) => inUse.every((r) => s.x > r.right || s.x + s.w < r.left || s.y > r.bottom || s.y + 130 * zoom() < r.top);
       const open = SPOTS.filter((k) => free[k] && !taken.includes(k));
       spot = open.find((k) => clear(free[k])) || open[0] || SPOTS.find((k) => !Object.values(st.on).includes(k));
     }

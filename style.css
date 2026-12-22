@@ -2027,12 +2027,12 @@ body.light .pw .pw-face { text-shadow: none; }
 .pw-bar { height: 3px; border-radius: 3px; margin: 8px 0 7px; background: color-mix(in srgb, var(--text) 18%, transparent); overflow: hidden; }
 .pw-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .6s ease; }
 .pw-todos { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.pw-todos li { display: flex; align-items: center; gap: 9px; min-height: 27px; font-size: 14.5px; transition: opacity .3s; }
+.pw-todos li { display: flex; align-items: baseline; gap: 9px; padding: 3px 0; line-height: 1.4; font-size: 14.5px; transition: opacity .3s; }
 .pw-todos small { font-size: 12px; opacity: .55; flex-shrink: 0; }
 .pw-todos small.late { opacity: 1; color: #e0a458; }
 body.light .pw-todos small.late { color: #a8661c; }
-.pw-text { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; text-shadow: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pw-tick { position: relative; flex-shrink: 0; width: 15px; height: 15px; padding: 0; border: 1.5px solid currentColor; border-radius: 50%; background: none; opacity: .75; }
+.pw-text { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; text-shadow: inherit; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pw-tick { position: relative; align-self: flex-start; margin-top: 3px; flex-shrink: 0; width: 15px; height: 15px; padding: 0; border: 1.5px solid currentColor; border-radius: 50%; background: none; opacity: .75; }
 button.pw-tick::after { content: ""; position: absolute; inset: -8px; }
 .pw-tick:hover { opacity: 1; background: color-mix(in srgb, currentColor 25%, transparent); }
 .pw-todos li.done { opacity: .45; }
@@ -2086,6 +2086,7 @@ body.pw-drag .pw-tray { translate: -50% calc(100% + 40px); }
 .pw-card.on { cursor: pointer; }
 .pw-card.on .pw-face { opacity: .4; }
 .pw-card .pw-face { min-height: 122px; }
+.pw-card .pw-text { -webkit-line-clamp: 1; word-break: break-all; }
 .pw-name { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px 10px 14px; font-size: 13px; font-weight: 500; }
 .pw-name i { display: grid; opacity: .7; }
 .pw-name svg { width: 16px; height: 16px; }
