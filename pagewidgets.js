@@ -480,10 +480,14 @@
     }
   }
 
+  // the clock leaves room when there is something next to it (see fitClock)
+  function beside(on) { if (body.classList.contains("pw-beside") !== !!on) { body.classList.toggle("pw-beside", !!on); window.fitClock?.(); } }
   function layout(glide) {
     if (drag?.moved) return;
-    if (phone.matches || strict()) { body.classList.remove("pw-stacked", "pw-has-focus"); return; }
-    const ids = Object.keys(st.on), z = window.layout.timerZone();
+    if (phone.matches || strict()) { body.classList.remove("pw-stacked", "pw-has-focus"); beside(false); return; }
+    const ids = Object.keys(st.on);
+    beside(ids.length && innerWidth > 820 && innerHeight > 420);
+    const z = window.layout.timerZone();
     if (!z) return;
     const stacked = ids.some((id) => kindOf(id) !== "quote") && isStacked(z);
     const before = {};

@@ -850,15 +850,18 @@
     c.style.removeProperty("--clock-scale");
     const cs = getComputedStyle(box), room = box.getBoundingClientRect(), b = c.getBoundingClientRect();
     const width = Math.max(b.width, t.getBoundingClientRect().width, t.scrollWidth);
-    let k = Math.min(1, ((room.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * .99) / width);
+    // with widgets or the quote beside it, a small window's width is shared: about a third for the clock, more as the window grows
+    const share = document.body.classList.contains("pw-beside") ? Math.min(1, .36 + Math.max(0, innerWidth - 1366) * .64 / 734) : 1;
+    let k = Math.min(1, share * innerWidth / width, ((room.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * .99) / width);
     if (innerHeight > 560 && !document.body.classList.contains("pw-stacked")) { // lower windows scroll instead
       const kids = [...box.children].filter((e) => e.offsetParent && e.getBoundingClientRect().height).map((e) => e.getBoundingClientRect());
-      const over = Math.max(...kids.map((r) => r.bottom)) - Math.min(...kids.map((r) => r.top)) - (room.height - parseFloat(cs.paddingBottom));
+      const over = Math.max(...kids.map((r) => r.bottom)) - Math.min(...kids.map((r) => r.top)) - (Math.min(room.height, innerHeight - room.top) - parseFloat(cs.paddingBottom)); // a clock that is too tall stretches the box past the window
       if (over > 0) k = Math.min(k, Math.max(.5, (b.height - over) / b.height));
     }
     if (k < 1) c.style.setProperty("--clock-scale", (state.clock.size / 100) * k);
   }
   let fitRaf = 0;
+  window.fitClock = fitClock;
   const fitSoon = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitClock); };
   addEventListener("resize", fitSoon);
   document.fonts?.ready.then(fitSoon);
