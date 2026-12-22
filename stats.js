@@ -830,7 +830,7 @@
   const status = (t, cls = "") => { const el = $("#backup-status"); el.textContent = t; el.className = "hint " + cls; el.hidden = !t; };
   $("#backup-export").onclick = () => {
     const data = {};
-    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PREFIX)) data[k] = localStorage.getItem(k); }
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PREFIX) && k !== PREFIX + "sync:v1") data[k] = localStorage.getItem(k); }
     const file = { app: "focus-timer", version: 1, exported: new Date().toISOString(), data };
     const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }));
     const link = Object.assign(document.createElement("a"), { href: url, download: `focus-timer-backup-${ymd(new Date())}.json` });
@@ -841,7 +841,8 @@
   store.onOtherTab(KEY, () => {
     st = load();
     if (noteFor) noteFor = st.log.find((e) => e.t === noteFor.t) || noteFor; // a note being typed still lands on its session
-    renderBadge(); if (isOpen("stats")) renderStats();
+    gi.value = st.goal; gs.checked = st.goalShow;
+    renderBadge(); renderGoal(); if (isOpen("stats")) renderStats();
   });
 
   let pending = null;

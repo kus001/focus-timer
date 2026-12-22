@@ -22,13 +22,16 @@
     return { bg1: v("--bg1"), bg2: v("--bg2"), accent: v("--accent"), text: v("--text"), light: document.body.classList.contains("light"), live: window.liveInfo?.() || null, logo: (({ o, h }) => ({ o, h }))(window.currentLogo?.() || {}) };
   }
 
+  // shared with sync.js: one key for both
+  function setToken(v) { if (v) localStorage.setItem(TOKEN_KEY, v); else localStorage.removeItem(TOKEN_KEY); window.dispatchEvent(new Event("github-key")); }
+  window.github = { api: gh, token, setToken };
   async function gh(path, opts = {}) {
     const r = await fetch(API + path, {
       ...opts,
       headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + token(), "Content-Type": "application/json" },
     });
-    if (r.status === 401) throw new Error("GitHub didn't accept the token.");
-    if (r.status === 403 || r.status === 404) throw Object.assign(new Error("The token can't write gists. Make one with the gist scope."), { status: r.status });
+    if (r.status === 401) throw Object.assign(new Error("GitHub didn't accept the token."), { status: 401 });
+    if (r.status === 403 || r.status === 404) throw Object.assign(new Error("The token can't write gists. Make one with the gist scope."), { status: r.status, limited: r.headers.has("retry-after") || r.headers.get("x-ratelimit-remaining") === "0" });
     if (!r.ok) throw new Error("GitHub said " + r.status);
     return r.json();
   }
@@ -84,6 +87,8 @@
     if (from) { const d = day(from), before = Math.round((focusLog()[d] || 0) + from.min - (day(to) === d ? to.min : 0)); cfg.fix[d] = Math.max(cfg.fix[d] || 0, before); save(); }
     later(3000);
   });
+  window.addEventListener("focus-lowered", (e) => { for (const [d, m] of Object.entries(e.detail)) cfg.fix[d] = Math.max(cfg.fix[d] || 0, Math.round(m)); save(); later(3000); });
+  window.addEventListener("github-key", () => { lastMsg = ""; render(); });
   // follow the theme: colors live on :root, light/dark on body
   const themeChanged = () => { if (cfg.on && token() && JSON.stringify(theme()) !== cfg.lastTheme) later(8000); };
   new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
@@ -108,9 +113,10 @@
   }
   if (on) {
     on.onchange = () => { cfg.on = on.checked; save(); lastMsg = ""; render(); if (cfg.on) sync(); };
-    tok.onchange = () => { const v = tok.value.trim(); tok.value = ""; if (v) { localStorage.setItem(TOKEN_KEY, v); lastMsg = ""; sync(); } render(); };
+    tok.onchange = () => { const v = tok.value.trim(); tok.value = ""; if (v) { setToken(v); sync(); } render(); };
     $("#gh-sync").onclick = () => { lastMsg = ""; sync(); };
-    $("#gh-out").onclick = () => { localStorage.removeItem(TOKEN_KEY); cfg.gistId = ""; cfg.lastSync = 0; save(); lastMsg = ""; render(); };
+    $("#gh-out").onclick = () => { if (!store.read("focus-timer:sync:v1")?.on) setToken(""); else cfg.on = false; // device sync still needs the key
+      cfg.gistId = ""; cfg.lastSync = 0; save(); lastMsg = ""; render(); };
     setInterval(render, 60000);
     render();
   }

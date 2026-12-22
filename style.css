@@ -2270,3 +2270,7 @@ body.light .dv-form input { background: #fff; border-color: rgba(0,0,0,.14); }
 .dv-form input[type=number]::-webkit-inner-spin-button { display: none; }
 /* ---- Low laptop windows: the smaller scale above leaves room, so the timer stays in the middle ---- */
 @media (min-width: 821px) and (min-height: 501px) and (max-height: 560px) { .center { padding-bottom: 40px; justify-content: center; } }
+
+/* Sync devices: the two setup steps */
+.sync-steps { margin: 0 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.5; opacity: .75; }
+.sync-steps li + li { margin-top: 4px; }

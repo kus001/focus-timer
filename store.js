@@ -31,7 +31,7 @@
   const set = Storage.prototype.setItem;
   let told = false;
   Storage.prototype.setItem = function (k, v) {
-    try { set.call(this, k, v); store.full = false; } catch {
+    try { set.call(this, k, v); store.full = false; if (this === localStorage) store.onSave?.(k); } catch {
       store.full = true;
       if (!told) { told = true; setTimeout(() => window.toast?.("This browser is out of storage. New changes won't be saved."), 500); }
     }

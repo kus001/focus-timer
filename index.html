@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-title" content="Focus" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="style.css?v=150" />
+  <link rel="stylesheet" href="style.css?v=151" />
 </head>
 <body>
   <!-- Background layers -->
@@ -464,6 +464,20 @@
         </div>
       </section>
       <section class="set-group">
+        <h3>Sync devices</h3>
+        <p class="hint">Keeps sessions, to-dos, goals, notes and saved themes the same everywhere. Stored in an unlisted file on your GitHub.</p>
+        <label class="row">Sync this device <input type="checkbox" id="sync-on" /></label>
+        <div class="gc-box" id="sync-box" hidden>
+          <div id="sync-steps">
+            <ol class="sync-steps"><li>Get a key. On GitHub, set Expiration to "No expiration" and press Generate token.</li><li>Copy it and paste it below. Do this once on each device.</li></ol>
+            <div class="row-btns"><a class="btn" id="sync-get" target="_blank" rel="noopener">Get a key</a></div>
+            <label class="row">Key <input id="sync-key" class="text" type="password" autocomplete="off" placeholder="ghp_…" style="width:200px" /></label>
+          </div>
+          <div class="row-btns"><button class="btn" id="sync-now" type="button">Sync now</button></div>
+          <p class="hint" id="sync-status"></p>
+        </div>
+      </section>
+      <section class="set-group">
         <h3>GitHub profile</h3>
         <p class="hint">Shows a focus heatmap in your GitHub README, in this theme's colors.</p>
         <label class="row">Sync focus heatmap to GitHub <input type="checkbox" id="gh-on" /></label>
@@ -495,7 +509,7 @@
         <div class="row-btns adv"><button class="btn" id="reset-all">Reset all settings</button></div>
         <div class="row-btns"><button class="btn btn-danger" id="erase-start" type="button">Erase all data</button></div>
         <div class="backup-confirm erase-confirm" id="erase-confirm" hidden>
-          <p>This can't be undone. Export a backup first if you might want anything back. Type <b>erase</b> to confirm.</p>
+          <p>This can't be undone. Export a backup first if you might want anything back. <span id="erase-synced" hidden>This only clears this device: your other devices and the synced copy on GitHub stay. </span>Type <b>erase</b> to confirm.</p>
           <input id="erase-word" class="text" type="text" autocomplete="off" spellcheck="false" placeholder="erase" />
           <div class="row-btns"><button class="btn btn-danger" id="erase-yes" type="button" disabled>Erase everything</button><button class="btn ghost" id="erase-no" type="button">Cancel</button></div>
         </div>
@@ -506,14 +520,15 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=150"></script>
-  <script src="store.js?v=150"></script>
-  <script src="app.js?v=150"></script>
-  <script src="widgets.js?v=150"></script>
-  <script src="extras.js?v=150"></script>
-  <script src="stats.js?v=150"></script>
-  <script src="pagewidgets.js?v=150"></script>
-  <script src="gcal.js?v=150"></script>
-  <script src="ghsync.js?v=150"></script>
+  <script src="icons.js?v=151"></script>
+  <script src="store.js?v=151"></script>
+  <script src="app.js?v=151"></script>
+  <script src="widgets.js?v=151"></script>
+  <script src="extras.js?v=151"></script>
+  <script src="stats.js?v=151"></script>
+  <script src="pagewidgets.js?v=151"></script>
+  <script src="gcal.js?v=151"></script>
+  <script src="ghsync.js?v=151"></script>
+  <script src="sync.js?v=151"></script>
 </body>
 </html>
