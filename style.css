@@ -2248,3 +2248,20 @@ body.pw-stacked.pw-has-focus #goal { display: none; }
   #stats .sheet-head h2 { flex: 1 0 calc(100% - 60px); }
   #stats .sheet-head > :is(.recap-btn, .seg) { order: 1; margin-left: 0; }
 }
+
+/* ---- Changing a session in the day view ---- */
+.dv-stage [data-day] { cursor: pointer; }
+.dv-d-head { gap: 4px; }
+.dv-d-head b { flex: 1; }
+.dv-form { display: grid; gap: 8px; }
+.dv-form label { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 13px; }
+.dv-form label span { opacity: .55; }
+.dv-form input { width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: inherit; font: inherit; font-size: 13px; }
+.dv-form input:focus { outline: none; border-color: var(--c); }
+.dv-form input[type=number] { width: 88px; }
+.dv-form-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.dv-gone { --c: var(--accent); display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.dv-gone span { min-width: 0; }
+body.light .dv-form input { background: #fff; border-color: rgba(0,0,0,.14); }
+.dv-form input[type=number] { appearance: textfield; -moz-appearance: textfield; }
+.dv-form input[type=number]::-webkit-inner-spin-button { display: none; }

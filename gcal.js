@@ -25,20 +25,32 @@
   const haveToken = () => token && Date.now() < tokenExp - 30000;
 
   // ---------- queue sessions ----------
+  const titleOf = (entry, text) => (clean(text) || (entry.subject ? "#" + entry.subject : "Focus session")) + (entry.lap ? " (lap)" : "");
   const clean = (t) => (window.subjects ? window.subjects.parse(t || "").text : t || "").trim();
   window.addEventListener("session-logged", (e) => {
     if (!cfg.on) return;
     const { entry, taskText } = e.detail || {}; if (!entry || !entry.min) return;
     const end = entry.t, start = end - entry.min * 60000;
-    const name = clean(taskText);
-    const title = (name || (entry.subject ? "#" + entry.subject : "Focus session")) + (entry.lap ? " (lap)" : "");
-    cfg.queue.push({ t: entry.t, start, end, title, subject: entry.subject || "", note: entry.note || "", eventId: "", dirty: true });
+    cfg.queue.push({ t: entry.t, start, end, title: titleOf(entry, taskText), subject: entry.subject || "", note: entry.note || "", eventId: "", dirty: true });
     if (cfg.queue.length > 300) cfg.queue = cfg.queue.slice(-300);
     save(); sync(); render();
   });
   window.addEventListener("session-note", (e) => {
     const q = cfg.queue.find((x) => x.t === e.detail?.t); if (!q) return;
     q.note = e.detail.note; q.dirty = true; save(); sync(); render();
+  });
+  // a session was changed or deleted in Stats: its event follows, while it's still in the queue (3 days)
+  let removed = null;
+  window.addEventListener("focus-amended", (e) => {
+    const { from, to, entry } = e.detail;
+    let q = cfg.queue.find((x) => x.t === (from || to).t);
+    if (!from && removed?.t === to.t) { if (q) q.gone = false; else cfg.queue.push((q = { ...removed, eventId: "", gone: false })); }
+    if (!q) return;
+    if (to) {
+      const todo = to.todo && window.todoStore?.todos.find((t) => t.id === to.todo);
+      Object.assign(q, { t: to.t, start: to.t - to.min * 60000, end: to.t, title: titleOf(entry, todo ? todo.text : entry.task), subject: entry.subject || "", note: entry.note || "", dirty: true });
+    } else { removed = { ...q }; q.gone = q.dirty = true; }
+    save(); sync(); render();
   });
   // pressing Start is a click, so Google allows a quick silent token refresh then
   window.addEventListener("timer-state", (e) => {
@@ -79,7 +91,7 @@
     if (r.status === 404) throw Object.assign(new Error("not found"), { missing: true });
     if (!r.ok) {
       let why = ""; try { why = (await r.json())?.error?.errors?.[0]?.reason || ""; } catch { /* ignore */ }
-      throw new Error(why === "accessNotConfigured" ? "Turn on the Google Calendar API in your Google Cloud project." : "Google Calendar didn't answer. It'll try again later.");
+      throw Object.assign(new Error(why === "accessNotConfigured" ? "Turn on the Google Calendar API in your Google Cloud project." : "Google Calendar didn't answer. It'll try again later."), { status: r.status });
     }
     return r.status === 204 ? null : r.json();
   }
@@ -105,16 +117,20 @@
     try {
       const cal = await ensureCalendar();
       for (const q of cfg.queue.filter((x) => x.dirty)) {
+        q.dirty = false; // set back if it fails; a change made meanwhile marks it again
         try {
+          if (q.gone) { if (q.eventId) await api("DELETE", `calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(q.eventId)}`); q.eventId = ""; save(); continue; }
           const ev = q.eventId ? await api("PATCH", `calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(q.eventId)}`, eventBody(q))
             : await api("POST", `calendars/${encodeURIComponent(cal)}/events`, eventBody(q));
-          q.eventId = ev.id; q.dirty = false; save();
+          q.eventId = ev.id; save();
         } catch (err) {
+          if (q.gone && (err.missing || err.status === 410)) { q.eventId = ""; save(); continue; } // already deleted over there
+          q.dirty = true;
           if (err.missing) { if (q.eventId) { q.eventId = ""; } else { cfg.calId = ""; } save(); throw new Error("The Focus sessions calendar was removed. Press Sync now to make a new one."); }
           throw err;
         }
       }
-      cfg.queue = cfg.queue.filter((q) => q.dirty || Date.now() - q.t < 3 * 864e5); // keep recent ones so late notes can still be added
+      cfg.queue = cfg.queue.filter((q) => q.dirty || (!q.gone && Date.now() - q.t < 3 * 864e5)); // keep recent ones so late notes can still be added
       save(); status("");
     } catch (err) { status(err.message, "err"); }
     finally { syncing = false; render(); }

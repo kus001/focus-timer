@@ -9,7 +9,7 @@
   const KEY = "focus-timer:ghsync:v1", TOKEN_KEY = "ft-gh-token";
   const FILE = "focus-timer-heatmap.json", API = "https://api.github.com";
   let cfg; try { cfg = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { cfg = {}; }
-  cfg = store.like({ on: false, gistId: "", lastSync: 0, lastTheme: "" }, cfg);
+  cfg = store.like({ on: false, gistId: "", lastSync: 0, lastTheme: "", fix: {} }, cfg);
   const save = () => localStorage.setItem(KEY, JSON.stringify(cfg));
   const token = () => (localStorage.getItem(TOKEN_KEY) || "").trim();
 
@@ -59,6 +59,9 @@
       }
       // keep the higher number for each day, so two devices don't overwrite each other
       const days = { ...(old.days || {}) }, cut = ymd(new Date(Date.now() - 400 * 864e5));
+      // unless a day was corrected here: then this device's old number makes way for the new one
+      const fix = { ...cfg.fix };
+      for (const d in fix) if ((days[d] || 0) <= fix[d]) delete days[d];
       for (const [d, m] of Object.entries(focusLog())) if (m > 0) days[d] = Math.max(days[d] || 0, Math.round(m));
       for (const d of Object.keys(days)) if (d < cut) delete days[d];
       const now = new Date(), th = theme();
@@ -66,6 +69,7 @@
       const payload = { description: "Focus timer heatmap data", files: { [FILE]: { content: JSON.stringify(data, null, 1) } } };
       const res = gist ? await gh("/gists/" + gist.id, { method: "PATCH", body: JSON.stringify(payload) })
         : await gh("/gists", { method: "POST", body: JSON.stringify({ ...payload, public: true }) });
+      for (const d in fix) if (cfg.fix[d] === fix[d]) delete cfg.fix[d];
       cfg.gistId = res.id; cfg.lastSync = Date.now(); cfg.lastTheme = JSON.stringify(th); save();
       status("");
     } catch (e) { status(e.message || "Sync failed.", "err"); }
@@ -75,6 +79,11 @@
   let timer = 0;
   const later = (ms) => { clearTimeout(timer); timer = setTimeout(sync, ms); };
   window.addEventListener("session-logged", () => later(3000));
+  window.addEventListener("focus-amended", (e) => {
+    const { from, to } = e.detail, day = (x) => x && ymd(new Date(x.t));
+    if (from) { const d = day(from), before = Math.round((focusLog()[d] || 0) + from.min - (day(to) === d ? to.min : 0)); cfg.fix[d] = Math.max(cfg.fix[d] || 0, before); save(); }
+    later(3000);
+  });
   // follow the theme: colors live on :root, light/dark on body
   const themeChanged = () => { if (cfg.on && token() && JSON.stringify(theme()) !== cfg.lastTheme) later(8000); };
   new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });

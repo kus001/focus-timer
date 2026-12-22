@@ -347,6 +347,18 @@
   };
   window.addEventListener("focus-complete", (e) => addFocus(e, false));
   window.addEventListener("focus-lap", (e) => addFocus(e, true));
+  // a session was changed or deleted in Stats: move its minutes along
+  window.addEventListener("focus-amended", (e) => {
+    const shift = (x, sign) => {
+      if (!x) return;
+      const s = ymd(new Date(x.t)), m = (w.focusLog[s] || 0) + sign * x.min;
+      if (m > .01) w.focusLog[s] = m; else delete w.focusLog[s];
+      const t = x.todo && w.todos.find((y) => y.id === x.todo);
+      if (t) { if (!x.lap) t.sessions = Math.max(0, (t.sessions || 0) + sign); t.mins = Math.max(0, (t.mins || 0) + sign * x.min); }
+    };
+    shift(e.detail.from, -1); shift(e.detail.to, 1);
+    save(); renderAll();
+  });
 
   // ---------- To-do sessions: link the timer's task to a to-do ----------
   const linkedId = () => { try { return JSON.parse(localStorage.getItem("focus-timer:v1"))?.taskTodo || ""; } catch { return ""; } };

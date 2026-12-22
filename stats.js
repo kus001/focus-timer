@@ -42,6 +42,26 @@
   }
   window.addEventListener("focus-complete", (e) => logFocus(e, false));
   window.addEventListener("focus-lap", (e) => logFocus(e, true));
+  // Change or delete a logged session (day view). The calendar, to-dos, Google Calendar and GitHub follow along.
+  let amends = 0;
+  const glimpse = (e) => ({ t: e.t, min: e.min, todo: e.todo || "", lap: !!e.lap });
+  function amend(entry, change) {
+    const i = st.log.findIndex((x) => x.t === entry.t && x.min === entry.min), e = st.log[i];
+    if (!e) return null;
+    const from = glimpse(e);
+    if (change) {
+      Object.assign(e, change);
+      while (st.log.some((x) => x !== e && x.t === e.t)) e.t--; // the end time is what identifies a session
+    } else st.log.splice(i, 1);
+    amended(from, change ? e : null);
+    return e;
+  }
+  function restore(e) { st.log.push(e); amended(null, e); }
+  function amended(from, e) {
+    st.log.sort((a, b) => a.t - b.t); amends++; save();
+    window.dispatchEvent(new CustomEvent("focus-amended", { detail: { from, to: e && glimpse(e), entry: e } }));
+    renderBadge();
+  }
   window.addEventListener("focus-abandoned", () => { st.abandoned++; save(); });
 
   // Minutes per day. The calendar has kept a per-day total since before this page existed,
@@ -108,7 +128,7 @@
     window.dispatchEvent(new Event("overlay-change"));
   };
   function open(o) { document.querySelectorAll(".overlay").forEach((x) => (x.hidden = x !== o)); o.hidden = false; markOverlay(); }
-  function close(o) { o.hidden = true; hideTip(); markOverlay(); }
+  function close(o) { const was = !o.hidden; o.hidden = true; hideTip(); markOverlay(); if (was) o.afterClose?.(); }
   window.addEventListener("close-overlays", () => document.querySelectorAll(".overlay").forEach(close));
 
   // ---------- Tooltip ----------
@@ -317,7 +337,7 @@
     $$(".seg button", box).forEach((b) => b.classList.toggle("active", +b.dataset.w === recapWeek));
     // drawn just after the sheet is on screen, and shown as the canvas itself (an image file is only made when you save)
     const week = recapWeek, cs = getComputedStyle(document.documentElement);
-    const key = [week, st.log.length, st.log.length && st.log[st.log.length - 1].t, cs.getPropertyValue("--accent"), cs.getPropertyValue("--bg1"), document.body.className.includes("light"), localStorage.getItem("focus-timer:logo")].join("|");
+    const key = [week, amends, st.log.length, st.log.length && st.log[st.log.length - 1].t, cs.getPropertyValue("--accent"), cs.getPropertyValue("--bg1"), document.body.className.includes("light"), localStorage.getItem("focus-timer:logo")].join("|");
     const place = (c) => { const old = box.querySelector(".recap-img, img"); if (old && old !== c) old.replaceWith(c); };
     if (recapCache.key === key) return place(recapCache.c);
     (window.requestIdleCallback || ((f) => setTimeout(f, 60)))(() => {
@@ -457,7 +477,7 @@
     const dMax = Math.max(30, ...daily.map((x) => x.m));
     const avg = daily.reduce((a, x) => a + x.m, 0) / range;
     const dayName = (d, long) => fmtDate(d, long ? { weekday: "short", month: "short", day: "numeric" } : range === 7 ? { weekday: "short" } : { day: "numeric" });
-    const dailyHtml = daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" style="--i:${i}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
+    const dailyHtml = daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-day="${ymd(x.d)}" style="--i:${i}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
         <i style="height:${x.m ? Math.max(3, (x.m / dMax) * 100) : 0}%"></i>
         <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("");
     // line view: smooth curve through each day's total (same columns as the bars, so labels and hovers line up)
@@ -472,7 +492,7 @@
         <defs><linearGradient id="lv-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
         <path class="lv-area" d="${curve} L${pts[pts.length - 1][0]},100 L${pts[0][0]},100 Z" fill="url(#lv-fill)"/>
         <path class="lv-line" d="${curve}" pathLength="1"/></svg>
-      <div class="lv-cols">${daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
+      <div class="lv-cols">${daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-day="${ymd(x.d)}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
         <i class="pt" style="bottom:${(x.m / dMax) * 92}%;--p:${((i + 0.5) / range).toFixed(3)}"></i>
         <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("")}</div>`;
     // subjects view: each day's bar split by subject (untagged time in gray at the bottom)
@@ -485,7 +505,7 @@
     const subjDaily = daily.map((x, i) => {
       const o = daySub[ymd(x.d)] || {}, keys = ["", ...subOrder].filter((k) => o[k] > 0);
       const tip = `<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}` + keys.slice().reverse().map((k) => `<br><i class='sdot' style='--c:${segCol(k)}'></i>${k ? esc(esc(k)) : "No subject"} ${fmtMins(o[k])}`).join("");
-      return `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" style="--i:${i}" data-tip="${tip}">
+      return `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-day="${ymd(x.d)}" style="--i:${i}" data-tip="${tip}">
         <i class="stk" style="height:${x.m ? Math.max(3, (x.m / dMax) * 100) : 0}%">${keys.map((k) => `<u style="flex:${o[k]};background:${segCol(k)}"></u>`).join("")}</i>
         <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`;
     }).join("");
@@ -595,7 +615,11 @@
   // ---------- Day view: one day as a timeline, like a calendar's day view ----------
   const dayEl = overlay("dayview", "Day", `<div class="dv-nav"><button class="icon-btn dv-prev" title="Previous day">${icon("chevron")}</button><button class="btn dv-today" type="button">Today</button><button class="icon-btn dv-next" title="Next day">${icon("chevron")}</button></div>`);
   dayEl.classList.add("dayview");
-  let dvDay = ymd(new Date()), dvSel = null;
+  let dvDay = ymd(new Date()), dvSel = null, dvEdit = false, dvGone = null;
+  // a day's bar in Stats opens that day, and closing the day goes back to Stats
+  let dvBack = false;
+  statsEl.addEventListener("click", (e) => { const c = e.target.closest(".dv-stage [data-day]"); if (c) { window.openDayView(c.dataset.day); dvBack = true; } });
+  dayEl.afterClose = () => { dvEdit = false; dvGone = null; if (dvBack) { dvBack = false; renderStats(); open(statsEl); } };
   const HOUR = 52; // px per hour
   const dvEsc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const dvAll = (s) => [...dayEl.querySelectorAll(s)];
@@ -636,32 +660,66 @@
     let detail = "";
     if (sel) {
       const e = sel.e, sj = SUBJ(e);
-      detail = `<div class="dv-detail" style="--c:${colorOf(sj)}">
-        <div class="dv-d-head"><b>${dvEsc(taskName(e, names))}</b><button class="icon-btn dv-d-close" title="Close">${icon("close")}</button></div>
+      detail = dvEdit ? `<form class="dv-detail dv-form" autocomplete="off" style="--c:${colorOf(sj)}">
+        <label><span>Task</span><input type="text" name="task" maxlength="140" value="${dvEsc(plainName(e, names))}" placeholder="Untitled" /></label>
+        <label><span>Subject</span><input type="text" name="subject" maxlength="24" value="${dvEsc(sj)}" placeholder="None" /></label>
+        <label><span>Minutes</span><input type="number" name="min" min="1" max="720" step="1" required value="${Math.max(1, Math.round(e.min))}" /></label>
+        <label><span>Note</span><input type="text" name="note" maxlength="200" value="${dvEsc(e.note || "")}" placeholder="None" /></label>
+        <div class="dv-form-btns"><button class="btn dv-cancel" type="button">Cancel</button><button class="btn primary">Save</button></div></form>`
+      : `<div class="dv-detail" style="--c:${colorOf(sj)}">
+        <div class="dv-d-head"><b>${dvEsc(taskName(e, names))}</b><button class="icon-btn dv-d-edit" title="Edit">${icon("edit")}</button><button class="icon-btn dv-d-del" title="Delete">${icon("trash")}</button><button class="icon-btn dv-d-close" title="Close">${icon("close")}</button></div>
         <dl><dt>Time</dt><dd>${clockAt(sel.start)} – ${clockAt(sel.end)}</dd>
         <dt>Focused</dt><dd>${fmtMins(e.min)}${e.lap ? " (lap)" : ""}</dd>
         ${sj ? `<dt>Subject</dt><dd><span class="subj" style="--c:${colorOf(sj)}">${dvEsc(sj)}</span></dd>` : ""}
         ${e.leaves ? `<dt>Tab switches</dt><dd>${e.leaves}</dd>` : ""}
         <dt>Note</dt><dd class="dv-note">${e.note ? dvEsc(e.note) : '<span class="dv-muted">No note</span>'}</dd></dl></div>`;
-    }
+    } else if (dvGone) detail = `<div class="dv-detail dv-gone"><span>Deleted ${dvEsc(taskName(dvGone, names))}, ${fmtMins(dvGone.min)}</span><button class="btn dv-undo" type="button">Undo</button></div>`;
     $(".sheet-body", dayEl).innerHTML = `
       <div class="dv-sum"><span><b>${fmtMins(total)}</b> focused</span><span><b>${items.length}</b> session${items.length === 1 ? "" : "s"}</span>${todos.length ? `<span><b>${todos.filter((t) => t.done).length}/${todos.length}</b> tasks done</span>` : ""}</div>
       ${detail}
       ${items.length ? "" : `<p class="dv-empty">No focus sessions on this day.</p>`}
       <div class="dv-grid" style="height:${(h1 - h0) * HOUR}px">${hours.join("")}<div class="dv-lanes">${blocks}</div>${now}</div>`;
-    dvAll(".dv-block").forEach((b) => (b.onclick = () => { const t = items[+b.dataset.i].e.t; dvSel = dvSel === t ? null : t; renderDayView(); }));
+    dvAll(".dv-block").forEach((b) => (b.onclick = () => { const t = items[+b.dataset.i].e.t; dvSel = dvSel === t ? null : t; dvEdit = false; dvGone = null; renderDayView(); }));
     const dc = $(".dv-d-close", dayEl); if (dc) dc.onclick = () => { dvSel = null; renderDayView(); };
+    const undo = $(".dv-undo", dayEl); if (undo) undo.onclick = () => { const e = dvGone; dvGone = null; restore(e); dvSel = e.t; renderDayView(); };
+    if (!sel) return;
+    const form = $(".dv-form", dayEl);
+    if (form) bindSessionForm(form, sel.e, names);
+    else {
+      $(".dv-d-edit", dayEl).onclick = () => { dvEdit = true; renderDayView(); $(".dv-form [name=min]", dayEl).select(); };
+      $(".dv-d-del", dayEl).onclick = () => { dvGone = amend(sel.e, null); dvSel = null; renderDayView(); };
+    }
   }
-  const shiftDay = (n) => { const [y, m, d] = dvDay.split("-").map(Number); dvDay = ymd(addDays(new Date(y, m - 1, d), n)); dvSel = null; renderDayView(); };
+  const plainName = (e, names) => { const n = taskName(e, names); return n === "Untitled" ? "" : n; };
+  function bindSessionForm(form, e, names) {
+    const done = () => { dvEdit = false; renderDayView(); };
+    $(".dv-cancel", form).onclick = done;
+    form.onkeydown = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); done(); } };
+    form.onsubmit = (ev) => {
+      ev.preventDefault();
+      const v = (k) => form.elements[k].value.trim(), typed = window.subjects.parse(v("task")), change = { note: v("note") };
+      const sj = window.subjects.parse("#" + v("subject").replace(/^#/, "").replace(/\s+/g, "-")).subject;
+      change.subject = typed.subject || sj;
+      change.task = typed.text;
+      if (typed.text !== plainName(e, names)) change.todo = ""; // it's about something else now
+      const min = Math.max(1, Math.min(720, Math.round(+v("min")) || e.min));
+      // it keeps its start, so a timer left running can be cut back to when you really stopped
+      if (min !== Math.round(e.min)) { change.min = min; change.t = Math.min(Date.now(), e.t - e.min * 60000 + min * 60000); }
+      const saved = amend(e, change);
+      if (saved) dvSel = saved.t;
+      done();
+    };
+  }
+  const shiftDay = (n) => { const [y, m, d] = dvDay.split("-").map(Number); dvDay = ymd(addDays(new Date(y, m - 1, d), n)); dvSel = null; dvEdit = false; dvGone = null; renderDayView(); };
   $(".dv-prev", dayEl).onclick = () => shiftDay(-1);
   $(".dv-next", dayEl).onclick = () => shiftDay(1);
-  $(".dv-today", dayEl).onclick = () => { dvDay = ymd(new Date()); dvSel = null; renderDayView(); };
+  $(".dv-today", dayEl).onclick = () => { dvDay = ymd(new Date()); dvSel = null; dvEdit = false; dvGone = null; renderDayView(); };
   document.addEventListener("keydown", (e) => {
     if (dayEl.hidden || e.target.matches("input, textarea")) return;
     if (e.key === "ArrowLeft") shiftDay(-1); else if (e.key === "ArrowRight") shiftDay(1);
   });
   window.openDayView = (day) => {
-    dvDay = day || ymd(new Date()); dvSel = null; renderDayView(); open(dayEl);
+    dvDay = day || ymd(new Date()); dvSel = null; dvEdit = false; dvGone = null; dvBack = false; renderDayView(); hideTip(); open(dayEl);
     // start scrolled to the first session (or to now)
     requestAnimationFrame(() => {
       const sh = $(".sheet", dayEl), first = $(".dv-block", dayEl) || $(".dv-now", dayEl), grid = $(".dv-grid", dayEl);
