@@ -127,6 +127,7 @@
     if (!["focus", "short", "long"].includes(t.mode)) Object.assign(t, { mode: "focus", remaining: null, endAt: null });
     if (!(t.remaining > 0)) t.remaining = null;
     if (!(t.endAt > 0)) t.endAt = null;
+    if (!(typeof t.stopped === "number" && t.stopped > 0 && t.stopped < 8e15)) delete t.stopped;
     return s;
   }
   // Fonts that were dropped, and what replaces them (saved state, old theme links, My themes)
@@ -1535,7 +1536,7 @@
       for (const b of modeBtns()) { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - sp.target); if (d < bestD) { bestD = d; best = b; } }
       if (best.dataset.mode !== timer.mode) {
         if (strictBlocks("switch modes")) best = modeBtns().find((b) => b.dataset.mode === timer.mode) || best;
-        else setMode(best.dataset.mode);
+        else switchMode(best.dataset.mode);
       }
       sp.target = best.offsetLeft + best.offsetWidth / 2;
       sp.released = true; sp.relT = performance.now();
@@ -1611,15 +1612,26 @@
     if (!isRunning()) return;
     if (strictLocked()) return strictPause();
     timer.remaining = currentRemaining();
-    timer.endAt = null;
+    timer.endAt = null; timer.stopped = Date.now();
     save(); stopLoop(); renderControls(); renderClock();
   }
   function reset() {
     if (strictBlocks("reset")) return;
+    countEarly();
     timer.warned = false;
     timer.endAt = null; timer.remaining = state.durations[timer.mode] * 60; timer.lapped = 0; timer.len = 0;
     save(); stopLoop(); renderControls(); renderClock();
   }
+  // Stopping a focus session before the end still counts the minutes done, dated to when they were done.
+  // Giving up in strict mode is the exception: that session doesn't count.
+  function countEarly() {
+    if (timer.mode !== "focus") return;
+    const done = (sessionLen() - currentRemaining()) / 60 - (timer.lapped || 0);
+    if (done < 1) return;
+    const at = isRunning() ? Math.min(Date.now(), timer.endAt) : timer.stopped || Date.now();
+    window.dispatchEvent(new CustomEvent("focus-complete", { detail: { minutes: Math.round(done), at, task: state.task.trim(), todoId: state.taskTodo || "", leaves, early: true } }));
+  }
+  function switchMode(mode) { countEarly(); setMode(mode); }
   // Lap: log the part of the focus session done so far (e.g. before switching subjects)
   // and keep the clock running. The rest of the session is logged when it ends.
   function lap() {
@@ -1848,8 +1860,8 @@
     $("#start-btn").onclick = () => (isRunning() ? pause() : start());
     $("#reset-btn").onclick = reset;
     $("#lap-btn").onclick = lap;
-    $("#skip-btn").onclick = () => { if (strictBlocks("skip")) return; setMode(nextMode()); renderSessions(); };
-    $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; setMode(b.dataset.mode); }));
+    $("#skip-btn").onclick = () => { if (strictBlocks("skip")) return; countEarly(); setMode(nextMode()); renderSessions(); };
+    $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; switchMode(b.dataset.mode); }));
     bindPillDrag();
     bindTabGlass();
     bindLiveClock();
@@ -2050,7 +2062,7 @@
       else if (k === "m" && state.bg.type === "youtube") $("#sound-btn").click();
       else if (k === "t") fire("toggle-dock");
       else if (k === "," ) openPanel();
-      else if (k === "1" || k === "2" || k === "3") { const m = ["focus", "short", "long"][+k - 1]; if (m !== timer.mode && !strictBlocks("switch modes")) setMode(m); }
+      else if (k === "1" || k === "2" || k === "3") { const m = ["focus", "short", "long"][+k - 1]; if (m !== timer.mode && !strictBlocks("switch modes")) switchMode(m); }
       else if (k === "q") fire("next-quote");
       else if (k === "o") fire("plan-tomorrow");
       else if (k === "w") fire("toggle-widgets");

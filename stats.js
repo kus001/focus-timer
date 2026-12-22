@@ -36,7 +36,8 @@
     window.dispatchEvent(new CustomEvent("session-logged", { detail: { entry, taskText: todo ? todo.text : d.task || "" } }));
     if (st.log.length > 5000) st.log = st.log.slice(-5000);
     save(); renderBadge(); if (isOpen("stats")) renderStats();
-    if (lap || st.askNote !== false) askNote(entry, todo ? todo.text : d.task, lap);
+    if (lap || st.askNote !== false) askNote(entry, todo ? todo.text : d.task, lap, d.early);
+    else if (d.early) window.toast?.(`${fmtMins(entry.min)} saved to your stats`);
     setTimeout(renderGoal, 0); // the calendar adds today's minutes in the same event
   }
   window.addEventListener("focus-complete", (e) => logFocus(e, false));
@@ -136,11 +137,12 @@
     <button type="submit" class="btn primary">Save</button><button type="button" class="btn ghost note-skip">Skip</button></form>`;
   document.body.appendChild(noteCard);
   let noteFor = null, noteTimer = 0;
-  function askNote(entry, task, lap) {
+  function askNote(entry, task, lap, early) {
     noteFor = entry;
     const name = window.subjects ? window.subjects.parse(task || "").text : task;
     $(".note-title", noteCard).textContent = lap
       ? `Lap logged: ${fmtMins(entry.min)}${name ? " on " + name : ""}. The clock keeps going. What did you get done?`
+      : early ? `${fmtMins(entry.min)}${name ? " on " + name : ""} saved. Want to jot down where you left off?`
       : `Nice work: ${fmtMins(entry.min)}${name ? " on " + name : ""}. Want to jot down what you got done?`;
     $("input", noteCard).value = "";
     noteCard.hidden = false; requestAnimationFrame(() => noteCard.classList.add("show"));
