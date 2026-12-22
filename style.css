@@ -910,8 +910,10 @@ body.light .modes { background: rgba(8,8,10,.92); border-color: rgba(0,0,0,.2); 
 }
 @media (min-width: 1000px) { body.dock-open .topbar .brand { left: calc(50% + 175px); } }
 
-/* ---- Quote dragged over the timer: the timer frosts, the quote stays sharp; on release it glides away ---- */
+/* ---- Quote or widgets dragged over the timer: the timer frosts, they stay sharp; on release they glide away ---- */
 .center { transition: padding .3s ease, filter .25s ease, opacity .25s ease; }
+body.pw-over .center { filter: blur(7px); opacity: .45; }
+body.pw-over .quote { opacity: 1 !important; }
 
 /* Sticky header of stats / shortcuts: no bar - a blur + tint that fades out downward so scrolled content dissolves under it */
 .sheet-head {
@@ -1356,7 +1358,8 @@ body.live-clock .modes, body.live-clock .task, body.live-clock .controls, body.l
 .clock.live.style-ring .ampm { display: block; margin: 0; font-size: .32em; vertical-align: 0; text-align: center; }
 .clock.live.style-words .ampm { font-size: .5em; vertical-align: .1em; }
 
-/* quote dragged over the top buttons, the dock or the music player: they frost like the timer does */
+/* dragged over the top buttons, the dock or each other: that part frosts like the timer does */
+.q-under { filter: blur(6px); opacity: .45; transition: filter .2s, opacity .2s; }
 #dock-btn, .top-actions, .brand, .dock .widget { transition: filter .2s, opacity .2s; }
 
 /* Flip cards: split-flap halves, only there while a card is flipping (cardsInto in app.js).
@@ -2051,7 +2054,7 @@ body.pw-has-focus #goal { visibility: hidden; }
 /* what a widget offers sits in a bar above it, so it never covers what the widget says */
 .pw-tools { position: absolute; z-index: 1; left: 50%; bottom: 100%; translate: -50% 0; display: flex; gap: 2px; padding-bottom: 6px; opacity: 0; visibility: hidden; transition: opacity .15s, visibility .15s; cursor: default; }
 .pw.under .pw-tools { bottom: auto; top: 100%; padding: 6px 0 0; }
-.pw:hover .pw-tools, .pw:focus-within .pw-tools { opacity: 1; visibility: visible; }
+.pw:hover .pw-tools, .pw:has(:focus-visible) .pw-tools { opacity: 1; visibility: visible; }
 .pw.held .pw-tools, body.pw-drag .pw-tools { opacity: 0; visibility: hidden; }
 .pw-tools > span { display: flex; padding: 3px; background: rgba(34,34,40,.94); color: #f4f4f5; }
 body.light .pw-tools > span { background: rgba(255,255,255,.97); color: #1c1c1f; box-shadow: 0 2px 10px rgba(0,0,0,.1); }
@@ -2163,6 +2166,7 @@ body.light .pw-tools > span { background: rgba(255,255,255,.97); color: #1c1c1f;
 
 /* dragging one: an outline shows where it lands */
 .pw.held { z-index: 13; cursor: grabbing; scale: 1.03; transition: opacity .15s, scale .15s; }
+.pw.held.whole { scale: 1; }
 .pw.held.going { opacity: .3 !important; scale: .9; }
 body.pw-drag .plan-nudge, body.pw-tray-open .plan-nudge { visibility: hidden; }
 body.pw-drag, body.pw-drag * { cursor: grabbing !important; }
@@ -2218,7 +2222,7 @@ body.pw-stacked .pw-stack { display: flex; flex-wrap: wrap; justify-content: cen
 body.pw-stacked.pw-tray-open .pw-stack { padding-bottom: 270px; }
 body.pw-stacked .pw { position: relative; cursor: default; touch-action: auto; }
 body.pw-stacked .pw[data-w="quote"] { flex-basis: 100%; order: -1; display: flex; justify-content: center; margin-bottom: 8px; }
-@media (hover: none) { .pw:not(:focus-within) .pw-tools { opacity: 0; } .pw.picked .pw-tools { opacity: 1; visibility: visible; } }
+@media (hover: none) { .pw:not(:has(:focus-visible)) .pw-tools { opacity: 0; } .pw.picked .pw-tools { opacity: 1; visibility: visible; } }
 body.pw-stacked #goal { visibility: visible; }
 body.pw-stacked.pw-has-focus #goal { display: none; }
 

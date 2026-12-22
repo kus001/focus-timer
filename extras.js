@@ -212,6 +212,16 @@
     }
     return [box.offsetWidth, box.offsetHeight];
   }
+  // The same at one given text scale and width, for trying out spots
+  let baseFont = 0;
+  function measure(k, maxW) {
+    box.style.fontSize = "";
+    if (!baseFont || k === 1) baseFont = parseFloat(getComputedStyle(box).fontSize);
+    if (k < 1) box.style.fontSize = (baseFont * k).toFixed(2) + "px";
+    box.style.maxWidth = maxW + "px";
+    shrinkToText();
+    return [box.offsetWidth, box.offsetHeight];
+  }
   // The quote is a page widget: pagewidgets.js decides where it goes, this file what it says and how it looks
   window.quoteBox = {
     el: box,
@@ -221,7 +231,8 @@
       const c = $("#q-show"); c.checked = on;
       for (const ev of ["input", "change"]) c.dispatchEvent(new Event(ev, { bubbles: true }));
     },
-    fit: fitQuote,
+    get width() { return x.width; },
+    fit: fitQuote, measure,
     tap() { if (x.every === "never") nextQuote(); },
   };
   // Room taken by the timer, with some air around it
@@ -281,6 +292,7 @@
       draw();
     } }
   $("#q-next").onclick = nextQuote;
+  $("#q-reset").onclick = () => window.dispatchEvent(new Event("quote-home"));
 
   const ui = { "ui-brand": "brand", "ui-task": "task", "ui-dots": "dots", "ui-zen": "zen", "ui-opacity": "opacity" };
   for (const [id, key] of Object.entries(ui)) {
