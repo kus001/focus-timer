@@ -3,7 +3,9 @@
 (() => {
   const KEY = "focus-timer:page-widgets:v1";
   const WIDTH = 232, GAP = 8, MAX_ROWS = 5;
-  const SPOTS = ["l2", "r2", "l1", "r1", "l3", "r3"]; // order a tapped widget tries them in
+  // Columns, left to right: l and r along the window's edges, m and n right beside the timer (wide windows only)
+  const SPOTS = ["m2", "n2", "m1", "n1", "m3", "n3", "l2", "r2", "l1", "r1", "l3", "r3"]; // order a tapped widget tries them in
+  const MAX = 6, NEXT = { l: "m", m: "l", n: "r", r: "n" }, sideOf = (spot) => ("lm".includes(spot[0]) ? "l" : "r"), beside = (side) => (side === "l" ? "m2" : "n2");
   const root = document.documentElement, body = document.body;
   const $ = (s, el = document) => el.querySelector(s);
   const pad = (n) => String(n).padStart(2, "0");
@@ -24,6 +26,7 @@
   // on: widget id -> spot. data: what a widget remembers. Kinds you can have several of use ids like "countdown-x1"
   st = { on: {}, data: {}, ...st };
   if (st.count) { st.data.countdown = st.count; delete st.count; }
+  if (!st.near) { st.near = 1; if (/[lr]2/.test(st.on.quote)) st.on.quote = beside(st.on.quote[0]); } // the quote has always sat beside the clock there
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
   const kindOf = (id) => id.split("-")[0];
   const dataOf = (id) => (st.data[id] = st.data[id] || {});
@@ -339,7 +342,7 @@
   function isStacked(z) {
     return innerHeight <= 560 || (innerWidth - (z.r - z.l)) / 2 < WIDTH * zoom() + edge();
   }
-  // Up to six spots in two columns, left out when the timer or the to-do dock needs the room
+  // Three spots to a column, left out when the timer or the to-do dock needs the room
   function spots(z) {
     const w = WIDTH * zoom(), lo = $(".topbar").getBoundingClientRect().bottom + 4, area = innerHeight - 24 - lo;
     const rows = area >= 480 * zoom() ? [1, 2, 3] : [1, 3], rowH = area / rows.length, out = {};
@@ -350,21 +353,29 @@
     };
     if (left + w <= z.l) column("l", left);
     if (right >= z.r) column("r", right);
+    const gap = 16 * zoom(), near = z.l - gap - w, far = z.r + gap;
+    if (near >= left + w + gap) column("m", near);
+    if (far + w + gap <= right) column("n", far);
     return out;
   }
   const usable = (free, id, k) => free[k] && (!free[k].quoteOnly || kindOf(id) === "quote");
   function assign(free) {
     const at = {}, taken = new Set(), ids = Object.keys(st.on);
     for (const id of ids) { const s = st.on[id]; if (usable(free, id, s) && !taken.has(s)) { at[id] = s; taken.add(s); } }
-    for (const id of ids) if (!at[id]) { const s = SPOTS.find((k) => usable(free, id, k) && !taken.has(k)); if (s) { at[id] = s; taken.add(s); } }
+    // no such spot in this window: the column next to it, then the same side, then anywhere
+    for (const id of ids) if (!at[id]) {
+      const was = st.on[id], order = [NEXT[was[0]] + was[1], ...SPOTS.filter((k) => sideOf(k) === sideOf(was)), ...SPOTS];
+      const s = order.find((k) => usable(free, id, k) && !taken.has(k)); if (s) { at[id] = s; taken.add(s); }
+    }
     return at;
   }
-  // The quote wraps to its own width: level with the clock in the middle spots, along the outer edge in the others
-  function quoteBeside(side, maxH) {
+  // The quote wraps to its own width: level with the clock in the middle spot beside it, along the column's edge in the others
+  function quoteBeside(side, maxH, free = {}) {
     const c = $("#clock").getBoundingClientRect(), z = window.layout.timerZone(), dock = dockRight();
     const gap = side === "l" ? c.left - dock : innerWidth - c.right;
     if (gap < 220) return null;
-    const off = Math.min(72, Math.max(32, gap * .12)), room = side === "l" ? z.l - dock - 8 : innerWidth - 8 - z.r;
+    const outer = free[beside(side)] && free[side + 2]; // leave the column behind it alone
+    const off = Math.min(72, Math.max(32, gap * .12)), room = side === "l" ? z.l - (outer ? outer.x + outer.w : dock + 8) : (outer ? outer.x : innerWidth - 8) - z.r;
     if (room < 150) return null;
     const [w, h] = window.quoteBox.fit(Math.min(gap - 48, room), maxH);
     return { x: side === "l" ? Math.max(dock + 8, Math.min(c.left - off - w, z.l - w)) : Math.min(innerWidth - 8 - w, Math.max(c.right + off, z.r)), y: c.top + c.height / 2 - h / 2, w, h };
@@ -374,15 +385,16 @@
     const [w, h] = window.quoteBox.fit(innerWidth - 32, space);
     return h <= space ? { x: c.left + c.width / 2 - w / 2, y: z.b + 2, w, h } : null;
   }
-  function quoteAt(key, s, maxH = s.hi - s.lo) {
-    const beside = key[1] === "2" && quoteBeside(key[0], maxH);
-    if (beside) return beside;
-    const z = window.layout.timerZone(), [w, h] = window.quoteBox.fit(key[0] === "l" ? z.l - s.x : s.x + s.w - z.r, maxH);
-    return { x: key[0] === "l" ? s.x : s.x + s.w - w, y: s.y, w, h };
+  function quoteAt(key, s, free, maxH = s.hi - s.lo) {
+    const side = sideOf(key), inner = key[0] === "m" || key[0] === "n", split = !!free[beside(side)];
+    const p = key[1] === "2" && (inner || !split) && quoteBeside(side, maxH, free);
+    if (p) return p;
+    const z = window.layout.timerZone(), [w, h] = window.quoteBox.fit(split ? s.w : side === "l" ? z.l - s.x : s.x + s.w - z.r, maxH);
+    return { x: (side === "l") !== inner ? s.x : s.x + s.w - w, y: s.y, w, h };
   }
 
   // One column, top to bottom. Lists give up rows first when it gets tight; whatever still doesn't fit waits off the page.
-  function placeColumn(side, ids, at, free) {
+  function placeColumn(ids, at, free) {
     ids.sort((a, b) => (at[a] < at[b] ? -1 : 1));
     if (!ids.length) return;
     const { lo, hi } = free[at[ids[0]]], room = hi - lo, k = zoom();
@@ -395,7 +407,7 @@
     while (used() > room) { const long = lists.filter((id) => rowsOf[id] > 2).sort((a, b) => rowsOf[b] - rowsOf[a])[0]; if (!long) break; show(long, rowsOf[long] - 1); }
     const items = ids.map((id) => {
       const s = free[at[id]];
-      return id === quote ? { id, ...quoteAt(at[id], s, room - used() + 90) } : { id, x: s.x, y: Math.min(s.y, Math.max(s.lo, s.end - height(id))), h: height(id) };
+      return id === quote ? { id, ...quoteAt(at[id], s, free, room - used() + 90) } : { id, x: s.x, y: Math.min(s.y, Math.max(s.lo, s.end - height(id))), h: height(id) };
     });
     let total = items.reduce((a, i) => a + i.h + GAP * k, -GAP * k);
     while (total > room && items.length > 1) { const out = items.pop(); els[out.id].classList.add("nofit"); total -= out.h + GAP * k; }
@@ -429,9 +441,9 @@
         else if (!typingIn(els[id]) && rowsOf[id] !== MAX_ROWS) render(id, MAX_ROWS);
       }
     } else {
-      for (const side of ["l", "r"]) placeColumn(side, ids.filter((id) => at[id]?.[0] === side), at, free);
+      for (const col of "lmnr") placeColumn(ids.filter((id) => at[id]?.[0] === col), at, free);
       if (st.on.quote && !at.quote) { // no columns in this window: beside the clock if it can, else under the timer
-        const max = innerHeight - 120, p = quoteBeside(st.on.quote[0], max) || quoteBeside(st.on.quote[0] === "l" ? "r" : "l", max) || quoteBelow();
+        const max = innerHeight - 120, side = sideOf(st.on.quote), p = quoteBeside(side, max) || quoteBeside(side === "l" ? "r" : "l", max) || quoteBelow();
         els.quote.classList.toggle("nofit", !p);
         if (p) put("quote", p);
       }
@@ -446,12 +458,12 @@
   }
 
   const isFull = () => {
-    if (Object.keys(st.on).length < SPOTS.length) return false;
+    if (Object.keys(st.on).length < MAX) return false;
     window.toast?.("The page is full. Remove a widget first."); return true;
   };
   // a second countdown or graph gets an id of its own
   const newId = (kind) => (st.on[kind] && KINDS[kind].multi ? `${kind}-${uid()}` : kind);
-  const freeSpot = (id, prefer = []) => { const free = spots(window.layout.timerZone()), taken = Object.values(st.on), open = [...prefer, ...SPOTS].filter((k) => !taken.includes(k)); return open.find((k) => usable(free, id, k)) || open[0]; };
+  const freeSpot = (id, prefer = []) => { const free = spots(window.layout.timerZone()), taken = [...Object.values(st.on), ...Object.values(assign(free))], open = [...prefer, ...SPOTS].filter((k) => !taken.includes(k)); return open.find((k) => usable(free, id, k)) || open[0]; };
 
   function add(kind) {
     if (isFull()) return;
@@ -491,10 +503,10 @@
     const q = window.quoteBox, was = st.on.quote;
     if (q.on && (!was || home === true)) {
       const old = !was && home !== true && q.oldSpot; // first time as a widget: stay near where it was dragged
-      const want = old ? (old.x < 50 ? "l" : "r") + (old.y < 36 ? 1 : old.y < 66 ? 2 : 3) : q.side + 2;
+      const want = old ? (old.x < 22 ? "l" : old.x < 50 ? "m" : old.x < 78 ? "n" : "r") + (old.y < 36 ? 1 : old.y < 66 ? 2 : 3) : beside(q.side);
       const other = Object.keys(st.on).find((id) => st.on[id] === want && id !== "quote");
       if (other && was) st.on[other] = was;
-      st.on.quote = other && !was ? freeSpot("quote", [q.side + 2, q.side + 1, q.side + 3]) : want;
+      st.on.quote = other && !was ? freeSpot("quote", SPOTS.filter((k) => sideOf(k) === q.side)) : want;
       save();
     } else if (!q.on && was) {
       delete st.on.quote; save();
@@ -536,7 +548,7 @@
     drag.dx = Math.min(drag.w - 10, drag.sx - r.left); drag.dy = Math.min(drag.h - 6, drag.sy - r.top);
     // where it would land in each spot
     drag.to = {};
-    for (const [key, s] of Object.entries(free)) if (usable(free, id, key)) drag.to[key] = quote ? quoteAt(key, s, 260) : { x: s.x, y: s.y, w: s.w, h: Math.min(s.end - s.y - 8, 124 * k) };
+    for (const [key, s] of Object.entries(free)) if (usable(free, id, key)) drag.to[key] = quote ? quoteAt(key, s, free, 260) : { x: s.x, y: s.y, w: s.w, h: Math.min(s.end - s.y - 8, 124 * k) };
     if (quote) window.quoteBox.fit(drag.w, 400);
     el.classList.add("held");
     bin.textContent = drag.fromTray ? "Drop here to cancel" : "Drop here to remove";
@@ -585,7 +597,7 @@
     if (d.fromTray) { els[d.id] = d.el; if (kindOf(d.id) !== "quote") render(d.id); }
     // dropped on another widget: the two trade places
     if (other) st.on[other] = at[d.id] || SPOTS.find((k) => usable(d.free, other, k) && !Object.values(at).includes(k)) || st.on[other];
-    st.on[d.id] = d.spot; save();
+    st.on[d.id] = d.id === "quote" && d.spot[1] === "2" && !d.free[beside(sideOf(d.spot))] ? beside(sideOf(d.spot)) : d.spot; save();
     layout(true); renderTray();
     if (d.fromTray) startTyping(d.id);
   }
