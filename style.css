@@ -2105,3 +2105,11 @@ body.pw-stacked .pw { position: relative; width: auto; cursor: default; touch-ac
 body.pw-stacked #goal { visibility: visible; }
 body.pw-stacked.pw-has-focus #goal { display: none; }
 body.pw-stacked .quote { position: relative; left: auto !important; top: auto !important; align-self: center; margin: 0 16px 26px; visibility: visible; cursor: default; touch-action: auto; }
+
+/* ---- Phones: just the timer. No quote, widgets, session dots, goal line or reminders ---- */
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  .quote, .pw, .pw-stack, .pw-tray, #widgets-btn, .sessions, .goal, .plan-nudge { display: none !important; }
+  .s-tile[data-for="q-show"], #s-quotes, .tab[data-tab="quotes"] { display: none !important; }
+  .center { gap: 30px; padding-bottom: 72px; justify-content: center; }
+}
+@media (max-height: 500px) and (pointer: coarse) { .center { gap: 12px; padding-bottom: 16px; } }

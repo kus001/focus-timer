@@ -1,5 +1,5 @@
 // Widgets on the main page: a tray to pick from, and spots beside the timer they snap to.
-// On phones and small windows there is no room beside the timer, so they stack under it instead.
+// In small windows there is no room beside the timer, so they stack under it instead. Phones show only the timer.
 (() => {
   const KEY = "focus-timer:page-widgets:v1";
   const WIDTH = 232;
@@ -23,6 +23,7 @@
   const els = {};          // id -> element on the page
   let editing = false;     // the countdown's name and date are being typed
   let drag = null;
+  const phone = matchMedia("(max-width: 600px), (max-height: 500px) and (pointer: coarse)"); // same as "Phones: just the timer" in style.css
 
   // ---------- What each widget shows ----------
   const faces = {
@@ -157,6 +158,7 @@
   }
   function layout(glide) {
     if (drag?.moved) return;
+    if (phone.matches) { body.classList.remove("pw-stacked", "pw-has-focus"); return; }
     const ids = Object.keys(st.on), z = window.layout.timerZone();
     if (!z) return;
     const stacked = ids.length > 0 && isStacked(z), k = zoom();
@@ -318,6 +320,7 @@
     if (focused) $(`[data-add="${focused}"]`, cards)?.focus();
   }
   function openTray(on = !tray.classList.contains("open")) {
+    if (on && phone.matches) return;
     tray.classList.toggle("open", on); tray.inert = !on;
     body.classList.toggle("pw-tray-open", on);
     btn.setAttribute("aria-expanded", on); btn.classList.toggle("open", on);
@@ -332,6 +335,7 @@
   let raf = 0;
   const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => layout()); };
   addEventListener("resize", soon);
+  phone.addEventListener("change", () => openTray(false));
   if (window.ResizeObserver) new ResizeObserver(soon).observe($("#clock"));
   addEventListener("load", soon);
   document.fonts?.ready.then(soon);
