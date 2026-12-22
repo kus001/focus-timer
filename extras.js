@@ -309,9 +309,8 @@
     if (inView(left, top) && !hit(left, top)) return [left, top];
     let best = null, bd = Infinity;
     for (let y = 8; y + h <= innerHeight - 8; y += 10) for (let x = 8; x + w <= innerWidth - 8; x += 10) {
-      if (hit(x, y)) continue;
       const d = Math.hypot(x - left, y - top);
-      if (d < bd) { bd = d; best = [x, y]; }
+      if (d < bd && !hit(x, y)) { bd = d; best = [x, y]; }
     }
     return best;
   }
