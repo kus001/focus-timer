@@ -1,11 +1,12 @@
-// Widgets on the main page: a tray to pick from, and spots beside the timer they snap to.
-// In small windows there is no room beside the timer, so they stack under it instead. Phones show only the timer.
+// Widgets on the main page: up to three tiles, each small, medium or large, in spots around the timer they snap to.
+// In small windows there is no room beside the timer, so they go under it instead. Phones show only the timer.
 (() => {
   const KEY = "focus-timer:page-widgets:v1";
-  const WIDTH = 232, GAP = 8, GAP_NEAR = 28, GAP_MIN = 6, MAX_ROWS = 5;
-  // Columns, left to right: l and r along the window's edges, m and n right beside the timer (wide windows only)
-  const SPOTS = ["m2", "n2", "l1", "r1", "l3", "r3", "l2", "r2", "m1", "n1", "m3", "n3"]; // order a tapped widget tries them in: spread out first
-  const MAX = 6, NEXT = { l: "m", m: "l", n: "r", r: "n" }, sideOf = (spot) => ("lm".includes(spot[0]) ? "l" : "r"), beside = (side) => (side === "l" ? "m2" : "n2");
+  const MAX = 3, MAX_HABITS = 5;
+  const SIZES = { s: [156, 156], m: [328, 156], l: [328, 328] }, SIZE_NAMES = { s: "Small", m: "Medium", l: "Large" };
+  // Columns, left to right: l and r along the window's edges, m and n beside the timer (wider windows only)
+  const SPOTS = ["m2", "n2", "l2", "r2", "l1", "r1", "l3", "r3", "m1", "n1", "m3", "n3"]; // order a tapped widget tries them in
+  const NEXT = { l: "m", m: "l", n: "r", r: "n" }, sideOf = (spot) => ("lm".includes(spot[0]) ? "l" : "r"), beside = (side) => (side === "l" ? "m2" : "n2");
   const root = document.documentElement, body = document.body;
   const $ = (s, el = document) => el.querySelector(s);
   const pad = (n) => String(n).padStart(2, "0");
@@ -23,7 +24,8 @@
 
   let st;
   try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { st = {}; }
-  // on: widget id -> spot. data: what a widget remembers. Kinds you can have several of use ids like "countdown-x1"
+  // on: widget id -> spot, first one gets its way when space is tight. data: what a widget remembers, its size included.
+  // Kinds you can have several of use ids like "countdown-x1"
   st = { on: {}, data: {}, ...st };
   if (st.count) { st.data.countdown = st.count; delete st.count; }
   if (!st.near) { st.near = 1; if (/[lr]2/.test(st.on.quote)) st.on.quote = beside(st.on.quote[0]); } // the quote has always sat beside the clock there
@@ -32,7 +34,8 @@
   const dataOf = (id) => (st.data[id] = st.data[id] || {});
 
   const els = {};            // id -> element on the page
-  const rowsOf = {};         // id -> how many list rows it shows now
+  const shown = {};          // id -> size it is drawn in now
+  let placed = {};           // id -> where it is now
   const editing = new Set(); // countdowns whose name and date are being typed
   let addingHabit = false;
   let drag = null;
@@ -52,28 +55,29 @@
   const subjectColor = (name) => (name ? window.subjects.color(name) : "color-mix(in srgb, var(--text) 35%, transparent)");
 
   // ---------- The widgets ----------
-  // face(box, ctx) draws one. ctx: { id, data, rows, preview }. count(data) is set on lists that can show fewer rows.
+  // face(box, ctx) draws one. ctx: { id, data, size, preview }. sizes: the ones it comes in, the first is what you get when adding it.
+  // tools(id, data): extra buttons for the little bar above the tile.
   const KINDS = {
     focus: {
-      name: "Today's focus", title: "Open stats", click: openStats,
-      face(box) {
-        const { done, goal, streak } = window.focusToday();
-        header(box, "Today");
-        box.append(node("div", "pw-big", fmtMins(done)));
-        if (goal) box.append(bar((done / goal) * 100));
-        const sub = [goal && (done >= goal ? "Goal reached" : `of ${fmtMins(goal)}`), streak > 1 && `${streak} days in a row`].filter(Boolean).join(" \u00b7 ");
-        if (sub) box.append(node("div", "pw-sub", sub));
+      name: "Today's focus", title: "Open stats", click: openStats, sizes: "sm",
+      face(box, { size }) {
+        const { done, goal, streak } = window.focusToday(), left = node("div", "pw-col");
+        header(left, "Today");
+        left.append(node("div", "pw-big", fmtMins(done)));
+        if (goal) left.append(bar((done / goal) * 100), node("div", "pw-sub", done >= goal ? "Goal reached" : `of ${fmtMins(goal)}`));
+        if (streak > 1) left.append(node("div", "pw-sub", `${streak} days in a row`));
+        box.append(left);
+        if (size === "m") { box.classList.add("pw-two"); const right = node("div", "pw-col"), { list, plot } = plotOf("bars", size); header(right, "This week"); right.append(plot); box.append(right); hoverDays(plot, list, right); }
       },
     },
     todos: {
-      name: "Next to-dos",
-      count: () => window.todoStore.todos.filter((t) => !t.done).length,
-      face(box, { rows }) {
-        const today = ymd(new Date());
+      name: "Next to-dos", sizes: "msl",
+      face(box, { size }) {
+        const today = ymd(new Date()), rows = { s: 3, m: 4, l: 5 }[size];
         const open = window.todoStore.todos.filter((t) => !t.done);
         // overdue and dated ones first, soonest on top; the rest keep their order
         const next = [...open.filter((t) => t.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), ...open.filter((t) => !t.date)];
-        header(box, "Next up");
+        header(box, "Next up", ...(next.length > rows ? [more(next.length - rows, openTodos)] : []));
         if (!next.length) { box.append(node("div", "pw-sub", "Nothing on your list"), btn("pw-link", "Add a to-do", openTodos)); return; }
         const ul = node("ul", "pw-list");
         for (const t of next.slice(0, rows)) {
@@ -81,68 +85,78 @@
           const tick = btn("pw-tick", null, () => { li.classList.add("done"); setTimeout(() => window.todoStore.toggle(t.id), 450); });
           tick.setAttribute("aria-label", `Done: ${t.text}`);
           if (t.subject) tick.style.color = subjectColor(t.subject);
-          const text = btn("pw-text", t.text, () => setTask(t.id)); text.title = "Work on this";
+          const text = btn("pw-text", t.text, () => setTask(t.id)); text.title = `Work on this: ${t.text}`;
           li.append(tick, text);
-          if (t.date) li.append(node("small", t.date < today ? "late" : "", t.date === today ? "Today" : shortDate(t.date)));
+          if (t.date && size !== "s") li.append(node("small", t.date < today ? "late" : "", t.date === today ? "Today" : shortDate(t.date)));
           ul.append(li);
         }
         box.append(ul);
-        if (next.length > rows) box.append(more(next.length - rows, openTodos));
       },
     },
     countdown: {
-      name: "Countdown", multi: true, title: "Change the name or date",
-      click(id) { if (!editing.has(id) && dataOf(id).date) { editing.add(id); redraw(id); $("input", els[id]).focus(); } },
-      face(box, { id, data, preview }) {
+      name: "Countdown", multi: true, title: "Change the name or date", sizes: "sm",
+      click(id) { if (!editing.has(id) && dataOf(id).date) { editing.add(id); render(id); $("input", els[id]).focus(); } },
+      face(box, { id, data, size, preview }) {
         if (!preview && (editing.has(id) || !data.date)) return countForm(box, id, data);
-        if (!data.date) { header(box, "Finals"); box.append(node("div", "pw-big", "24 days")); return; }
-        const days = Math.round((parseYmd(data.date) - parseYmd(ymd(new Date()))) / 864e5), n = Math.abs(days);
-        header(box, data.name || "Countdown");
-        box.append(node("div", "pw-big", days === 0 ? "Today" : `${n} day${n > 1 ? "s" : ""}${days < 0 ? " ago" : ""}`));
-        box.append(node("div", "pw-sub", dayName(parseYmd(data.date), { weekday: "short", month: "short", day: "numeric" })));
+        if (!data.date) data = { name: "Finals", date: ymd(addDays(new Date(), 24)) };
+        const days = Math.round((parseYmd(data.date) - parseYmd(ymd(new Date()))) / 864e5), n = Math.abs(days), left = node("div", "pw-col");
+        header(left, data.name || "Countdown");
+        left.append(node("div", "pw-num", days === 0 ? "Today" : n), node("div", "pw-sub", days === 0 ? "" : `day${n > 1 ? "s" : ""}${days < 0 ? " ago" : ""}`), node("div", "pw-sub pw-end", dayName(parseYmd(data.date), { weekday: "short", month: "short", day: "numeric" })));
+        box.append(left);
+        if (size !== "m") return;
+        box.classList.add("pw-two");
+        const right = node("div", "pw-col pw-days"); // a dot for every day left, a row for every week
+        for (let i = 0; i < Math.min(49, Math.max(0, days)); i++) right.append(node("i"));
+        if (days > 49) right.append(node("small", "", `and ${days - 49} more`));
+        box.append(right);
       },
     },
     quote: {
-      name: "Quotes", click: () => window.quoteBox.tap(),
+      name: "Quotes", click: () => window.quoteBox.tap(), sizes: "",
       face(box, { preview }) {
         if (preview) box.append(node("div", "pw-quote", $("#quote-text").textContent.trim() || "Little by little, one travels far."));
         else box.append(window.quoteBox.el);
       },
     },
     note: {
-      name: "Sticky note",
+      name: "Sticky note", sizes: "sml",
       face(box, { data, preview }) {
         header(box, "Note");
         if (preview) { box.append(node("div", "pw-pre", data.text || "Office hours moved to Thursday, room 204")); return; }
-        const t = node("textarea", "pw-note"); t.value = data.text || ""; t.placeholder = "Write anything"; t.rows = 1; t.setAttribute("aria-label", "Sticky note");
-        t.oninput = () => { data.text = t.value; save(); const h = t.offsetHeight; grow(t); if (t.offsetHeight !== h) layout(); };
+        const t = node("textarea", "pw-note"); t.value = data.text || ""; t.placeholder = "Write anything"; t.setAttribute("aria-label", "Sticky note");
+        t.oninput = () => { data.text = t.value; save(); };
         t.onblur = () => renderTray();
         t.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); t.blur(); } };
         box.append(t);
       },
     },
     habits: {
-      name: "Daily habits",
-      face(box, { id, data, rows, preview }) {
+      name: "Daily habits", sizes: "sml",
+      tools: (id, data) => (data.items?.length && data.items.length < MAX_HABITS ? [iconBtn("plus", "Add a habit", () => startHabit(id))] : []),
+      face(box, { id, data, size, preview }) {
         const sample = preview && !data.items?.length;
         const items = sample ? [{ id: "a", text: "Gym" }, { id: "b", text: "Read 10 pages" }, { id: "c", text: "Sleep by 11" }] : data.items || [];
         const today = ymd(new Date()), done = sample ? ["a"] : data.done?.[today] || [];
         const h = header(box, "Habits");
         if (items.length) h.append(node("small", "", `${items.filter((i) => done.includes(i.id)).length} of ${items.length}`));
         const ul = node("ul", "pw-list");
-        for (const it of items.slice(0, rows)) {
+        for (const it of items) {
           const on = done.includes(it.id), li = node("li", on ? "done" : "");
           const flip = () => {
             data.done = data.done || {};
             data.done[today] = on ? done.filter((x) => x !== it.id) : [...done, it.id];
             const old = ymd(addDays(new Date(), -60)); for (const k of Object.keys(data.done)) if (k < old) delete data.done[k];
-            save(); redraw(id); renderTray();
+            save(); render(id); renderTray();
           };
           const tick = btn("pw-tick", null, flip); tick.setAttribute("role", "checkbox"); tick.setAttribute("aria-checked", on); tick.setAttribute("aria-label", it.text);
-          li.append(tick, btn("pw-text", it.text, flip));
-          const run = habitRun(data, it.id);
-          if (run > 1) li.append(node("small", "pw-run", `${run} days`));
-          const x = btn("pw-del", null, () => { data.items = data.items.filter((i) => i.id !== it.id); save(); redraw(id); renderTray(); });
+          const text = btn("pw-text", it.text, flip); text.title = it.text;
+          li.append(tick, text);
+          if (size !== "s") { // the last seven days, today at the end
+            const week = node("span", "pw-week"); week.title = "Last 7 days";
+            for (let i = 6; i >= 0; i--) week.append(node("i", (data.done?.[ymd(addDays(new Date(), -i))] || []).includes(it.id) ? "on" : ""));
+            li.append(week);
+          }
+          const x = btn("pw-del", null, () => { data.items = data.items.filter((i) => i.id !== it.id); save(); render(id); renderTray(); });
           x.innerHTML = window.icon("close"); x.title = "Remove"; x.setAttribute("aria-label", `Remove ${it.text}`);
           li.append(x); ul.append(li);
         }
@@ -152,43 +166,41 @@
           const f = node("form", "pw-form"), i = node("input"); i.type = "text"; i.maxLength = 40; i.placeholder = "Read 10 pages"; i.setAttribute("aria-label", "New habit");
           f.append(i);
           const take = () => { const text = i.value.trim(); i.onblur = null; if (text) { (data.items = data.items || []).push({ id: uid(), text }); save(); } return text; };
-          f.onsubmit = (e) => { e.preventDefault(); addingHabit = !!take() && data.items.length < MAX_ROWS; redraw(id); if (addingHabit) $("input", els[id]).focus(); };
-          i.onblur = () => { take(); addingHabit = false; setTimeout(() => { redraw(id); renderTray(); }, 0); };
-          i.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); i.onblur = null; addingHabit = false; redraw(id); } };
-          box.append(f);
-        } else if (items.length < MAX_ROWS) box.append(btn("pw-link" + (items.length ? " pw-quiet" : ""), "Add a habit", () => { addingHabit = true; redraw(id); $("input", els[id]).focus(); }));
+          f.onsubmit = (e) => { e.preventDefault(); addingHabit = !!take() && data.items.length < MAX_HABITS; render(id); if (addingHabit) $("input", els[id]).focus(); };
+          i.onblur = () => { take(); addingHabit = false; setTimeout(() => { render(id); renderTray(); }, 0); };
+          i.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); i.onblur = null; addingHabit = false; render(id); } };
+          box.append(f); f.scrollIntoView?.({ block: "nearest" });
+        } else if (!items.length) box.append(btn("pw-link", "Add a habit", () => startHabit(id)));
       },
     },
     goals: {
-      name: "Weekly goals", title: "Open stats", click: openStats,
-      count: () => window.focusData.goals().length,
-      face(box, { rows, preview }) {
-        let list = window.focusData.goals();
+      name: "Weekly goals", title: "Open stats", click: openStats, sizes: "msl",
+      face(box, { size, preview }) {
+        let list = window.focusData.goals(); const rows = { s: 3, m: 3, l: 6 }[size];
         if (preview && !list.length) list = [{ name: "math", mins: 250, target: 360 }, { name: "english", mins: 90, target: 180 }].map((g) => ({ ...g, color: subjectColor(g.name), pct: (g.mins / g.target) * 100 }));
-        header(box, "This week");
-        if (!list.length) { box.append(node("div", "pw-sub", "No weekly goals yet"), btn("pw-link", "Set one in Stats", (e) => { e.stopPropagation(); openStats(); })); return; }
+        header(box, "Weekly goals", ...(list.length > rows ? [more(list.length - rows, (e) => { e.stopPropagation(); openStats(); })] : []));
+        if (!list.length) { box.append(node("div", "pw-sub", "None set yet"), btn("pw-link", "Set one in Stats", (e) => { e.stopPropagation(); openStats(); })); return; }
+        const all = node("div", "pw-goals");
         for (const g of list.slice(0, rows)) {
           const r = node("div", "pw-goal"), top = node("div", "pw-line");
-          top.append(node("span", "", g.name), node("small", "", g.mins >= g.target ? "Done" : `${fmtMins(g.mins)} of ${fmtMins(g.target)}`));
-          r.append(top, bar(g.pct, g.color)); box.append(r);
+          top.append(node("span", "", g.name), node("small", "", g.mins >= g.target ? "Done" : size === "s" ? Math.floor(g.pct) + "%" : `${fmtMins(g.mins)} of ${fmtMins(g.target)}`));
+          r.append(top, bar(g.pct, g.color)); all.append(r);
         }
-        if (list.length > rows) box.append(more(list.length - rows, (e) => { e.stopPropagation(); openStats(); }));
+        box.append(all);
       },
     },
     subjects: {
-      name: "Time by subject",
-      face(box, { id, data, preview }) {
-        const week = data.range === "week", now = new Date();
-        let list = window.focusData.subjects((week ? window.focusData.weekStart() : addDays(now, 0)).getTime());
+      name: "Time by subject", sizes: "sml",
+      tools(id, data) {
+        return [["day", "Today"], ["week", "Week"]].map(([v, label]) => { const b = btn("pw-word", label, () => { data.range = v; save(); render(id); renderTray(); }); b.setAttribute("aria-pressed", (v === "week") === (data.range === "week")); return b; });
+      },
+      face(box, { data, size, preview }) {
+        const week = data.range === "week", rows = { s: 3, m: 4, l: 8 }[size];
+        let list = window.focusData.subjects((week ? window.focusData.weekStart() : addDays(new Date(), 0)).getTime());
         if (preview && !list.length) list = [{ name: "math", mins: 80 }, { name: "english", mins: 45 }, { name: "chem", mins: 25 }];
-        const h = header(box, "Subjects", node("small", "pw-when", week ? "this week" : "today"));
-        const seg = node("span", "pw-seg");
-        for (const [v, label] of [["day", "Today"], ["week", "Week"]]) {
-          const b = btn("", label, () => { data.range = v; save(); redraw(id); renderTray(); }); b.setAttribute("aria-pressed", (v === "week") === week); seg.append(b);
-        }
-        h.append(seg);
-        if (!list.length) { box.append(node("div", "pw-sub", week ? "Nothing yet this week" : "Nothing yet today")); return; }
-        if (list.length > 4) list = [...list.slice(0, 3), { name: "other", rest: true, mins: list.slice(3).reduce((a, s) => a + s.mins, 0) }];
+        header(box, size === "s" ? (week ? "This week" : "Today") : week ? "Subjects this week" : "Subjects today", ...(size !== "s" && list.length ? [node("small", "", fmtMins(list.reduce((a, s) => a + s.mins, 0)))] : []));
+        if (!list.length) { box.append(node("div", "pw-sub", "No focus logged yet")); return; }
+        if (list.length > rows) list = [...list.slice(0, rows - 1), { name: "other", rest: true, mins: list.slice(rows - 1).reduce((a, s) => a + s.mins, 0) }];
         const split = node("div", "pw-split"), color = (s) => (s.rest ? subjectColor("") : subjectColor(s.name));
         for (const s of list) { const i = node("i"); i.style.flexGrow = s.mins; i.style.background = color(s); split.append(i); }
         box.append(split);
@@ -196,137 +208,161 @@
       },
     },
     graph: {
-      name: "Focus graph", multi: true,
-      face(box, { id, data, preview }) { drawGraph(box, id, data, preview); },
+      name: "Focus graph", multi: true, sizes: "msl",
+      tools: (id, data) => Object.entries(STYLES).map(([key, [icon, label]]) => { const b = iconBtn(icon, label, () => { data.style = key; save(); render(id); renderTray(); }); b.setAttribute("aria-pressed", key === (STYLES[data.style] ? data.style : "bars")); return b; }),
+      face(box, { data, size, preview }) {
+        const style = STYLES[data.style] ? data.style : "bars", { list, plot, title } = plotOf(style, size, preview);
+        const total = list.reduce((a, x) => a + x.min, 0), ring = style === "rings" && size === "s";
+        header(box, title);
+        if (!ring) box.append(node("div", "pw-total", total || style === "rings" ? fmtMins(total) : "Nothing yet"));
+        plot.setAttribute("role", "img"); plot.setAttribute("aria-label", `${title}: ${fmtMins(total)}`);
+        box.append(plot);
+        hoverDays(plot, list, box);
+      },
     },
     sessions: {
-      name: "Session switch",
-      face(box) {
+      name: "Session switch", sizes: "sm",
+      face(box, { size }) {
         const now = window.sessionLengths || "25,5,15", [f, s, l] = now.split(",");
         const all = [...new Set([...document.querySelectorAll("[data-dur]")].map((b) => b.dataset.dur))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-        header(box, "Session");
+        header(box, "Session", ...(all.includes(now) ? [] : [node("small", "", `${f} min`)]));
         const row = node("div", "pw-chips");
         for (const d of all) {
           const b = btn("", parseInt(d, 10), () => $(`[data-dur="${d}"]`).click());
           b.setAttribute("aria-pressed", d === now); b.setAttribute("aria-label", `${parseInt(d, 10)} minutes`); row.append(b);
         }
-        box.append(row, node("div", "pw-sub", `${all.includes(now) ? "" : `${f} min now, `}${s} min break, ${l} long`));
+        box.append(row);
+        if (size === "m") box.append(node("div", "pw-sub", `${s} min break, ${l} min long break`));
       },
     },
     pickup: {
-      name: "Where you left off",
-      face(box, { preview }) {
+      name: "Where you left off", sizes: "ms",
+      face(box, { size, preview }) {
         const e = window.focusData.last() || (preview ? { t: Date.now() - 864e5, note: "Stopped at question 6, check the sign", task: "Problem set 4" } : null);
-        header(box, "Where you left off");
+        const ago = e && Math.round((parseYmd(ymd(new Date())) - parseYmd(ymd(new Date(e.t)))) / 864e5);
+        const when = !e ? "" : ago === 0 ? "Today" : ago === 1 ? "Yesterday" : dayName(new Date(e.t), { month: "short", day: "numeric" });
+        header(box, size === "s" ? "Left off" : "Where you left off", node("small", "", when));
         if (!e) { box.append(node("div", "pw-sub", "Leave a note after a session and it shows up here")); return; }
         box.append(node("div", "pw-pre", e.note || e.task || "A focus session"));
-        const ago = Math.round((parseYmd(ymd(new Date())) - parseYmd(ymd(new Date(e.t)))) / 864e5);
-        const when = ago === 0 ? "today" : ago === 1 ? "yesterday" : dayName(new Date(e.t), { month: "short", day: "numeric" });
-        box.append(node("div", "pw-sub", [e.note && e.task, when].filter(Boolean).join(", ")));
-        if (e.task && !preview) box.append(btn("pw-link", "Continue", () => setTask(e.todo, e.raw)));
+        const foot = node("div", "pw-foot");
+        if (e.note && e.task && size === "m") foot.append(node("small", "", e.task));
+        if (e.task && !preview) foot.append(btn("pw-link", "Continue", () => setTask(e.todo, e.raw)));
+        box.append(foot);
       },
     },
   };
   const BASIC = ["focus", "todos", "countdown"], ALL = Object.keys(KINDS);
+  const sizeOf = (id) => { const { sizes } = KINDS[kindOf(id)], s = st.data[id]?.size; return s && sizes.includes(s) ? s : sizes[0]; };
   for (const id of Object.keys(st.on)) if (!KINDS[kindOf(id)]) delete st.on[id];
+  { // three at most: the quote stays, then the ones that were added first. What was typed in the others is kept.
+    const ids = Object.keys(st.on), quote = window.quoteBox.on, keep = ids.filter((id) => id !== "quote").slice(0, MAX - quote);
+    if (ids.length - (ids.includes("quote") ? 1 : 0) > keep.length) { for (const id of ids) if (id !== "quote" && !keep.includes(id)) delete st.on[id]; save(); }
+  }
 
   function countForm(box, id, data) {
     const form = node("form", "pw-form"), name = node("input"), date = node("input"), ok = node("button", "", "Done");
     name.type = "text"; name.placeholder = "What's coming up?"; name.maxLength = 40; name.value = data.name || ""; name.setAttribute("aria-label", "Name");
     date.type = "date"; date.required = true; date.value = data.date || ""; date.setAttribute("aria-label", "Date");
-    const row = node("div", "pw-row"); row.append(date, ok); form.append(name, row);
-    form.onsubmit = (e) => { e.preventDefault(); data.name = name.value.trim(); data.date = date.value; editing.delete(id); save(); redraw(id); renderTray(); };
-    form.onkeydown = (e) => { if (e.key === "Escape" && data.date) { e.stopPropagation(); editing.delete(id); redraw(id); } };
+    form.append(name, date, ok);
+    form.onsubmit = (e) => { e.preventDefault(); data.name = name.value.trim(); data.date = date.value; editing.delete(id); save(); render(id); renderTray(); };
+    form.onkeydown = (e) => { if (e.key === "Escape" && data.date) { e.stopPropagation(); editing.delete(id); render(id); } };
     box.append(form);
   }
-  // days in a row a habit was done, still alive if today isn't ticked yet
-  function habitRun(data, id) {
-    const has = (n) => (data.done?.[ymd(addDays(new Date(), -n))] || []).includes(id);
-    let n = has(0) ? 0 : 1, run = 0;
-    while (has(n)) { run++; n++; }
-    return run;
-  }
-  function grow(t) { t.style.height = "auto"; t.style.height = Math.min(200, t.scrollHeight) + "px"; }
+  function startHabit(id) { addingHabit = true; render(id); $("input", els[id]).focus({ preventScroll: true }); }
 
-  // ---------- Graph: one widget, four ways to look at the same minutes ----------
+  // ---------- Graphs: the same minutes, four ways to look at them ----------
   const STYLES = { bars: ["chart", "Bars"], line: ["trend", "Line"], heat: ["heat", "Heatmap"], rings: ["ring", "Goal rings"] };
-  function drawGraph(box, id, data, preview) {
-    const style = STYLES[data.style] ? data.style : "bars", today = addDays(new Date(), 0);
+  function plotOf(style, size, preview) {
+    const today = addDays(new Date(), 0), mon = window.focusData.weekStart(), small = size === "s";
     let days = window.focusData.days();
     if (preview && !Object.values(days).some(Boolean)) days = Object.fromEntries([70, 110, 45, 95, 130, 60, 100, 80, 40, 120, 90, 50, 75, 105].map((m, i) => [ymd(addDays(today, -i)), m]));
-    const mon = window.focusData.weekStart();
-    const from = { bars: mon, rings: mon, line: addDays(today, -13), heat: addDays(mon, -77) }[style], len = { bars: 7, rings: 7, line: 14, heat: 84 }[style];
-    const list = Array.from({ length: len }, (_, i) => { const d = addDays(from, i); return { d, key: ymd(d), min: days[ymd(d)] || 0, now: +d === +today, later: d > today }; });
-    const h = header(box, { bars: "This week", rings: "Daily goal", line: "Last 14 days", heat: "Last 12 weeks" }[style]);
-    const pick = node("span", "pw-styles");
-    for (const [key, [icon, label]] of Object.entries(STYLES)) {
-      const b = btn("", null, () => { data.style = key; save(); redraw(id); renderTray(); });
-      b.innerHTML = window.icon(icon); b.title = label; b.setAttribute("aria-label", label); b.setAttribute("aria-pressed", key === style); pick.append(b);
-    }
-    h.append(pick);
+    const weeks = { s: 10, m: 24, l: 12 }[size];
+    const [from, len, title] = {
+      bars: [mon, 7, "This week"],
+      line: small ? [addDays(today, -13), 14, "Last 14 days"] : [addDays(today, -29), 30, "Last 30 days"],
+      heat: [addDays(mon, -7 * (weeks - 1)), 7 * weeks, `Last ${weeks} weeks`],
+      rings: small ? [today, 1, "Today's goal"] : size === "m" ? [mon, 7, "Goals this week"] : [addDays(mon, -21), 28, "Goals, last 4 weeks"],
+    }[style];
+    const list = Array.from({ length: len }, (_, i) => { const d = addDays(from, i); return { d, min: days[ymd(d)] || 0, goal: (window.dayGoal.get(ymd(d)) || 0) * 60 || 60, now: +d === +today, later: d > today }; });
     const max = Math.max(30, ...list.map((x) => x.min)), plot = node("div", "pw-plot pw-" + (style === "line" ? "trend" : style));
-    const letter = (d) => dayName(d, { weekday: "narrow" });
+    const letter = (d) => node("em", "", dayName(d, { weekday: "narrow" }));
     const cell = (x, ...inner) => { const c = node("span", x.now ? "now" : ""); c.append(...inner); c.dataset.i = list.indexOf(x); return c; };
-    if (style === "bars") for (const x of list) { const i = node("i"); i.style.height = x.min ? Math.max(5, (x.min / max) * 100) + "%" : "2px"; const t = node("b"); t.append(i); plot.append(cell(x, t, node("em", "", letter(x.d)))); }
-    if (style === "rings") {
-      for (const x of list) {
-        const goal = (window.dayGoal.get(x.key) || 0) * 60 || 60, pct = Math.min(1, x.min / goal) * 100;
-        const s = node("b"); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" pathLength="100"/>${pct ? `<circle class="v" cx="12" cy="12" r="9.5" pathLength="100" stroke-dasharray="${pct} 100"/>` : ""}</svg>`;
-        plot.append(cell(x, s, node("em", "", letter(x.d))));
-      }
+    if (style === "bars") for (const x of list) { const i = node("i"), t = node("b"); i.style.height = x.min ? Math.max(5, (x.min / max) * 100) + "%" : "2px"; t.append(i); plot.append(cell(x, t, letter(x.d))); }
+    if (style === "rings") for (const x of list) {
+      const pct = Math.min(1, x.min / x.goal) * 100, s = node("b");
+      s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" pathLength="100"/>${pct ? `<circle class="v" cx="12" cy="12" r="10" pathLength="100" stroke-dasharray="${pct} 100"/>` : ""}</svg>`;
+      if (small) s.append(node("strong", "", Math.floor((x.min / x.goal) * 100) + "%"));
+      plot.append(cell(x, s, ...(size === "m" ? [letter(x.d)] : [])));
     }
-    if (style === "heat") for (const x of list) { const c = cell(x); c.dataset.l = x.later ? "x" : !x.min ? 0 : x.min < max * .25 ? 1 : x.min < max * .5 ? 2 : x.min < max * .75 ? 3 : 4; plot.append(c); }
+    if (style === "heat") { plot.style.setProperty("--n", weeks); for (const x of list) { const c = cell(x); c.dataset.l = x.later ? "x" : !x.min ? 0 : x.min < max * .25 ? 1 : x.min < max * .5 ? 2 : x.min < max * .75 ? 3 : 4; plot.append(c); } }
     if (style === "line") {
-      const W = 204, H = 66, X = (i) => 3 + (i * (W - 6)) / (len - 1), Y = (m) => H - 4 - (m / max) * (H - 10);
-      let p = `M${X(0)} ${Y(list[0].min)}`;
+      const X = (i) => (i * 100) / (len - 1), Y = (m) => 100 - (m / max) * 100;
+      let p = `M0 ${Y(list[0].min)}`;
       for (let i = 1; i < len; i++) { const c = (X(i - 1) + X(i)) / 2; p += ` C${c} ${Y(list[i - 1].min)} ${c} ${Y(list[i].min)} ${X(i)} ${Y(list[i].min)}`; }
-      const s = node("div", "pw-svg"); s.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="a" d="${p} L${X(len - 1)} ${H} L${X(0)} ${H}Z"/><path class="l" d="${p}"/><circle r="4" cx="${X(len - 1)}" cy="${Y(list[len - 1].min)}"/></svg>`;
-      const hit = node("div", "pw-hits"); for (const x of list) hit.append(cell(x));
-      plot.append(s, hit);
+      plot.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${p} L100 100 L0 100Z"/><path class="l" d="${p}"/></svg>`;
+      const mark = node("i", "pw-mark"), hits = node("div", "pw-hits"); for (const x of list) hits.append(cell(x));
+      plot.mark = (x) => { mark.style.left = X(list.indexOf(x)) + "%"; mark.style.top = Y(x.min) + "%"; };
+      plot.mark(list[len - 1]); plot.append(mark, hits);
     }
-    const sum = list.reduce((a, x) => a + x.min, 0), rest = sum ? `${fmtMins(sum)} in total` : "No focus logged yet", sub = node("div", "pw-sub", rest);
-    plot.setAttribute("role", "img"); plot.setAttribute("aria-label", `${h.textContent}: ${rest}`);
-    // point at a day to read its number
+    return { list, plot, title };
+  }
+  // point at a day: the title and the number above the graph switch to it
+  function hoverDays(plot, list, box) {
+    const title = $(".pw-h span", box), total = $(".pw-total", box), was = [title.textContent, total?.textContent];
     plot.onpointermove = (e) => {
       const x = list[e.target.closest("[data-i]")?.dataset.i]; if (!x) return;
-      sub.textContent = `${dayName(x.d, { weekday: "short", month: "short", day: "numeric" })}: ${fmtMins(x.min)}`;
-      const dot = $("circle", plot); if (style === "line" && dot) { const i = list.indexOf(x); dot.setAttribute("cx", 3 + (i * 198) / (len - 1)); dot.setAttribute("cy", 62 - (x.min / max) * 56); }
+      const day = dayName(x.d, box.closest('.pw[data-size="s"]') || !total ? { month: "short", day: "numeric" } : { weekday: "short", month: "short", day: "numeric" });
+      title.textContent = total ? day : `${day}: ${fmtMins(x.min)}`; if (total) total.textContent = fmtMins(x.min);
+      plot.mark?.(x);
     };
-    plot.onpointerleave = () => { sub.textContent = rest; const dot = $("circle", plot); if (style === "line" && dot) { dot.setAttribute("cx", 201); dot.setAttribute("cy", 62 - (list[len - 1].min / max) * 56); } };
-    box.append(plot, sub);
+    plot.onpointerleave = () => { title.textContent = was[0]; if (total) total.textContent = was[1]; plot.mark?.(list[list.length - 1]); };
   }
 
   // ---------- On the page ----------
   const stack = node("div", "pw-stack");
   $(".app").append(stack);
   const nameOf = (id) => KINDS[kindOf(id)].name;
+  function iconBtn(icon, label, onclick) { const b = btn("", null, onclick); b.innerHTML = window.icon(icon); b.title = label; b.setAttribute("aria-label", label); return b; }
 
   function build(id) {
     const kind = KINDS[kindOf(id)], el = node("div", "pw");
     el.dataset.w = kindOf(id);
     el.setAttribute("role", "group"); el.setAttribute("aria-label", nameOf(id));
-    const face = node("div", "pw-face"), x = btn("pw-x", null, () => remove(id));
-    x.innerHTML = window.icon("close"); x.title = "Remove"; x.setAttribute("aria-label", `Remove ${nameOf(id)}`);
+    const face = node("div", "pw-face"), tools = node("div", "pw-tools");
     if (kind.click) {
       face.onclick = (e) => { if (!e.target.closest("form, button")) kind.click(id); };
       if (kind.title) { face.tabIndex = 0; face.onkeydown = (e) => { if (e.key === "Enter" && e.target === face) kind.click(id); }; }
     }
-    el.append(face, x);
-    el.addEventListener("pointerdown", (e) => startDrag(e, id, false));
+    el.append(face, tools);
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") { for (const o of Object.values(els)) o.classList.toggle("picked", o === el); } // no hover there, so a tap shows the bar
+      startDrag(e, id, false);
+    });
     return el;
   }
-  const typingIn = (el) => el.contains(document.activeElement) && document.activeElement.matches("input, textarea");
-  function render(id, rows = rowsOf[id] || MAX_ROWS) {
-    const el = els[id], kind = KINDS[kindOf(id)]; if (!el) return;
-    rowsOf[id] = rows;
-    const face = $(".pw-face", el);
-    if (kindOf(id) === "quote" && face.firstChild) return;
-    face.replaceChildren();
-    face.title = kind.title && !(kindOf(id) === "countdown" && (editing.has(id) || !dataOf(id).date)) ? kind.title : "";
-    kind.face(face, { id, data: dataOf(id), rows, preview: false });
-    const note = $(".pw-note", face); if (note && el.isConnected) grow(note);
+  // The bar above a tile: what the widget itself offers, its sizes, remove
+  function renderTools(id) {
+    const kind = KINDS[kindOf(id)], tools = $(".pw-tools", els[id]), focused = tools.contains(document.activeElement) && document.activeElement.getAttribute("aria-label");
+    const group = (...b) => { const g = node("span"); g.append(...b); return g; }, own = kind.tools?.(id, dataOf(id)) || [], parts = [];
+    if (own.length) parts.push(group(...own));
+    if (kind.sizes) parts.push(group(...["s", "m", "l"].filter((s) => kind.sizes.includes(s)).map((s) => {
+      const b = btn("pw-size", null, () => setSize(id, s)); b.dataset.size = s; b.append(node("i")); b.title = SIZE_NAMES[s]; b.setAttribute("aria-label", SIZE_NAMES[s]); b.setAttribute("aria-pressed", s === sizeOf(id)); return b;
+    })));
+    parts.push(group(iconBtn("close", `Remove ${nameOf(id)}`, () => remove(id))));
+    tools.replaceChildren(...parts);
+    if (focused) [...tools.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === focused)?.focus();
   }
-  const redraw = (id) => { render(id); layout(); };
+  const typingIn = (el) => el.contains(document.activeElement) && document.activeElement.matches("input, textarea");
+  function render(id, size = shown[id] || sizeOf(id)) {
+    const el = els[id], kind = KINDS[kindOf(id)]; if (!el) return;
+    renderTools(id);
+    const face = $(".pw-face", el);
+    if (kindOf(id) === "quote") { if (!face.firstChild) kind.face(face, {}); return; }
+    shown[id] = el.dataset.size = size;
+    face.className = "pw-face"; face.replaceChildren();
+    face.title = kind.title && !(kindOf(id) === "countdown" && (editing.has(id) || !dataOf(id).date)) ? kind.title : "";
+    kind.face(face, { id, data: dataOf(id), size, preview: false });
+  }
   function refresh() {
     for (const id of Object.keys(els)) if (!typingIn(els[id])) render(id);
     renderTray();
@@ -340,91 +376,80 @@
   const zoomOf = (id) => (kindOf(id) === "quote" ? 1 : zoom()); // the quote scales its text instead
   const edge = () => Math.max(20, Math.min(64, innerWidth * .04));
   const dockRight = () => { const d = $("#dock"); return body.classList.contains("dock-open") && innerWidth >= 1000 ? (d.offsetLeft + d.offsetWidth) * zoom() : 0; };
-  function isStacked(z) {
-    return innerHeight <= 560 || (innerWidth - (z.r - z.l)) / 2 < WIDTH * zoom() + edge();
+  const isStacked = (z) => innerHeight <= 420 || (innerWidth - (z.r - z.l)) / 2 < SIZES.s[0] * zoom() + edge();
+  // What the window leaves around the timer
+  function roomNow() {
+    const k = zoom(), dock = dockRight();
+    return { k, z: window.layout.timerZone(), lo: $(".topbar").getBoundingClientRect().bottom + 4, hi: innerHeight - 24, left: Math.max(dock && dock + 18, edge()), right: innerWidth - edge(), air: 52 * k, gap: 16 * k };
   }
-  // Three spots to a column, left out when the timer or the to-do dock needs the room
-  function spots(z) {
-    const w = WIDTH * zoom(), lo = $(".topbar").getBoundingClientRect().bottom + 4, area = innerHeight - 24 - lo;
-    const rows = area >= 480 * zoom() ? [1, 2, 3] : [1, 3], rowH = area / rows.length, out = {};
-    const dock = dockRight(), left = Math.max(dock && dock + 18, edge()), right = innerWidth - edge() - w;
-    const column = (side, x) => {
-      rows.forEach((r, i) => { out[side + r] = { x, y: lo + rowH * (i + .5) - 62 * zoom(), w, end: lo + rowH * (i + 1), lo, hi: lo + area }; }); // tops line up across the two columns
-      if (rows.length < 3) out[side + 2] = { ...out[side + 1], y: lo + area / 2, quoteOnly: true };
-    };
-    // the outer columns hug the window's edges; the ones beside the timer keep some air around it
-    const air = 52 * zoom(), near = z.l - air - w, far = z.r + air;
-    if (left + w <= z.l) column("l", left);
-    if (right >= z.r) column("r", right);
-    if (near >= left + w + air) column("m", near);
-    if (far + w + air <= right) column("n", far);
+  // The columns a tile this wide fits in, as x positions
+  function columns(w, r) {
+    const { z } = r, near = z.l - r.air - w, far = z.r + r.air, step = SIZES.s[0] * r.k + r.gap, out = {};
+    if (r.left + w <= z.l) out.l = r.left;
+    if (r.right - w >= z.r) out.r = r.right - w;
+    if (near >= r.left + step) out.m = near;
+    if (far + w <= r.right - step) out.n = far;
     return out;
   }
-  const usable = (free, id, k) => free[k] && (!free[k].quoteOnly || kindOf(id) === "quote");
-  function assign(free) {
-    const at = {}, taken = new Set(), ids = Object.keys(st.on);
-    for (const id of ids) { const s = st.on[id]; if (usable(free, id, s) && !taken.has(s)) { at[id] = s; taken.add(s); } }
-    // no such spot in this window: the column next to it, then the same side, then anywhere
-    for (const id of ids) if (!at[id]) {
-      const was = st.on[id], order = [NEXT[was[0]] + was[1], ...SPOTS.filter((k) => sideOf(k) === sideOf(was)), ...SPOTS];
-      const s = order.find((k) => usable(free, id, k) && !taken.has(k)); if (s) { at[id] = s; taken.add(s); }
-    }
-    return at;
+  // Three rows to a column, fewer when a tall tile leaves no real difference between them
+  function rowsFor(h, r) {
+    const slack = r.hi - r.lo - h, y = (n) => Math.max(r.lo, Math.min(r.hi - h, r.lo + ((r.hi - r.lo) * (n - .5)) / 3 - h / 2));
+    return slack < 0 ? {} : Object.fromEntries((slack < 60 * r.k ? [2] : slack < 190 * r.k ? [1, 3] : [1, 2, 3]).map((n) => [n, y(n)]));
+  }
+  // Every spot a widget could take, as rectangles
+  function spotsOf(id, size, r) {
+    if (kindOf(id) === "quote") return quoteSpots(r);
+    const [w, h] = SIZES[size].map((n) => n * r.k), rows = rowsFor(h, r), out = {};
+    for (const [c, x] of Object.entries(columns(w, r))) for (const [n, y] of Object.entries(rows)) out[c + n] = { x, y, w, h, size };
+    return out;
   }
   // The quote wraps to its own width: level with the clock in the middle spot beside it, along the column's edge in the others
-  function quoteBeside(side, maxH, free = {}) {
+  function quoteBeside(side, maxH) {
     const c = $("#clock").getBoundingClientRect(), z = window.layout.timerZone(), dock = dockRight();
     const gap = side === "l" ? c.left - dock : innerWidth - c.right;
     if (gap < 220) return null;
-    const outer = free[beside(side)] && free[side + 2]; // leave the column behind it alone
-    const off = Math.min(72, Math.max(32, gap * .12)), room = side === "l" ? z.l - (outer ? outer.x + outer.w : dock + 8) : (outer ? outer.x : innerWidth - 8) - z.r;
+    const off = Math.min(72, Math.max(32, gap * .12)), room = side === "l" ? z.l - dock - 8 : innerWidth - 8 - z.r;
     if (room < 150) return null;
-    const [w, h] = window.quoteBox.fit(Math.min(gap - 48, room), maxH);
-    return { x: side === "l" ? Math.max(dock + 8, Math.min(c.left - off - w, z.l - w)) : Math.min(innerWidth - 8 - w, Math.max(c.right + off, z.r)), y: c.top + c.height / 2 - h / 2, w, h };
+    const fit = [Math.min(gap - 48, room), maxH], [w, h] = window.quoteBox.fit(...fit);
+    return { x: side === "l" ? Math.max(dock + 8, Math.min(c.left - off - w, z.l - w)) : Math.min(innerWidth - 8 - w, Math.max(c.right + off, z.r)), y: c.top + c.height / 2 - h / 2, w, h, fit };
   }
   function quoteBelow() {
-    const c = $("#clock").getBoundingClientRect(), z = window.layout.timerZone(), space = innerHeight - z.b - 10;
-    const [w, h] = window.quoteBox.fit(innerWidth - 32, space);
-    return h <= space ? { x: c.left + c.width / 2 - w / 2, y: z.b + 2, w, h } : null;
+    const c = $("#clock").getBoundingClientRect(), z = window.layout.timerZone(), fit = [innerWidth - 32, innerHeight - z.b - 10], [w, h] = window.quoteBox.fit(...fit);
+    return h <= fit[1] ? { x: c.left + c.width / 2 - w / 2, y: z.b + 2, w, h, fit } : null;
   }
-  function quoteAt(key, s, free, maxH = s.hi - s.lo) {
-    const side = sideOf(key), inner = key[0] === "m" || key[0] === "n", split = !!free[beside(side)];
-    const p = key[1] === "2" && (inner || !split) && quoteBeside(side, maxH, free);
-    if (p) return p;
-    const z = window.layout.timerZone(), [w, h] = window.quoteBox.fit(split ? s.w : side === "l" ? z.l - s.x : s.x + s.w - z.r, maxH);
-    return { x: (side === "l") !== inner ? s.x : s.x + s.w - w, y: s.y, w, h };
+  function quoteSpots(r) {
+    const W = 232 * r.k, cols = columns(W, r), out = {};
+    for (const [c, x] of Object.entries(cols)) {
+      const side = sideOf(c), inner = c === "m" || c === "n", split = side === "l" ? "m" in cols : "n" in cols;
+      const fit = [split ? W : side === "l" ? r.z.l - x : x + W - r.z.r, r.hi - r.lo], [w, h] = window.quoteBox.fit(...fit);
+      for (const [n, y] of Object.entries(rowsFor(h, r))) if (n !== "2" || (!inner && split)) out[c + n] = { x: (side === "l") !== inner ? x : x + W - w, y, w, h, fit };
+    }
+    for (const side of "lr") { const p = quoteBeside(side, r.hi - r.lo); if (p) out[beside(side)] = p; }
+    return out;
   }
 
-  // One column, top to bottom. Lists give up rows first when it gets tight; whatever still doesn't fit waits off the page.
-  function placeColumn(ids, at, free) {
-    ids.sort((a, b) => (at[a] < at[b] ? -1 : 1));
-    if (!ids.length) return;
-    const { lo, hi } = free[at[ids[0]]], room = hi - lo, k = zoom();
-    const height = (id) => els[id].offsetHeight * zoomOf(id);
-    const lists = ids.filter((id) => KINDS[kindOf(id)].count && !typingIn(els[id]));
-    const show = (id, n) => { if (n && n !== rowsOf[id]) render(id, n); };
-    const inner = "mn".includes(at[ids[0]][0]), most = inner && ids.length > 2 ? 3 : MAX_ROWS; // three beside the timer: keep each one short
-    for (const id of lists) show(id, Math.min(most, Math.max(1, KINDS[kindOf(id)].count(dataOf(id)))));
-    const quote = ids.find((id) => kindOf(id) === "quote"), rest = ids.filter((id) => id !== quote);
-    // tight column: close the gaps a little, then shorten lists, then close the gaps all the way
-    let gap = (inner ? GAP_NEAR : GAP) * k;
-    const used = () => rest.reduce((a, id) => a + height(id) + gap, 0) + (quote ? 90 : 0) - (quote ? 0 : gap);
-    while (used() > room) {
-      if (gap > 14 * k) { gap -= 2 * k; continue; }
-      const long = lists.filter((id) => rowsOf[id] > 2).sort((a, b) => rowsOf[b] - rowsOf[a])[0];
-      if (long) show(long, rowsOf[long] - 1); else if (gap > GAP_MIN * k) gap -= 2 * k; else break;
+  const hits = (a, b, gap) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+  // Place the widgets one after the other. Each tries its own spot, slides up or down past whatever is there, then the rest of
+  // that side, then a smaller size, and only then the other side. What still doesn't fit waits off the page.
+  function solve(ids, r) {
+    const out = {}, taken = [];
+    const tryAt = (p) => {
+      const clear = (q) => q.y >= r.lo && q.y + q.h <= r.hi && !taken.some((t) => hits(q, t, r.gap));
+      if (!taken.some((t) => hits(p, t, r.gap))) return p;
+      const ys = taken.flatMap((t) => [t.y - r.gap - p.h - .5, t.y + t.h + r.gap + .5]).map((y) => ({ ...p, y })).filter(clear);
+      return ys.sort((a, b) => Math.abs(a.y - p.y) - Math.abs(b.y - p.y))[0];
+    };
+    for (const id of ids) {
+      const want = st.on[id], sizes = kindOf(id) === "quote" ? [""] : ["l", "m", "s"].slice(["l", "m", "s"].indexOf(sizeOf(id))).filter((s) => KINDS[kindOf(id)].sizes.includes(s));
+      const near = [want, NEXT[want[0]] + want[1], ...SPOTS.filter((k) => sideOf(k) === sideOf(want))], spots = sizes.map((s) => spotsOf(id, s, r));
+      let got = null;
+      for (const keys of [near, SPOTS]) for (const sp of spots) for (const key of keys) if (!got && sp[key]) { const p = tryAt(sp[key]); if (p) got = { ...p, key }; }
+      if (!got && id === "quote") { const p = quoteBelow(); if (p && !taken.some((t) => hits(p, t, 0))) got = { ...p, key: want }; }
+      if (got) { out[id] = got; taken.push(got); }
     }
-    const items = ids.map((id) => {
-      const s = free[at[id]];
-      return id === quote ? { id, ...quoteAt(at[id], s, free, room - used() + 90) } : { id, x: s.x, y: Math.min(s.y, Math.max(s.lo, s.end - height(id))), h: height(id) };
-    });
-    let total = items.reduce((a, i) => a + i.h + gap, -gap);
-    while (total > room && items.length > 1) { const out = items.pop(); els[out.id].classList.add("nofit"); total -= out.h + gap; }
-    items.forEach((it, i) => { it.y = Math.max(it.y, i ? items[i - 1].y + items[i - 1].h + gap : lo); });
-    for (let i = items.length - 1, floor = hi; i >= 0; i--) { items[i].y = Math.min(items[i].y, floor - items[i].h); floor = items[i].y - gap; }
-    for (const it of items) put(it.id, it);
+    return out;
   }
-  function put(id, p) { const el = els[id], k = zoomOf(id); el.style.left = p.x / k + "px"; el.style.top = p.y / k + "px"; }
+  function put(id, p) { const el = els[id], k = zoomOf(id); el.style.left = p.x / k + "px"; el.style.top = p.y / k + "px"; el.classList.toggle("under", p.y - 40 * zoom() < $(".topbar").getBoundingClientRect().bottom); }
 
   function layout(glide) {
     if (drag?.moved) return;
@@ -435,28 +460,17 @@
     const before = {};
     for (const id of ids) if (els[id]?.isConnected) before[id] = els[id].getBoundingClientRect();
     body.classList.toggle("pw-stacked", stacked);
-    const free = stacked ? {} : spots(z), at = assign(free), home = stacked ? stack : body;
+    placed = stacked ? {} : solve(ids, roomNow());
+    const home = stacked ? stack : body;
     for (const id of ids) {
-      const fresh = !els[id];
+      const size = placed[id]?.size || sizeOf(id), fresh = !els[id];
       if (fresh) els[id] = build(id);
       if (els[id].parentNode !== home) home.append(els[id]);
-      if (fresh) render(id);
-      els[id].classList.toggle("nofit", !stacked && !at[id]);
+      if (fresh || (size && shown[id] !== size && !typingIn(els[id]))) render(id, size);
+      els[id].classList.toggle("nofit", !stacked && !placed[id]);
+      if (stacked) { els[id].style.left = els[id].style.top = ""; els[id].classList.remove("under"); } else if (placed[id]) put(id, placed[id]);
     }
-    if (stacked) {
-      for (const id of ids) {
-        els[id].style.left = els[id].style.top = "";
-        if (kindOf(id) === "quote") window.quoteBox.fit(Math.min(560, innerWidth - 64), 400);
-        else if (!typingIn(els[id]) && rowsOf[id] !== MAX_ROWS) render(id, MAX_ROWS);
-      }
-    } else {
-      for (const col of "lmnr") placeColumn(ids.filter((id) => at[id]?.[0] === col), at, free);
-      if (st.on.quote && !at.quote) { // no columns in this window: beside the clock if it can, else under the timer
-        const max = innerHeight - 120, side = sideOf(st.on.quote), p = quoteBeside(side, max) || quoteBeside(side === "l" ? "r" : "l", max) || quoteBelow();
-        els.quote.classList.toggle("nofit", !p);
-        if (p) put("quote", p);
-      }
-    }
+    if (st.on.quote) window.quoteBox.fit(...(stacked ? [Math.min(560, innerWidth - 64), 400] : placed.quote?.fit || [300, 300]));
     if (glide) for (const id of ids) {
       if (!before[id]) continue;
       const k = zoomOf(id), now = els[id].getBoundingClientRect(), dx = (before[id].left - now.left) / k, dy = (before[id].top - now.top) / k;
@@ -466,14 +480,25 @@
     body.classList.toggle("pw-has-focus", !!els.focus && !els.focus.classList.contains("nofit"));
   }
 
+  const count = () => Object.keys(st.on).length;
   const isFull = () => {
-    if (Object.keys(st.on).length < MAX) return false;
-    window.toast?.("The page is full. Remove a widget first."); return true;
+    if (count() < MAX) return false;
+    window.toast?.("Three widgets is the limit. Remove one first."); return true;
   };
-  // a second countdown or graph gets an id of its own
-  const newId = (kind) => (st.on[kind] && KINDS[kind].multi ? `${kind}-${uid()}` : kind);
-  const freeSpot = (id, prefer = []) => { const free = spots(window.layout.timerZone()), taken = [...Object.values(st.on), ...Object.values(assign(free))], open = [...prefer, ...(free.m2 || free.n2 ? [] : ["l2", "r2"]), ...SPOTS].filter((k) => !taken.includes(k)); return open.find((k) => usable(free, id, k)) || open[0]; };
+  // a second countdown or graph gets an id of its own; one that had to go before comes back as it was
+  const newId = (kind) => (!(st.on[kind] && KINDS[kind].multi) ? kind : Object.keys(st.data).find((id) => id.startsWith(kind + "-") && !st.on[id]) || `${kind}-${uid()}`);
+  function freeSpot(id, prefer = []) {
+    const r = roomNow(), taken = Object.values(placed), spots = spotsOf(id, sizeOf(id), r), open = [...prefer, ...SPOTS].filter((k) => spots[k]);
+    return open.find((k) => !taken.some((t) => hits(spots[k], t, r.gap))) || open[0] || "l2";
+  }
+  const first = (id, spot) => { const { [id]: _, ...rest } = st.on; st.on = { [id]: spot, ...rest }; }; // the one just touched gets its way
 
+  function setSize(id, size) {
+    dataOf(id).size = size; first(id, st.on[id]); save();
+    layout(true); render(id); renderTray();
+    if (!body.classList.contains("pw-stacked") && shown[id] !== size) window.toast?.(`${SIZE_NAMES[size]} doesn't fit in this window`);
+    $(".pw-face", els[id]).animate([{ opacity: .2 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+  }
   function add(kind) {
     if (isFull()) return;
     if (kind === "quote") return window.quoteBox.set(true); // comes back through quote-changed
@@ -486,14 +511,14 @@
   // ones that start empty: clear the tray out of the way and start typing
   function startTyping(id) {
     const kind = kindOf(id), data = dataOf(id);
-    if (kind === "habits" && !data.items?.length) { addingHabit = true; redraw(id); }
+    if (kind === "habits" && !data.items?.length) { addingHabit = true; render(id); }
     else if (!(kind === "countdown" && !data.date) && !(kind === "note" && !data.text)) return;
     openTray(false);
     setTimeout(() => { const i = els[id] && $("input, textarea", els[id]); i?.focus({ preventScroll: true }); if (body.classList.contains("pw-stacked")) i?.scrollIntoView({ block: "center" }); }, 60);
   }
   function remove(id) {
     const el = els[id];
-    delete st.on[id]; delete els[id]; delete rowsOf[id]; editing.delete(id);
+    delete st.on[id]; delete els[id]; delete shown[id]; delete placed[id]; editing.delete(id);
     if (id.includes("-")) delete st.data[id];
     if (kindOf(id) === "habits") addingHabit = false;
     save();
@@ -510,15 +535,16 @@
   function syncQuote(home) {
     if (drag?.moved) return;
     const q = window.quoteBox, was = st.on.quote;
+    if (q.on && !was && isFull()) return q.set(false);
     if (q.on && (!was || home === true)) {
       const old = !was && home !== true && q.oldSpot; // first time as a widget: stay near where it was dragged
       const want = old ? (old.x < 22 ? "l" : old.x < 50 ? "m" : old.x < 78 ? "n" : "r") + (old.y < 36 ? 1 : old.y < 66 ? 2 : 3) : beside(q.side);
-      const other = Object.keys(st.on).find((id) => st.on[id] === want && id !== "quote");
+      const other = Object.keys(st.on).find((id) => id !== "quote" && (st.on[id] === want || placed[id]?.key === want));
       if (other && was) st.on[other] = was;
-      st.on.quote = other && !was ? freeSpot("quote", SPOTS.filter((k) => sideOf(k) === q.side)) : want;
+      first("quote", other && !was ? freeSpot("quote", SPOTS.filter((k) => sideOf(k) === q.side)) : want);
       save();
     } else if (!q.on && was) {
-      delete st.on.quote; save();
+      delete st.on.quote; delete placed.quote; save();
       if (els.quote) { discard("quote", els.quote); delete els.quote; }
     }
     layout(home === true); renderTray();
@@ -530,7 +556,7 @@
   body.append(guides, bin);
 
   function startDrag(e, id, fromTray) {
-    if (e.button > 0 || drag || body.classList.contains("pw-stacked") || e.target.closest("input, textarea, .pw-x, .pw-form button")) return;
+    if (e.button > 0 || drag || body.classList.contains("pw-stacked") || e.target.closest("input, textarea, .pw-tools, .pw-form button")) return;
     if (fromTray && isStacked(window.layout.timerZone())) return;
     if (fromTray) { if (st.on[id] && !KINDS[id].multi) return; id = newId(id); }
     drag = { id, fromTray, sx: e.clientX, sy: e.clientY, src: e.currentTarget, moved: false };
@@ -541,29 +567,29 @@
   }
   function lift() {
     if (drag.fromTray && isFull()) { stopDrag(); return false; }
-    const free = spots(window.layout.timerZone()), { id } = drag, k = zoomOf(id), quote = kindOf(id) === "quote";
+    const { id } = drag, k = zoomOf(id), quote = kindOf(id) === "quote", r = roomNow();
     drag.moved = true;
-    drag.free = free;
     let el = els[id];
     if (drag.fromTray) {
       if (quote) window.quoteBox.set(true);
       el = build(id);
       body.append(el);
-      if (quote) { $(".pw-face", el).append(window.quoteBox.el); window.quoteBox.fit(320, 260); } else $(".pw-face", el).append(...previewOf(kindOf(id)).childNodes);
+      els[id] = el; render(id, sizeOf(id));
+      if (quote) window.quoteBox.fit(320, 260);
     }
     drag.el = el;
-    const r = (drag.fromTray ? drag.src : el).getBoundingClientRect();
+    const from = (drag.fromTray ? drag.src : el).getBoundingClientRect();
     drag.w = el.offsetWidth * k; drag.h = el.offsetHeight * k;
-    drag.dx = Math.min(drag.w - 10, drag.sx - r.left); drag.dy = Math.min(drag.h - 6, drag.sy - r.top);
+    drag.dx = Math.min(drag.w - 10, drag.sx - from.left); drag.dy = Math.min(drag.h - 6, drag.sy - from.top);
     // where it would land in each spot
-    drag.to = {};
-    for (const [key, s] of Object.entries(free)) if (usable(free, id, key)) drag.to[key] = quote ? quoteAt(key, s, free, 260) : { x: s.x, y: s.y, w: s.w, h: Math.min(s.end - s.y - 8, 124 * k) };
+    drag.to = quote ? spotsOf(id, "", r) : ["l", "m", "s"].slice("lms".indexOf(sizeOf(id))).filter((s) => KINDS[kindOf(id)].sizes.includes(s)).map((s) => spotsOf(id, s, r)).find((o) => Object.keys(o).length) || {};
     if (quote) window.quoteBox.fit(drag.w, 400);
     el.classList.add("held");
     bin.textContent = drag.fromTray ? "Drop here to cancel" : "Drop here to remove";
     guides.replaceChildren(...Object.entries(drag.to).map(([key, p]) => {
       const g = node("i"); g.dataset.s = key;
-      g.style.cssText = `left:${p.x - 6}px;top:${p.y - 6}px;width:${p.w + 12}px;height:${p.h + 12}px`;
+      const out = quote ? 6 : 0;
+      g.style.cssText = `left:${p.x - out}px;top:${p.y - out}px;width:${p.w + out * 2}px;height:${p.h + out * 2}px;border-radius:${22 * r.k}px`;
       return g;
     }));
     body.classList.add("pw-drag");
@@ -602,16 +628,15 @@
     const d = stopDrag(); if (!d) return;
     if (d.out && !d.fromTray) return remove(d.id);
     if (!d.spot) return putBack(d);
-    const at = assign(d.free), other = Object.keys(at).find((id) => at[id] === d.spot && id !== d.id);
-    if (d.fromTray) { els[d.id] = d.el; if (kindOf(d.id) !== "quote") render(d.id); }
     // dropped on another widget: the two trade places
-    if (other) st.on[other] = at[d.id] || SPOTS.find((k) => usable(d.free, other, k) && !Object.values(at).includes(k)) || st.on[other];
-    st.on[d.id] = d.id === "quote" && d.spot[1] === "2" && !d.free[beside(sideOf(d.spot))] ? beside(sideOf(d.spot)) : d.spot; save();
+    const other = Object.keys(placed).find((id) => placed[id].key === d.spot && id !== d.id);
+    if (other) st.on[other] = placed[d.id]?.key || NEXT[d.spot[0]] + d.spot[1];
+    first(d.id, d.spot); save();
     layout(true); renderTray();
     if (d.fromTray) startTyping(d.id);
   }
   function putBack(d) {
-    if (d.fromTray) { discard(d.id, d.el); if (d.id === "quote") window.quoteBox.set(false); }
+    if (d.fromTray) { delete els[d.id]; delete shown[d.id]; if (d.id.includes("-")) delete st.data[d.id]; discard(d.id, d.el); if (d.id === "quote") window.quoteBox.set(false); }
     layout(true);
   }
   function cancelDrag() { const d = stopDrag(); if (d) putBack(d); }
@@ -628,13 +653,14 @@
 
   function previewOf(kind) {
     const f = node("div", "pw-face"); f.inert = true;
-    KINDS[kind].face(f, { id: kind, data: st.data[kind] || {}, rows: 3, preview: true });
+    KINDS[kind].face(f, { id: kind, data: st.data[kind] || {}, size: "s", preview: true });
     return f;
   }
   function renderTray() {
     if (!tray.classList.contains("open")) return;
     const focused = document.activeElement?.dataset?.add, scrolled = cards.scrollTop;
-    hint.textContent = isStacked(window.layout.timerZone()) ? "Tap to add or remove" : "Drag onto the page, or tap";
+    const full = count() >= MAX; tray.classList.toggle("full", full);
+    hint.textContent = full ? "3 of 3 on the page. Remove one to add another" : `${count()} of ${MAX} on the page. ${isStacked(window.layout.timerZone()) ? "Tap" : "Drag or tap"} to add`;
     tray.classList.toggle("all", showAll); fewer.hidden = !showAll;
     cards.replaceChildren(...(showAll ? ALL : BASIC).map((kind) => {
       const on = !!st.on[kind] && !KINDS[kind].multi, c = btn("pw-card" + (on ? " on" : ""), null, () => (on ? remove(kind) : add(kind))), name = node("span", "pw-name", KINDS[kind].name);
