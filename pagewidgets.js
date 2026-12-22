@@ -455,12 +455,17 @@
     if (q) out.quote = q;
     return out;
   }
-  function put(id, p) { const el = els[id], k = zoomOf(id); el.style.left = p.x / k + "px"; el.style.top = p.y / k + "px"; el.classList.toggle("under", !!p.low || p.y - 40 * zoom() < $(".topbar").getBoundingClientRect().bottom); }
+  function put(id, p) { const el = els[id], k = zoomOf(id); el.style.left = p.x / k + "px"; el.style.top = p.y / k + "px"; el.style.translate = ""; el.classList.toggle("under", !!p.low || p.y - 40 * zoom() < $(".topbar").getBoundingClientRect().bottom); }
   // slide the widgets from where they were (rects by id) to where they are now
   function slide(before) {
     for (const id in before) {
-      const k = zoomOf(id), now = els[id].getBoundingClientRect(), dx = (before[id].left - now.left) / k, dy = (before[id].top - now.top) / k;
-      if (Math.abs(dx) + Math.abs(dy) > 2) els[id].animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+      const k = zoomOf(id), was = before[id], now = els[id].getBoundingClientRect(), dx = (was.left - now.left) / k, dy = (was.top - now.top) / k, how = { duration: 420, easing: "cubic-bezier(.22,1,.36,1)" };
+      if (!was.width || !now.width) continue;
+      if (Math.abs(dx) + Math.abs(dy) > 1) els[id].animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], how);
+      if (id !== "quote" && Math.abs(was.width - now.width) + Math.abs(was.height - now.height) > 12) { // another size: grow into it
+        els[id].animate([{ width: was.width / k + "px", height: was.height / k + "px" }, {}], how);
+        $(".pw-face", els[id]).animate([{ opacity: 0 }, { opacity: 0, offset: .2 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
+      }
     }
   }
 
@@ -580,6 +585,7 @@
     }
     drag.el = el;
     const from = (drag.fromTray ? drag.src : el).getBoundingClientRect();
+    if (drag.fromTray) { el.style.left = from.left / k + "px"; el.style.top = from.top / k + "px"; }
     drag.w = el.offsetWidth * k; drag.h = el.offsetHeight * k;
     drag.dx = Math.min(drag.w - 10, drag.sx - from.left); drag.dy = Math.min(drag.h - 6, drag.sy - from.top);
     drag.room = r; drag.mode = quote ? "quote" : drag.fromTray || tray.classList.contains("open") ? "sort" : "all";
@@ -587,10 +593,19 @@
     drag.held = drag.mode === "all" ? drag.order.filter((x) => placed[x]) : [id];
     if (drag.mode === "all") { [drag.cx, drag.cy] = middle(Object.fromEntries(drag.held.map((x) => [x, placed[x]]))); drag.from = Object.fromEntries(drag.held.map((x) => [x, { ...placed[x] }])); }
     if (drag.mode !== "sort") drag.over = things(quote ? Object.fromEntries(Object.entries(placed).filter(([x]) => x !== "quote")) : placed.quote ? { quote: placed.quote } : {});
-    for (const x of drag.held) { els[x].classList.add("held"); els[x].classList.toggle("whole", drag.mode === "all"); }
+    // everything held follows the pointer by the same offset: `to` is where it should be, `now` is where it is
+    drag.base = drag.fromTray ? { x: from.left, y: from.top } : placed[id];
+    drag.now = drag.to = [from.left - drag.base.x, from.top - drag.base.y];
+    for (const x of drag.held) {
+      const e = els[x], [ox, oy] = drag.mode === "all" ? [drag.cx - placed[x].x, drag.cy - placed[x].y] : [drag.dx, drag.dy];
+      for (const a of e.getAnimations()) if (!(a instanceof CSSTransition)) a.cancel(); // caught while still gliding
+      e.style.transformOrigin = `${ox / zoomOf(x)}px ${oy / zoomOf(x)}px`; // the block lifts as one piece
+      clearTimeout(e.landing); e.classList.remove("landing"); e.classList.add("held");
+    }
+    follow();
     drag.bin = drag.fromTray || tray.classList.contains("open");
     bin.textContent = drag.fromTray ? "Drop here to cancel" : "Drop here to remove"; bin.hidden = !drag.bin;
-    guides.replaceChildren();
+    outline([]);
     body.classList.add("pw-drag");
     getSelection()?.removeAllRanges();
     return true;
@@ -602,11 +617,23 @@
     drag.out = drag.bin && e.clientX > b.left - 30 && e.clientX < b.right + 30 && e.clientY > b.top - 20;
     bin.classList.toggle("over", drag.out); drag.el.classList.toggle("going", drag.out);
     if (drag.mode === "all") return moveAll(e.clientX - drag.sx, e.clientY - drag.sy);
-    const k = zoomOf(drag.id), inside = drag.mode === "quote" && !drag.bin, x = e.clientX - drag.dx, y = e.clientY - drag.dy;
+    const inside = drag.mode === "quote" && !drag.bin, x = e.clientX - drag.dx, y = e.clientY - drag.dy;
     drag.x = inside ? Math.max(8, Math.min(innerWidth - drag.w - 8, x)) : x; drag.y = inside ? Math.max(8, Math.min(innerHeight - drag.h - 8, y)) : y;
-    drag.el.style.left = drag.x / k + "px"; drag.el.style.top = drag.y / k + "px";
+    drag.to = [drag.x - drag.base.x, drag.y - drag.base.y];
     if (drag.mode === "sort") return aim(x + drag.w / 2, y + drag.h / 2);
     frost([{ x: drag.x, y: drag.y, w: drag.w, h: drag.h }]);
+  }
+  // Glide after the pointer, a few hundredths of a second behind it, so small shakes and jumps are smoothed out
+  function follow() {
+    const d = drag; let last = performance.now(), at = "";
+    const step = (t) => {
+      if (drag !== d) return;
+      const f = 1 - Math.exp(-Math.max(0, t - last) / 40); last = Math.max(last, t);
+      d.now = d.now.map((v, i) => (Math.abs(d.to[i] - v) < .1 ? d.to[i] : v + (d.to[i] - v) * f));
+      if (at !== (at = d.now.join())) for (const x of d.held) els[x].style.translate = d.now.map((v) => v / zoomOf(x) + "px").join(" ");
+      requestAnimationFrame(step);
+    };
+    step(last);
   }
   const percent = (x, y) => ({ x: (x / innerWidth) * 100, y: (y / innerHeight) * 100 });
   // What the dragged thing is over frosts, so it stays easy to read
@@ -617,18 +644,34 @@
     }
   }
   function moveAll(dx, dy) {
-    const { from, held, room } = drag, k = room.k, t = held.map((x) => from[x]);
+    const { from, held, room } = drag, t = held.map((x) => from[x]);
     dx = Math.max(12 - Math.min(...t.map((p) => p.x)), Math.min(innerWidth - 12 - Math.max(...t.map((p) => p.x + p.w)), dx));
     dy = Math.max(12 - Math.min(...t.map((p) => p.y)), Math.min(innerHeight - 12 - Math.max(...t.map((p) => p.y + p.h)), dy));
-    for (const x of held) { els[x].style.left = (from[x].x + dx) / k + "px"; els[x].style.top = (from[x].y + dy) / k + "px"; }
+    drag.to = [dx, dy];
     drag.pos = percent(drag.cx + dx, drag.cy + dy);
     frost(t.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })));
     // outlines show where it lands when that isn't right here
-    outline(Object.values(block(Object.keys(st.on).filter((x) => x !== "quote"), room, drag.pos)), 22 * k);
+    const land = block(tileIds(), room, drag.pos), here = held.every((x) => land[x] && land[x].size === from[x].size && Math.hypot(land[x].x - from[x].x - dx, land[x].y - from[x].y - dy) < 24);
+    outline(here ? [] : Object.values(land));
   }
-  function outline(list, radius) {
+  let marks = [], marksSoon = 0;
+  function outline(list) {
+    clearTimeout(marksSoon);
+    const far = list.length && marks.length && Math.hypot(list[0].x - marks[0].x, list[0].y - marks[0].y) > 60;
+    if (far) marksSoon = setTimeout(mark, 90, list); else mark(list); // no flashing back and forth between two spots
+  }
+  function mark(list) {
+    marks = list;
     while (guides.children.length < list.length) guides.append(node("i"));
-    [...guides.children].forEach((g, i) => { const p = list[i]; g.classList.toggle("on", !!p); if (p) g.style.cssText = `border-radius:${radius}px;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`; });
+    [...guides.children].forEach((g, i) => {
+      const p = list[i], fresh = p && !g.classList.contains("on");
+      if (p) {
+        if (fresh) g.style.transition = "none"; // fade in right there instead of flying in
+        Object.assign(g.style, { translate: `${p.x}px ${p.y}px`, width: p.w + "px", height: p.h + "px", borderRadius: 22 * zoom() + "px" });
+        if (fresh) { g.offsetWidth; g.style.transition = ""; }
+      }
+      g.classList.toggle("on", !!p);
+    });
   }
   // Try the held tile in every place of the order, take the one closest to the pointer and let the others make room
   function aim(cx, cy) {
@@ -640,7 +683,7 @@
     }
     if (best.at === drag.at) return;
     drag.at = best.at;
-    outline(best.at >= 0 && best.spot ? [best.spot] : [], 22 * room.k);
+    outline(best.at >= 0 && best.spot ? [best.spot] : []);
     const before = Object.fromEntries(order.filter((x) => placed[x]).map((x) => [x, els[x].getBoundingClientRect()]));
     for (const x of order) {
       const t = best.tiles[x]; els[x].classList.toggle("nofit", !t); if (!t) continue;
@@ -654,10 +697,13 @@
     removeEventListener("pointerup", endDrag);
     removeEventListener("pointercancel", cancelDrag);
     document.removeEventListener("keydown", escDrag, true);
-    const d = drag; if (d.moved && d.over) frost([]); drag = null;
+    const d = drag; if (d.moved && d.over) frost([]); drag = null; outline([]);
     if (!d.moved) return null;
     body.classList.remove("pw-drag"); bin.classList.remove("over");
-    for (const x of d.held) els[x].classList.remove("held", "whole", "going");
+    for (const x of d.held) { // stays above the rest until it has settled
+      const e = els[x]; e.classList.remove("held", "going"); e.classList.add("landing");
+      e.landing = setTimeout(() => e.classList.remove("landing"), 420);
+    }
     // the click that follows a drag must not open or tick anything
     const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
     addEventListener("click", eat, { capture: true, once: true });

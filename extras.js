@@ -196,7 +196,8 @@
     r.selectNodeContents($("#quote-text"));
     const rects = [...r.getClientRects()];
     if (!rects.length) return;
-    const widest = Math.max(...rects.map((q) => q.width));
+    const lifted = parseFloat(getComputedStyle(box.closest(".pw") || box).scale) || 1; // still scaled up while it's being dropped
+    const widest = Math.max(...rects.map((q) => q.width)) / lifted;
     const cs = getComputedStyle(box);
     box.style.width = Math.ceil(widest + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) + 1 + "px";
   }
