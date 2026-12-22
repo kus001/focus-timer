@@ -20,11 +20,22 @@
   const fire = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
   const openStats = () => fire("toggle-stats");
 
-  let st;
-  try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { st = {}; }
   // on: the widgets on the page, in order. pos: where the block was dragged to, its center in % of the window. data: what a widget remembers, its size included.
   // Kinds you can have several of use ids like "countdown-x1"
-  st = { on: {}, data: {}, ...st };
+  function load() {
+    const d = store.like({ on: {}, data: {} }, store.read(KEY) || {}), num = (p) => (store.isObj(p) && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : undefined);
+    d.pos = num(d.pos);
+    for (const [id, v] of Object.entries(d.data)) {
+      if (!store.isObj(v)) { delete d.data[id]; continue; }
+      if (v.pos) v.pos = num(v.pos);
+      if (v.items) v.items = (Array.isArray(v.items) ? v.items : []).filter((h) => store.isObj(h) && h.id && h.text);
+      if (v.done && !store.isObj(v.done)) delete v.done;
+      if (v.date && !store.isDay(v.date)) delete v.date;
+      for (const k of ["name", "text"]) if (v[k] != null && typeof v[k] !== "string") v[k] = String(v[k]);
+    }
+    return d;
+  }
+  let st = load();
   if (st.count) { st.data.countdown = st.count; delete st.count; }
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
   const kindOf = (id) => id.split("-")[0];
@@ -805,5 +816,11 @@
   addEventListener("quote-home", () => { delete dataOf("quote").pos; save(); layout(true); });
   let day = ymd(new Date());
   setInterval(() => { const d = ymd(new Date()); if (d !== day) { day = d; refresh(); } }, 30000);
+  store.onOtherTab(KEY, () => {
+    if (drag) return;
+    st = load();
+    for (const id of Object.keys(els)) if (!st.on[id]) { discard(id, els[id]); delete els[id]; delete placed[id]; }
+    refresh();
+  });
   syncQuote();
 })();

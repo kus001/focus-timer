@@ -138,17 +138,14 @@
   const COLLECTION_NAMES = { classic: "Classic", kobe: "Kobe Bryant", gita: "Bhagavad Gita", legends: "Legends & Stoics" };
   const builtIn = () => { const on = Object.keys(COLLECTIONS).filter((k) => x.sets?.[k] !== false); return (on.length ? on : ["classic"]).flatMap((k) => COLLECTIONS[k]); };
 
-  let x;
-  try { x = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { x = {}; }
-  x = {
+  const DEFAULTS = {
     show: true, every: "session", style: "condensed", size: 24, width: 300, opacity: 60, align: "right",
     author: false, builtin: true, custom: "", index: 0,
-    ui: { brand: true, task: true, dots: true, zen: true, opacity: 100 },
-    ...x,
+    ui: { brand: true, task: true, dots: true, zen: true, opacity: 100 }, sets: {},
   };
+  let x = store.like(DEFAULTS, store.read(KEY) || {});
   if (!x.condensedMigrated) { x.style = "condensed"; x.size = 24; x.width = 300; x.align = "right"; x.author = false; x.opacity = 60; x.condensedMigrated = true; }
   if (!x.sideMigrated) { x.pos = null; x.sideMigrated = true; } // move existing users to the new beside-the-timer spot once
-  x.ui = { brand: true, task: true, dots: true, zen: true, opacity: 100, ...(x.ui || {}) };
   const save = () => localStorage.setItem(KEY, JSON.stringify(x));
 
   // ---------- Quotes ----------
@@ -247,7 +244,8 @@
       if (!r.width || !r.height) continue;
       z = z ? { l: Math.min(z.l, r.left), t: Math.min(z.t, r.top), r: Math.max(z.r, r.right), b: Math.max(z.b, r.bottom) } : { l: r.left, t: r.top, r: r.right, b: r.bottom };
     }
-    return z && { l: z.l - ZONE_PAD, t: z.t - ZONE_PAD, r: z.r + ZONE_PAD, b: z.b + ZONE_PAD };
+    if (!z) { const r = document.querySelector(".center").getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; z = { l: x, t: y, r: x, b: y }; } // nothing drawn yet: its middle
+    return { l: z.l - ZONE_PAD, t: z.t - ZONE_PAD, r: z.r + ZONE_PAD, b: z.b + ZONE_PAD };
   }
   window.layout = { timerZone };
   box.addEventListener("dblclick", nextQuote);
@@ -287,7 +285,6 @@
   bind("q-custom", "custom");
   { const box = $("#q-sets");
     if (box) {
-      x.sets = x.sets || {};
       const draw = () => { box.innerHTML = Object.entries(COLLECTION_NAMES).map(([k, n]) => `<button type="button" class="q-set${x.sets[k] !== false ? " on" : ""}" data-set="${k}" aria-pressed="${x.sets[k] !== false}">${n}</button>`).join(""); };
       box.onclick = (e) => { const b = e.target.closest("[data-set]"); if (!b) return; const k = b.dataset.set; x.sets[k] = x.sets[k] === false; if (!Object.keys(COLLECTIONS).some((c) => x.sets[c] !== false)) x.sets[k] = true; save(); draw(); nextQuote(); };
       draw();
@@ -307,4 +304,5 @@
   { const n = pool().length; if (n > 1) { let i; do { i = Math.floor(Math.random() * n); } while (i === x.index % n); x.index = i; save(); } }
   renderQuote();
   schedule();
+  store.onOtherTab(KEY, () => { x = { ...store.like(DEFAULTS, store.read(KEY) || {}), index: x.index }; renderQuote(); applyUI(); });
 })();

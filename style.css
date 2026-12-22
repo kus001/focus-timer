@@ -1587,7 +1587,7 @@ body.light .subj-new { border-top-color: rgba(0,0,0,.08); }
 .pl-sec { margin-bottom: 14px; }
 .pl-sec h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; }
 .pl-sec h3 small { font-weight: 400; opacity: .5; font-size: 12px; }
-.pl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pl-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .pl-list li.moved { animation: pl-in .32s cubic-bezier(.2,.8,.2,1); }
 @keyframes pl-in { from { opacity: 0; transform: translateY(-6px); } }
 .pl-empty { font-size: 13px; opacity: .45; padding: 8px 2px; }
@@ -2237,3 +2237,14 @@ body.pw-stacked.pw-has-focus #goal { display: none; }
   .center { gap: 30px; padding-bottom: 72px; justify-content: center; }
 }
 @media (max-height: 500px) and (pointer: coarse) { .center { gap: 12px; padding-bottom: 16px; } }
+
+/* ---- A pasted link or a very long word breaks instead of running out of its box ---- */
+#quote-text, .day-tasks li, .notes li, .dv-detail, .note-title, .toast, .pl-row .name { overflow-wrap: break-word; }
+.day-tasks li span, .dv-detail dd, .dv-d-head b { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---- Stats on phones: title and close on one row, the switches under it (they used to push the close button off the screen) ---- */
+@media (max-width: 600px) {
+  #stats .sheet-head { flex-wrap: wrap; row-gap: 10px; }
+  #stats .sheet-head h2 { flex: 1 0 calc(100% - 60px); }
+  #stats .sheet-head > :is(.recap-btn, .seg) { order: 1; margin-left: 0; }
+}

@@ -12,11 +12,12 @@
   const SCOPE = "https://www.googleapis.com/auth/calendar.app.created";
   const API = "https://www.googleapis.com/calendar/v3/";
   let cfg; try { cfg = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { cfg = {}; }
-  cfg = { on: false, connected: false, calId: "", queue: [], ...cfg };
+  cfg = store.like({ on: false, connected: false, calId: "", queue: [] }, cfg);
   const save = () => localStorage.setItem(KEY, JSON.stringify(cfg));
+  store.onOtherTab(KEY, () => { if (!syncing) { cfg = store.like(cfg, store.read(KEY) || {}); render(); } });
   // one client ID for every Google feature (shared with the YouTube playlist picker)
   const ytCfg = () => { try { return JSON.parse(localStorage.getItem(YT_KEY)) || {}; } catch { return {}; } };
-  const clientId = () => (ytCfg().clientId || "").trim();
+  const clientId = () => String(ytCfg().clientId || "").trim();
   const setClientId = (v) => { const m = $("#mu-gid"); if (m) { m.value = v; m.dispatchEvent(new Event("change")); } else { const c = ytCfg(); c.clientId = v; localStorage.setItem(YT_KEY, JSON.stringify(c)); } };
 
   let token = null, tokenExp = 0, tokenClient = null, syncing = false, afterToken = null;

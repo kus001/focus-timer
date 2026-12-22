@@ -15,9 +15,13 @@
   const hourLabel = (h) => `${((h + 11) % 12) + 1} ${h < 12 ? "AM" : "PM"}`;
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  let st;
-  try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { st = {}; }
-  st = { log: [], abandoned: 0, range: 7, goal: 2, goalShow: true, goalHit: "", ...st };
+  function load() {
+    const d = store.like({ log: [], abandoned: 0, range: 7, goal: 2, goalShow: true, goalHit: "", weekGoals: [], dayGoals: {}, weekGoalHit: {} }, store.read(KEY) || {});
+    d.log = d.log.filter((e) => store.isObj(e) && e.t > 0 && e.t < 8e15 && e.min >= 0).map((e) => { e.t = +e.t; e.min = +e.min; for (const k of ["task", "subject", "note"]) if (k in e && typeof e[k] !== "string") e[k] = String(e[k] ?? ""); return e; });
+    d.weekGoals = d.weekGoals.filter((g) => store.isObj(g) && g.hours > 0).map((g) => ({ ...g, id: String(g.id), subject: String(g.subject || "") }));
+    return d;
+  }
+  let st = load();
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
 
   // Every finished focus session: end time, minutes, task, linked to-do
@@ -26,7 +30,7 @@
     if (!d.minutes && !lap) return; // a session that was fully lapped already
     const todo = d.todoId && (window.todoStore?.todos || []).find((t) => t.id === d.todoId);
     const subject = (todo && todo.subject) || window.subjects?.parse(d.task || "").subject || "";
-    const entry = { t: Date.now(), min: d.minutes || 0, task: d.task || "", todo: d.todoId || "", leaves: d.leaves || 0, subject };
+    const entry = { t: d.at || Date.now(), min: d.minutes || 0, task: d.task || "", todo: d.todoId || "", leaves: d.leaves || 0, subject };
     if (lap) entry.lap = true;
     st.log.push(entry);
     window.dispatchEvent(new CustomEvent("session-logged", { detail: { entry, taskText: todo ? todo.text : d.task || "" } }));
@@ -156,7 +160,6 @@
   { const ask = $("#note-ask"); if (ask) { ask.checked = st.askNote !== false; ask.onchange = () => { st.askNote = ask.checked; save(); }; } }
 
   // ---------- Weekly goals: hours per subject (or all focus) each week, Monday to Sunday ----------
-  if (!Array.isArray(st.weekGoals)) st.weekGoals = [];
   let wgPick = "", wgHours = 5; // what the add-goal form has picked
   let wgOpen = false; // add-goal form shown (hidden by default to keep Stats minimal)
   const weekStartOf = (d = new Date()) => { const m = addDays(d, -((d.getDay() + 6) % 7)); m.setHours(0, 0, 0, 0); return m; };
@@ -479,7 +482,7 @@
     const segCol = (k) => (k ? window.subjects.color(k) : "var(--untagged)");
     const subjDaily = daily.map((x, i) => {
       const o = daySub[ymd(x.d)] || {}, keys = ["", ...subOrder].filter((k) => o[k] > 0);
-      const tip = `<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}` + keys.slice().reverse().map((k) => `<br><i class='sdot' style='--c:${segCol(k)}'></i>${k ? esc(k) : "No subject"} ${fmtMins(o[k])}`).join("");
+      const tip = `<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}` + keys.slice().reverse().map((k) => `<br><i class='sdot' style='--c:${segCol(k)}'></i>${k ? esc(esc(k)) : "No subject"} ${fmtMins(o[k])}`).join("");
       return `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" style="--i:${i}" data-tip="${tip}">
         <i class="stk" style="height:${x.m ? Math.max(3, (x.m / dMax) * 100) : 0}%">${keys.map((k) => `<u style="flex:${o[k]};background:${segCol(k)}"></u>`).join("")}</i>
         <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`;
@@ -596,7 +599,7 @@
   const dvAll = (s) => [...dayEl.querySelectorAll(s)];
   const clockAt = (ms) => fmtDate(ms, { hour: "numeric", minute: "2-digit" });
   function dayEntries(day) {
-    const [y, m, d] = day.split("-").map(Number), from = new Date(y, m - 1, d).getTime(), to = from + 864e5;
+    const [y, m, d] = day.split("-").map(Number), from = new Date(y, m - 1, d).getTime(), to = new Date(y, m - 1, d + 1).getTime();
     return st.log.filter((e) => e.t - e.min * 60000 < to && e.t > from)
       .map((e) => ({ e, start: Math.max(from, e.t - e.min * 60000), end: Math.min(to, e.t) }))
       .sort((a, b) => a.start - b.start);
@@ -775,6 +778,12 @@
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     status(`Backup saved (${Object.keys(data).length} sections).`, "ok");
   };
+  store.onOtherTab(KEY, () => {
+    st = load();
+    if (noteFor) noteFor = st.log.find((e) => e.t === noteFor.t) || noteFor; // a note being typed still lands on its session
+    renderBadge(); if (isOpen("stats")) renderStats();
+  });
+
   let pending = null;
   $("#backup-import").onclick = () => $("#backup-file").click();
   $("#backup-file").onchange = async (e) => {

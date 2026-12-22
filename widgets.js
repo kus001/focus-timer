@@ -8,21 +8,24 @@
   const pad = (n) => String(n).padStart(2, "0");
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const todayStr = () => ymd(new Date());
+  const dayAfter = (d = new Date()) => ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)); // not +24h: clock changes make days 23 or 25 hours long
   const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-  let w;
-  try { w = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { w = {}; }
-  w = {
+  const EMPTY = {
     open: false,               // closed on a first visit so the timer sits centered; the menu button opens it
     collapsed: { todo: false, cal: false },
     filter: "all",
     todos: [],
     focusLog: {},              // { "2026-12-06": minutes }
-    calMonth: null,            // "2026-12"
-    selected: todayStr(),
-    ...w,
   };
+  function load() {
+    const d = store.like(EMPTY, store.read(KEY) || {});
+    d.todos = d.todos.filter((t) => store.isObj(t) && (t.text || t.text === 0)).map((t) => ({ ...t, id: String(t.id || uid()), text: String(t.text), done: !!t.done, date: store.isDay(t.date) ? t.date : "", subject: typeof t.subject === "string" ? t.subject : "" }));
+    d.focusLog = Object.fromEntries(Object.entries(d.focusLog).filter(([k, m]) => store.isDay(k) && m > 0).map(([k, m]) => [k, +m]));
+    return { ...d, calMonth: null /* "2026-12" */, selected: todayStr() }; // the calendar always opens on today
+  }
+  let w = load();
   const save = () => localStorage.setItem(KEY, JSON.stringify(w));
 
   // ---------- Dock open / collapse ----------
@@ -55,7 +58,7 @@
   const fmtDate = (s) => {
     if (!s) return "";
     const t = todayStr();
-    const tm = ymd(new Date(Date.now() + 864e5));
+    const tm = dayAfter();
     if (s === t) return "Today";
     if (s === tm) return "Tomorrow";
     return parseYmd(s).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -178,12 +181,12 @@
     const txt = document.createElement("input");
     txt.type = "text"; txt.className = "todo-text"; txt.value = item.text; txt.maxLength = 140;
     txt.onchange = () => {
-      const pr = subjects.parse(txt.value.trim()), v = pr.text;
+      const pr = subjects.parse(txt.value.trim()), v = pr.text || (pr.subject ? "#" + pr.subject : "");
       if (pr.subject) item.subject = pr.subject;
       if (!v) { w.todos = w.todos.filter((x) => x !== item); } else item.text = v;
       save(); renderAll();
     };
-    txt.onkeydown = (e) => { if (e.key === "Enter" || e.key === "Escape") txt.blur(); };
+    txt.onkeydown = (e) => { if (e.key === "Escape") txt.value = item.text; if (e.key === "Enter" || e.key === "Escape") txt.blur(); };
 
     const date = document.createElement("label");
     date.className = "chip" + (item.date && !item.done && item.date < t ? " late" : "") + (item.date ? "" : " empty");
@@ -219,10 +222,10 @@
     li.addEventListener("dragstart", (e) => { if (e.target.matches("input")) return e.preventDefault(); li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
     li.addEventListener("dragend", () => {
       li.classList.remove("dragging");
-      const order = $$(".todo", list).map((el) => el.dataset.id);
+      // tasks hidden by the filter keep their places; the ones shown are reordered around them
+      const order = $$(".todo", list).map((el) => w.todos.find((x) => x.id === el.dataset.id)).filter(Boolean);
       const shown = new Set(order);
-      const hidden = w.todos.filter((x) => !shown.has(x.id));
-      w.todos = order.map((id) => w.todos.find((x) => x.id === id)).filter(Boolean).concat(hidden);
+      w.todos = w.todos.map((x) => (shown.has(x) ? order.shift() : x));
       save(); renderCalendar();
     });
     return li;
@@ -326,14 +329,16 @@
     $(".day-add", box).onsubmit = (e) => {
       e.preventDefault();
       const inp = $("input", e.target);
+      if (!inp.value.trim()) return;
       addTodo(inp.value, s);
+      $(".day-add input", box).focus(); // the box was drawn again: ready for the next one
     };
   }
 
   const fmtMins = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + "m" : ""}`.trim() : `${m}m`);
 
   const addFocus = (e, lap) => {
-    const s = todayStr(), mins = e.detail?.minutes || 0;
+    const s = ymd(new Date(e.detail?.at || Date.now())), mins = e.detail?.minutes || 0;
     if (!mins && !lap) return;
     w.focusLog[s] = (w.focusLog[s] || 0) + mins;
     const t = e.detail?.todoId && w.todos.find((x) => x.id === e.detail.todoId);
@@ -421,7 +426,7 @@
 
   // ---------- Plan tomorrow: pick tomorrow's to-dos and a focus target, all saved as you go ----------
   var planEl = null, planMoved = "";
-  const tomorrowStr = () => ymd(new Date(Date.now() + 864e5 + 3e5));
+  const tomorrowStr = () => dayAfter();
   const planned = () => { const tm = tomorrowStr(); return w.todos.some((x) => !x.done && x.date === tm) || window.dayGoal?.planned(tm); };
   function openPlan() {
     if (!window.sheet) return;
@@ -517,7 +522,13 @@
 
   // Refresh "today" if the page stays open past midnight
   let lastDay = todayStr();
-  setInterval(() => { if (todayStr() !== lastDay) { lastDay = todayStr(); renderAll(); } }, 60000);
+  setInterval(() => { if (todayStr() !== lastDay) { if (w.selected === lastDay) { w.selected = todayStr(); w.calMonth = null; } lastDay = todayStr(); renderAll(); } }, 60000);
+
+  store.onOtherTab(KEY, () => {
+    const { open, collapsed, filter, selected, calMonth } = w; // each tab keeps its own view
+    w = { ...load(), open, collapsed, filter, selected, calMonth };
+    renderAll();
+  });
 
   applyDock();
   renderAll();

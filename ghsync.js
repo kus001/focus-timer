@@ -9,7 +9,7 @@
   const KEY = "focus-timer:ghsync:v1", TOKEN_KEY = "ft-gh-token";
   const FILE = "focus-timer-heatmap.json", API = "https://api.github.com";
   let cfg; try { cfg = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { cfg = {}; }
-  cfg = { on: false, gistId: "", lastSync: 0, lastTheme: "", ...cfg };
+  cfg = store.like({ on: false, gistId: "", lastSync: 0, lastTheme: "" }, cfg);
   const save = () => localStorage.setItem(KEY, JSON.stringify(cfg));
   const token = () => (localStorage.getItem(TOKEN_KEY) || "").trim();
 
