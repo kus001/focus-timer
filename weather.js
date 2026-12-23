@@ -52,15 +52,15 @@
   function things() {
     const out = [], ink = body.dataset.shape === "ink", add = (name, el, how, cap, say = "") => { if (el && el.offsetParent !== null && !el.hidden) out.push([name, el, how, cap, say]); };
     const c = $("#clock"), t = c && c.querySelector(".time"), dial = c && c.querySelector(".ring-wrap, .dial");
-    if (dial) add("dial", dial, "round", 9 * ui);
-    else if (t && c.classList.contains("style-card")) t.querySelectorAll(".cell").forEach((e, i) => add("card" + i, e, "box", 10 * ui));
-    else if (t && !c.classList.contains("editing")) add("time", t, "text", 10 * ui, t.textContent);
-    const bar = $("#pbar.pbar-under"); if (bar) add("bar", bar, "box", 5 * ui);
-    if (!body.classList.contains("zen")) { add("task", $("#task-input"), "line", 4 * ui); if (!ink) add("modes", $("#modes"), "box", 7 * ui); }
-    add("start", $("#start-btn"), ink ? "text" : "box", (ink ? 4 : 8) * ui, $("#start-btn").textContent);
-    document.querySelectorAll(".pw").forEach((e) => { if (e.dataset.w !== "quote" && getComputedStyle(e).visibility !== "hidden" && !e.closest(".pw-tray")) out.push(["pw" + e.dataset.w, e, "box", 17 * ui, ""]); });
+    if (dial) add("dial", dial, "round", 4.5 * ui);
+    else if (t && c.classList.contains("style-card")) t.querySelectorAll(".cell").forEach((e, i) => add("card" + i, e, "box", 5 * ui));
+    else if (t && !c.classList.contains("editing")) add("time", t, "text", 4.5 * ui, t.textContent);
+    const bar = $("#pbar.pbar-under"); if (bar) add("bar", bar, "box", 2.4 * ui);
+    if (!body.classList.contains("zen")) { add("task", $("#task-input"), "line", 1.8 * ui); if (!ink) add("modes", $("#modes"), "box", 3.5 * ui); }
+    add("start", $("#start-btn"), ink ? "text" : "box", (ink ? 2 : 4) * ui, $("#start-btn").textContent);
+    document.querySelectorAll(".pw").forEach((e) => { if (e.dataset.w !== "quote" && getComputedStyle(e).visibility !== "hidden" && !e.closest(".pw-tray")) out.push(["pw" + e.dataset.w, e, "box", 7.5 * ui, ""]); });
     // the quote stays clear, snow on its letters makes it hard to read
-    if (body.classList.contains("dock-open")) document.querySelectorAll("#dock > .widget").forEach((e) => add(e.id, e, "box", 15 * ui));
+    if (body.classList.contains("dock-open")) document.querySelectorAll("#dock > .widget").forEach((e) => add(e.id, e, "box", 7 * ui));
     return out;
   }
   function scan() {
@@ -86,19 +86,19 @@
   function ground() {
     const n = Math.ceil(W / COL) + 1, old = surfaces.get("ground"), h = new Float32Array(n);
     if (old) for (let i = 0; i < n; i++) h[i] = old.h[Math.min(i, old.h.length - 1)];
-    surfaces.set("ground", { name: "ground", how: "ground", cap: Math.min(46, H * .055), x: 0, base: new Float32Array(n).fill(H), h, hold: new Float32Array(n).fill(1), wet: 0, beads: [], rect: { left: 0, right: W, top: H, bottom: H + 1 } });
+    surfaces.set("ground", { name: "ground", how: "ground", cap: Math.min(17, H * .021), x: 0, base: new Float32Array(n).fill(H), h, hold: new Float32Array(n).fill(1), wet: 0, beads: [], rect: { left: 0, right: W, top: H, bottom: H + 1 } });
     if (!water || water.y.length !== n) water = { level: 0, y: new Float32Array(n), v: new Float32Array(n) };
   }
 
   // ---------- Snow ----------
   let flakes = [], bits = [], drops = [], water = null, sprites = [];
   const FAR = 0, NEAR = 1;
-  const newFlake = (y) => { const near = Math.random() < .55, r = near ? rnd(1.3, 3.1) : rnd(.7, 1.4); return { x: rnd(-60, W + 60), y: y ?? rnd(-40, -5), r: r * Math.max(1, ui * .9), near: near ? NEAR : FAR, vy: near ? rnd(48, 92) : rnd(26, 44), ph: rnd(0, 7), sw: rnd(8, 26), vx: 0, a: near ? rnd(.75, 1) : rnd(.35, .6) }; };
+  const newFlake = (y) => { const near = Math.random() < .45, r = near ? rnd(.85, 1.9) : rnd(.5, .95); return { x: rnd(-60, W + 60), y: y ?? rnd(-40, -5), r: r * Math.max(1, ui * .9), near: near ? NEAR : FAR, vy: near ? rnd(30, 56) : rnd(17, 29), ph: rnd(0, 7), sw: rnd(5, 16), vx: 0, a: near ? rnd(.4, .7) : rnd(.16, .34) }; };
   // one column's snow comes loose and falls as small lumps
   function shake(s, i, vx, vy) {
     const h = s.h[i]; if (h < .4) { s.h[i] = 0; return; }
     s.h[i] = 0; dirty = true;
-    if (bits.length < 700 && Math.random() < .55) bits.push({ x: s.x + i * COL, y: s.base[i] - h * Math.random(), vx: vx + rnd(-14, 14), vy: vy + rnd(-10, 10), r: clamp(Math.sqrt(h) * .75, .8, 2.6), m: h * COL * 1.6 });
+    if (bits.length < 700 && Math.random() < .3) bits.push({ x: s.x + i * COL, y: s.base[i] - h * Math.random(), vx: vx + rnd(-14, 14), vy: vy + rnd(-10, 10), r: clamp(Math.sqrt(h) * .6, .6, 1.4), m: h * COL * 2.2 });
   }
   function drop(s, i, amount) { // lay some snow down around a column, less and less as it gets full
     const spread = s.how === "text" ? 5 : 9, n = s.h.length; let sum = 0; const w = [];
@@ -121,7 +121,7 @@
         if (over <= 0) continue;
         const go = Math.min(h[i], over * .5); h[i] -= go; s.moved = true;
         if (!out && base[j] - base[i] < 14) h[j] += go;
-        else if (go > .25 && bits.length < 500 && Math.random() < .3) bits.push({ x: s.x + j * COL, y: top, vx: (j - i) * rnd(4, 18), vy: 0, r: rnd(.8, 1.6), m: go * COL * 3 });
+        else if (go > .25 && bits.length < 500 && Math.random() < .3) bits.push({ x: s.x + j * COL, y: top, vx: (j - i) * rnd(4, 18), vy: 0, r: rnd(.5, 1), m: go * COL * 3 });
       }
     }
   }
@@ -134,9 +134,9 @@
   const solid = []; // tiles that snow and rain pass behind, so no text is ever covered
   const behind = (x, y) => { for (const r of solid) if (x > r.left && x < r.right && y > r.top && y < r.bottom) return true; return false; };
 
-  const breeze = () => Math.sin(clock * .13) * 16 + Math.sin(clock * .37 + 2) * 10 + Math.sin(clock * 1.1) * 4;
+  const breeze = () => Math.sin(clock * .11) * 9 + Math.sin(clock * .31 + 2) * 5 + Math.sin(clock * .9) * 2;
   function snow(dt) {
-    const wind = breeze(), want = ending || kind !== "snow" ? 0 : Math.round(clamp((W * H) / 2900, 90, 800));
+    const wind = breeze(), want = ending || kind !== "snow" ? 0 : Math.round(clamp((W * H) / 6800, 45, 360));
     if (flakes.length < want) { const n = Math.min(want - flakes.length, 5); for (let i = 0; i < n; i++) flakes.push(newFlake()); }
     let keep = 0;
     for (const f of flakes) {
@@ -169,20 +169,20 @@
   }
 
   // ---------- Rain ----------
-  const newDrop = () => { const near = Math.random() < .45; return { x: rnd(-120, W + 120), y: rnd(-H * .6, -10), near, v: near ? rnd(950, 1250) : rnd(640, 820), l: near ? rnd(20, 34) : rnd(10, 17) }; };
+  const newDrop = () => { const near = Math.random() < .45; return { x: rnd(-120, W + 120), y: rnd(-H * .6, -10), near, v: near ? rnd(720, 900) : rnd(500, 640), l: near ? rnd(12, 20) : rnd(7, 11) }; };
   function splash(x, y, at, n) {
-    if (at.s.name === "ground") { const j = clamp(at.i, 1, water.v.length - 2); water.v[j] -= 26; water.v[j - 1] -= 13; water.v[j + 1] -= 13; water.level = Math.min(water.level + .012 * (1440 / W), Math.min(30, H * .038)); }
+    if (at.s.name === "ground") { const j = clamp(at.i, 1, water.v.length - 2); water.v[j] -= 9; water.v[j - 1] -= 4.5; water.v[j + 1] -= 4.5; water.level = Math.min(water.level + .012 * (1440 / W), Math.min(9, H * .012)); }
     else { at.s.wet = Math.min(1, at.s.wet + .02); if (at.s.h[at.i] > .2) { for (let k = -3; k <= 3; k++) if (at.s.h[at.i + k]) at.s.h[at.i + k] *= .8; dirty = true; } }
-    for (let i = 0; i < n && spray.length < 400; i++) spray.push({ x, y: y - 1, vx: rnd(-75, 75), vy: rnd(-130, -45), r: rnd(.6, 1.2), t: 0 });
+    for (let i = 0; i < n && spray.length < 400; i++) spray.push({ x, y: y - 1, vx: rnd(-42, 42), vy: rnd(-80, -28), r: rnd(.4, .8), t: 0 });
   }
   let spray = [];
   function rain(dt) {
-    const slant = 70 + breeze() * 1.5, want = ending || kind !== "rain" ? 0 : Math.round(clamp((W * H) / 3000, 90, 700));
+    const slant = 70 + breeze() * 1.5, want = ending || kind !== "rain" ? 0 : Math.round(clamp((W * H) / 7200, 45, 340));
     while (drops.length < want) drops.push(newDrop());
     let keep = 0;
     for (const d of drops) {
       const y0 = d.y; d.y += d.v * dt; d.x += slant * dt * (d.near ? 1 : .7); let gone = d.y - d.l > H;
-      if (d.near) { const at = hit(d.x, y0, d.y); if (at) { splash(d.x, at.y, at, at.s.name === "ground" ? 2 : Math.random() < .7 ? 3 : 2); gone = true; } }
+      if (d.near) { const at = hit(d.x, y0, d.y); if (at) { splash(d.x, at.y, at, Math.random() < .5 ? 2 : 1); gone = true; } }
       if (gone) { if (keep >= want) continue; Object.assign(d, newDrop(), { y: rnd(-90, -10) }); }
       drops[keep++] = d;
     }
@@ -192,8 +192,8 @@
     for (const s of surfaces.values()) {
       if (s.name === "ground" || s.how === "text" || s.how === "round") continue;
       s.wet = Math.max(0, s.wet - dt * .05); const r = s.rect, room = Math.min(r.height / 2, 24);
-      if (s.wet > .15 && s.beads.length < r.width / 46 && Math.random() < s.wet * dt * 2.2) s.beads.push({ x: rnd(r.left + room, r.right - room), r: .6 });
-      s.beads = s.beads.filter((b) => { b.r += dt * (.35 + s.wet * .7); b.x += Math.sin(clock + b.x) * dt * 2; if (b.r < 3) return true; bits.push({ x: b.x, y: r.bottom + 4, vx: 0, vy: 0, r: 2, water: true, m: 0 }); return false; });
+      if (s.wet > .15 && s.beads.length < r.width / 90 && Math.random() < s.wet * dt * 2.2) s.beads.push({ x: rnd(r.left + room, r.right - room), r: .6 });
+      s.beads = s.beads.filter((b) => { b.r += dt * (.35 + s.wet * .7); b.x += Math.sin(clock + b.x) * dt * 2; if (b.r < 2.1) return true; bits.push({ x: b.x, y: r.bottom + 4, vx: 0, vy: 0, r: 1.4, water: true, m: 0 }); return false; });
     }
     // the puddle: every column is a small spring tied to its neighbors
     const { y, v } = water, n = y.length;
@@ -229,32 +229,32 @@
         if (h[i] < .3) { i++; continue; }
         const a = i; let peak = Infinity, low = -Infinity; while (i < n && h[i] >= .3) { peak = Math.min(peak, base[i] - h[i]); low = Math.max(low, base[i]); i++; }
         if (i - a < 4) continue;
-        sx.globalAlpha = frosted && /^(time|card|dial|bar|task|modes|start)/.test(s.name) ? .25 : 1;
-        const X = (j) => s.x + (j + .5) * COL, Y = (j) => { let t = 0, c = 0; for (let k = -2; k <= 2; k++) { const q = j + k; if (q >= a && q < i) { t += base[q] - h[q]; c++; } } return t / c; }; // smoothed a little
+        sx.globalAlpha = frosted && /^(time|card|dial|bar|task|modes|start)/.test(s.name) ? .2 : .86;
+        const X = (j) => s.x + (j + .5) * COL, Y = (j) => { let t = 0; for (let k = -5; k <= 5; k++) { const q = j + k; if (q >= a && q < i) t += h[q] * (6 - Math.abs(k)); } return base[j] - t / 36; }; // smooth, and thinning out to nothing at both ends
         sx.beginPath(); sx.moveTo(s.x + a * COL, base[a] + .6); for (let j = a; j < i; j++) sx.lineTo(X(j), Y(j)); sx.lineTo(s.x + i * COL, base[i - 1] + .6); for (let j = i - 1; j >= a; j--) sx.lineTo(X(j), base[j] + .8); sx.closePath();
         const g = sx.createLinearGradient(0, peak, 0, Math.max(low, peak + 6)); g.addColorStop(0, "#ffffff"); g.addColorStop(.45, light ? "#edf2fb" : "#eef2fa"); g.addColorStop(1, light ? "#b9c7e0" : "#aebbd6"); sx.fillStyle = g; sx.fill();
-        if (light) { sx.beginPath(); for (let j = a; j < i; j++) sx.lineTo(X(j), Y(j)); sx.strokeStyle = "rgba(110,132,175,.45)"; sx.lineWidth = 1; sx.stroke(); }
+        if (light) { sx.beginPath(); for (let j = a; j < i; j++) sx.lineTo(X(j), Y(j)); sx.strokeStyle = "rgba(110,132,175,.3)"; sx.lineWidth = 1; sx.stroke(); }
       }
     }
   }
   function drawMoving() {
     mx.clearRect(0, 0, W, H); const light = body.classList.contains("light"), wet = light ? "70,95,140" : "205,225,250";
-    for (const f of flakes) { if (behind(f.x, f.y)) continue; const d = f.r * 2.9; mx.globalAlpha = f.a; mx.drawImage(sprites[f.r > 2.3 ? 0 : 1], f.x - d / 2, f.y - d / 2, d, d); }
+    for (const f of flakes) { if (behind(f.x, f.y)) continue; const d = f.r * 2.9; mx.globalAlpha = f.a; mx.drawImage(sprites[f.r > 1.5 ? 0 : 1], f.x - d / 2, f.y - d / 2, d, d); }
     mx.globalAlpha = 1;
-    for (const b of bits) { if (behind(b.x, b.y)) continue; mx.fillStyle = b.water ? `rgba(${wet},.8)` : "#f6f8fd"; mx.beginPath(); if (b.water) mx.ellipse(b.x, b.y, b.r * .8, b.r * 1.5, 0, 0, 7); else mx.arc(b.x, b.y, b.r, 0, 7); mx.fill(); }
+    for (const b of bits) { if (behind(b.x, b.y)) continue; mx.fillStyle = b.water ? `rgba(${wet},.5)` : "rgba(246,248,253,.7)"; mx.beginPath(); if (b.water) mx.ellipse(b.x, b.y, b.r * .8, b.r * 1.5, 0, 0, 7); else mx.arc(b.x, b.y, b.r, 0, 7); mx.fill(); }
     if (drops.length || spray.length) {
       const slant = (70 + breeze() * 1.5) / 1100;
-      for (const near of [false, true]) { mx.strokeStyle = `rgba(${wet},${near ? .5 : .24})`; mx.lineWidth = near ? 1.3 : 1; mx.beginPath(); for (const d of drops) if (d.near === near && d.y > 0 && !behind(d.x, d.y)) { mx.moveTo(d.x, d.y); mx.lineTo(d.x - d.l * slant, d.y - d.l); } mx.stroke(); }
-      mx.fillStyle = `rgba(${wet},.7)`; mx.beginPath(); for (const p of spray) { mx.moveTo(p.x + p.r, p.y); mx.arc(p.x, p.y, p.r, 0, 7); } mx.fill();
+      for (const near of [false, true]) { mx.strokeStyle = `rgba(${wet},${near ? .34 : .17})`; mx.lineWidth = near ? 1 : .8; mx.beginPath(); for (const d of drops) if (d.near === near && d.y > 0 && !behind(d.x, d.y)) { mx.moveTo(d.x, d.y); mx.lineTo(d.x - d.l * slant, d.y - d.l); } mx.stroke(); }
+      mx.fillStyle = `rgba(${wet},.42)`; mx.beginPath(); for (const p of spray) { mx.moveTo(p.x + p.r, p.y); mx.arc(p.x, p.y, p.r, 0, 7); } mx.fill();
     }
     if (kind === "rain") for (const s of surfaces.values()) { // hanging beads
-      for (const b of s.beads) { const y = s.rect.bottom; mx.fillStyle = `rgba(${wet},.75)`; mx.beginPath(); mx.ellipse(b.x, y + b.r * .5, b.r * .9, b.r * 1.25, 0, 0, 7); mx.fill(); }
-      if (s.wet > .05 && s.how !== "ground" && s.how !== "text") { mx.strokeStyle = `rgba(${wet},${(s.wet * .55).toFixed(2)})`; mx.lineWidth = 1.4; mx.beginPath(); for (let i = 0; i < s.base.length; i += 2) mx.lineTo(s.x + (i + .5) * COL, s.base[i] - .5); mx.stroke(); }
+      for (const b of s.beads) { const y = s.rect.bottom; mx.fillStyle = `rgba(${wet},.45)`; mx.beginPath(); mx.ellipse(b.x, y + b.r * .5, b.r * .9, b.r * 1.25, 0, 0, 7); mx.fill(); }
+      if (s.wet > .05 && s.how !== "ground" && s.how !== "text") { mx.strokeStyle = `rgba(${wet},${(s.wet * .24).toFixed(2)})`; mx.lineWidth = 1; mx.beginPath(); for (let i = 0; i < s.base.length; i += 2) mx.lineTo(s.x + (i + .5) * COL, s.base[i] - .5); mx.stroke(); }
     }
     if (water && water.level > .5) {
-      const top = H - water.level, y = water.y, g = mx.createLinearGradient(0, top, 0, H); g.addColorStop(0, `rgba(${wet},.34)`); g.addColorStop(1, `rgba(${wet},.12)`);
+      const top = H - water.level, y = water.y, g = mx.createLinearGradient(0, top, 0, H); g.addColorStop(0, `rgba(${wet},.2)`); g.addColorStop(1, `rgba(${wet},.07)`);
       mx.beginPath(); mx.moveTo(0, H); for (let i = 0; i < y.length; i++) mx.lineTo(i * COL, top - y[i]); mx.lineTo(W, H); mx.closePath(); mx.fillStyle = g; mx.fill();
-      mx.beginPath(); for (let i = 0; i < y.length; i++) mx.lineTo(i * COL, top - y[i]); mx.strokeStyle = `rgba(${wet},.6)`; mx.lineWidth = 1.2; mx.stroke();
+      mx.beginPath(); for (let i = 0; i < y.length; i++) mx.lineTo(i * COL, top - y[i]); mx.strokeStyle = `rgba(${wet},.26)`; mx.lineWidth = 1; mx.stroke();
     }
   }
 
