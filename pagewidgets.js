@@ -382,12 +382,11 @@
   const zoom = () => parseFloat(getComputedStyle(root).getPropertyValue("--ui")) || 1;
   const zoomOf = (id) => (kindOf(id) === "quote" ? 1 : zoom()); // the quote scales its text instead
   const edge = () => Math.max(20, Math.min(64, innerWidth * .04));
-  const dockRight = () => { const d = $("#dock"); return body.classList.contains("dock-open") && innerWidth >= 1000 ? (d.offsetLeft + d.offsetWidth) * zoom() : 0; };
   const isStacked = (z) => innerHeight <= 420 || (innerWidth - (z.r - z.l)) / 2 < SIZES.s[0] * zoom() + edge();
   // What the window leaves around the timer
   function roomNow() {
-    const k = zoom(), dock = dockRight(), z = window.layout.timerZone();
-    return { k, z, dock, mid: (z.l + z.r) / 2, lo: $(".topbar").getBoundingClientRect().bottom + 4, hi: innerHeight - 24, left: Math.max(dock && dock + 18, edge()) };
+    const k = zoom(), z = window.layout.timerZone();
+    return { k, z, mid: (z.l + z.r) / 2, lo: $(".topbar").getBoundingClientRect().bottom + 4, hi: innerHeight - 24, left: edge() };
   }
   const covers = (o, x, y, w, h) => x < o.r - .5 && x + w > o.l + .5 && y < o.b - .5 && y + h > o.t + .5;
   // The clear spot closest to (x, y) for something w by h: right there, or against the edge of whatever is in the way
@@ -419,7 +418,7 @@
       for (const cols of list.some((id) => size[id] !== "s") ? [2, 4] : [2, 4, 1]) {
         const { at, wide, rows } = pack(list, size, cols), W = (wide * step - G) * k, H = (rows * step - G) * k;
         const want = pos ? [(pos.x / 100) * innerWidth - W / 2, (pos.y / 100) * innerHeight - H / 2] : [z.l - Math.max(52 * k, Math.min(110 * k, (z.l - r.left) * .12)) - W, (z.t + z.b - H) / 2];
-        const p = nearest(...want, W, H, [z], { l: pos ? (r.dock ? r.dock + 18 : 12) : r.left, r: mid + W / 2, t: r.lo, b: r.hi });
+        const p = nearest(...want, W, H, [z], { l: pos ? 12 : r.left, r: mid + W / 2, t: r.lo, b: r.hi });
         const score = p && p.d * (pos ? 1 : 3) + cost + (cols === 2 ? 0 : 50 * k); // it stays put unless somebody moved it
         if (p && (!best || score < best.score)) best = { score, x: p.x, y: p.y, W, H, at, rows, list: [...list], size: { ...size } };
       }
@@ -431,12 +430,21 @@
     return Object.fromEntries(best.list.map((id) => { const [c, row, w, h] = best.at[id]; return [id, { x: best.x + c * step * k, y: best.y + row * step * k, w: (w * step - G) * k, h: (h * step - G) * k, size: best.size[id], low: row > 0 && row + h === best.rows }]; }));
   }
   const middle = (tiles) => { const t = Object.values(tiles), l = Math.min(...t.map((p) => p.x)), u = Math.min(...t.map((p) => p.y)); return [(l + Math.max(...t.map((p) => p.x + p.w))) / 2, (u + Math.max(...t.map((p) => p.y + p.h))) / 2]; };
+  // The dock opens over the page and moves nothing. Tiles it touches blur until it closes
+  function underDock() {
+    const d = $("#dock"), k = zoom(), open = body.classList.contains("dock-open");
+    const cards = open ? [...d.children].map((c) => ({ l: d.offsetLeft * k, r: (d.offsetLeft + d.offsetWidth) * k, t: (d.offsetTop + c.offsetTop - d.scrollTop) * k, b: Math.min(innerHeight, (d.offsetTop + c.offsetTop - d.scrollTop + c.offsetHeight) * k) })) : [];
+    for (const id in els) {
+      const p = placed[id], under = !!p && cards.some((c) => covers(c, p.x - 8, p.y - 8, p.w + 16, p.h + 16));
+      els[id].classList.toggle("dock-over", under); if (els[id].inert !== under) els[id].inert = under;
+    }
+  }
   // Everything on the page something dragged can end up over, with some room around it
-  function things(tiles) {
+  function things(tiles, dock) {
     const list = [], add = (el, pad) => { const b = el?.getBoundingClientRect(); if (b?.width && b.height) list.push({ l: b.left - pad, t: b.top - pad, r: b.right + pad, b: b.bottom + pad, el }); };
     const z = window.layout.timerZone(); if (z) list.push({ ...z, el: $(".center") });
     for (const sel of ["#dock-btn", ".top-actions", ".brand"]) add($(sel), 10);
-    if (body.classList.contains("dock-open")) for (const el of document.querySelectorAll(".dock .widget")) add(el, 12);
+    if (dock && body.classList.contains("dock-open")) for (const el of document.querySelectorAll(".dock .widget")) add(el, 12);
     for (const id in tiles) { const p = tiles[id]; list.push({ l: p.x - 16, t: p.y - 16, r: p.x + p.w + 16, b: p.y + p.h + 16, el: els[id] }); }
     return list;
   }
@@ -504,6 +512,7 @@
     }
     if (st.on.quote && stacked) window.quoteBox.fit(Math.min(560, innerWidth - 64), 400);
     if (glide) slide(before);
+    underDock();
     // the widget says the same thing as the line under the timer, so only one of them shows
     body.classList.toggle("pw-has-focus", !!els.focus && !els.focus.classList.contains("nofit"));
   }
@@ -605,7 +614,7 @@
     drag.order = tileIds().filter((x) => x !== id || drag.mode === "all").sort((a, b) => (placed[a]?.y ?? 1e6) - (placed[b]?.y ?? 1e6) || (placed[a]?.x ?? 1e6) - (placed[b]?.x ?? 1e6)); // as they read on the page
     drag.held = drag.mode === "all" ? drag.order.filter((x) => placed[x]) : [id];
     if (drag.mode === "all") { [drag.cx, drag.cy] = middle(Object.fromEntries(drag.held.map((x) => [x, placed[x]]))); drag.from = Object.fromEntries(drag.held.map((x) => [x, { ...placed[x] }])); }
-    if (drag.mode !== "sort") drag.over = things(quote ? Object.fromEntries(Object.entries(placed).filter(([x]) => x !== "quote")) : placed.quote ? { quote: placed.quote } : {});
+    if (drag.mode !== "sort") drag.over = things(quote ? Object.fromEntries(Object.entries(placed).filter(([x]) => x !== "quote")) : placed.quote ? { quote: placed.quote } : {}, true);
     // everything held follows the pointer by the same offset: `to` is where it should be, `now` is where it is
     drag.base = drag.fromTray ? { x: from.left, y: from.top } : placed[id];
     drag.now = drag.to = [from.left - drag.base.x, from.top - drag.base.y];
@@ -807,10 +816,10 @@
   if (window.ResizeObserver) new ResizeObserver(soon).observe($("#clock"));
   addEventListener("load", soon);
   document.fonts?.ready.then(soon);
-  for (const [ev, ms] of [["toggle-dock", 350], ["live-clock", 60]]) addEventListener(ev, () => setTimeout(() => layout(true), ms));
-  $("#dock-btn").addEventListener("click", () => setTimeout(() => layout(true), 350));
-  // the timer slides over when the dock opens; settle once it has stopped
-  document.addEventListener("transitionend", (e) => { if (e.target === $(".center") && e.propertyName.startsWith("padding")) layout(true); });
+  addEventListener("live-clock", () => setTimeout(() => layout(true), 60));
+  // its cards grow, shrink and fold up while it's open
+  addEventListener("dock-changed", underDock);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(underDock); for (const c of $("#dock").children) ro.observe(c); }
   for (const ev of ["todos-changed", "focus-stats", "session-note", "durations-changed"]) addEventListener(ev, refresh);
   addEventListener("overlay-change", () => { if (!body.classList.contains("overlay-open")) refresh(); });
   addEventListener("strict-changed", () => { if (strict()) openTray(false); refresh(); });
