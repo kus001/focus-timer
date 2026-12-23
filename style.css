@@ -1890,7 +1890,7 @@ body.light .mode-pill .edge { --e: 118,124,134; background: conic-gradient(from 
 .set-group > .row-btns:last-child { margin-bottom: 2px; }
 
 /* the small handle on the panel's left edge */
-.panel-wide { position: absolute; left: -13px; top: 50%; width: 25px; height: 46px; margin-top: -23px; z-index: 1; display: grid; place-items: center; padding: 0; cursor: pointer;
+.panel-wide { position: absolute; left: -13px; top: max(50%, 390px); /* halfway, but always below the menu */ width: 25px; height: 46px; margin-top: -23px; z-index: 1; display: grid; place-items: center; padding: 0; cursor: pointer;
   border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 26%, rgba(255,255,255,.1)); background: color-mix(in srgb, var(--bg1) 86%, #fff); color: #fff;
   box-shadow: 0 6px 16px -8px rgba(0,0,0,.6); transition: border-color .2s, background .2s; }
 .panel-wide .ic { width: 15px; height: 15px; opacity: .75; transition: transform .3s ease, opacity .2s; }
