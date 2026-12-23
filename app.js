@@ -15,6 +15,7 @@
     clay:     { group: "Calm", name: "Clay",     accent: "#d6a679", text: "#f0e6da", bg1: "#1b1613", bg2: "#3d2c22", font: "Geist" },
     tide:     { group: "Calm", name: "Tide",     accent: "#86c1b6", text: "#e2efec", bg1: "#0e191b", bg2: "#1f3b3d", font: "Geist" },
     rosewood: { group: "Calm", name: "Rosewood", accent: "#dca3a6", text: "#f2e5e5", bg1: "#1a1415", bg2: "#3b2629", font: "Plus Jakarta Sans" },
+    sakura:   { group: "Calm", name: "Sakura",   accent: "#ff8fab", text: "#fff2f5", bg1: "#2a1222", bg2: "#5c2a4a", font: "Plus Jakarta Sans" },
     ink:      { group: "Calm", name: "Ink",      accent: "#a8b9d9", text: "#dfe5ee", bg1: "#0f1217", bg2: "#1e2533", font: "JetBrains Mono" },
     ember:    { group: "Calm", name: "Ember",    accent: "#e2a06a", text: "#f3ece4", bg1: "#151110", bg2: "#40291d", font: "Geist" },
     dune:     { group: "Calm", name: "Dune",     accent: "#9a6a43", text: "#3a3027", bg1: "#efe6d8", bg2: "#ddcdb5", font: "Geist" },
@@ -23,7 +24,6 @@
     dusk:     { group: "Vivid", name: "Dusk",     accent: "#f4a261", text: "#ffffff", bg1: "#1d2b53", bg2: "#7e2553", font: "Geist" },
     forest:   { group: "Vivid", name: "Forest",   accent: "#a7c957", text: "#f2f7ee", bg1: "#0b2e1f", bg2: "#386641", font: "Geist" },
     ocean:    { group: "Vivid", name: "Ocean",    accent: "#7ad3ff", text: "#ffffff", bg1: "#03045e", bg2: "#0096c7", font: "Geist" },
-    sakura:   { group: "Vivid", name: "Sakura",   accent: "#ff8fab", text: "#fff6f8", bg1: "#5c2a4a", bg2: "#e8a0bf", font: "Plus Jakarta Sans" },
     mono:     { group: "Vivid", name: "Mono",     accent: "#ffffff", text: "#ffffff", bg1: "#0d0d0d", bg2: "#3a3a3a", font: "JetBrains Mono" },
     sunrise:  { group: "Vivid", name: "Sunrise",  accent: "#ffd166", text: "#2b2118", bg1: "#ffb4a2", bg2: "#ffe5b4", font: "Plus Jakarta Sans" },
     synth:    { group: "Vivid", name: "Synth",    accent: "#ff4ecd", text: "#e8f7ff", bg1: "#12002b", bg2: "#2d00f7", font: "JetBrains Mono" },
@@ -55,8 +55,6 @@
     matcha:   { accent: "#b5c46e", text: "#eef2dc", bg1: "#141a0e", bg2: "#2d3a1c" },
     midnight: { accent: "#5a49d6", text: "#1c1a3d", bg1: "#f0effc", bg2: "#dcdaf6" },
   };
-  // Sakura's original is a mid-tone; its dark version is deeper.
-  const SAKURA_DARK = { accent: "#ff8fab", text: "#fff2f5", bg1: "#2a1222", bg2: "#5c2a4a" };
 
   const CLOCK_STYLES = [
     { id: "digital", name: "Digital", pv: "25:00" },
@@ -87,7 +85,6 @@
     nebula:  { name: "Nebula",        base: "#0a0620", blobs: ["#6a1fb0", "#3a0ca3", "#f72585", "#4cc9f0", "#7b2cbf"], accent: "#c9b0ff", text: "#f3eeff" },
     citrus:  { name: "Citrus",        base: "#0e1405", blobs: ["#b8d400", "#ffc300", "#2fcf7a", "#ff8c00", "#6fa81e"], accent: "#e6f06a", text: "#f8fbe8" },
     bloom:   { name: "Midnight bloom", base: "#0b0a1f", blobs: ["#ff7eb6", "#7f5af0", "#2cb1bc", "#ffb3c6", "#3b1f7a"], accent: "#ffa8cb", text: "#f7f2ff" },
-    sakura:  { name: "Sakura",        base: "#1f0b18", blobs: ["#f48fb1", "#ffc2d6", "#8c3560", "#ffdfe8", "#c9628c"], accent: "#ffb7cd", text: "#fff4f7" },
     rose:    { name: "Rose",          base: "#1d0c10", blobs: ["#f08aad", "#d9777e", "#a0607a", "#ffc2a1", "#8e44c9"], accent: "#f7b9c8", text: "#fff2f4" },
     mist:    { name: "Forest mist",   base: "#05120b", blobs: ["#2d6a4f", "#52b788", "#95d5b2", "#1b4332", "#c5b358"], accent: "#a8e6c0", text: "#eef8f1" },
     sunset:  { name: "Sunset",        base: "#1a0a1e", blobs: ["#ff6b6b", "#ffa94d", "#b44dff", "#ff4d8d", "#ffd166"], accent: "#ffc078", text: "#fff5ec" },
@@ -157,6 +154,11 @@
   state = readState(store.read(STORE_KEY) || {});
   // Geist is the default font now: move a saved Inter theme over once
   if (!state.geistDefault) { if (state.theme.font === "Inter") state.theme.font = "Geist"; state.geistDefault = true; }
+  // Sakura was a moving background for a short while (v155): whoever picked it gets the still theme
+  if (state.bg.live === "sakura") {
+    if (state.bg.type === "live") { state.bg.type = "gradient"; const { group, name, ...look } = THEMES.sakura; Object.assign(state.theme, look, state.theme.mode === "light" ? ALT.sakura : {}, { preset: "sakura" }); }
+    state.bg.live = "aurora";
+  }
   const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
   state.theme.font = fixFont(state.theme.font); state.clock.font = fixFont(state.clock.font);
 
@@ -219,7 +221,6 @@
   function variant(key, mode) {
     const t = THEMES[key];
     const base = { accent: t.accent, text: t.text, bg1: t.bg1, bg2: t.bg2 };
-    if (key === "sakura") return mode === "dark" ? SAKURA_DARK : ALT.sakura;
     return nativeMode(t) === mode ? base : ALT[key] || base;
   }
   // custom colors: flip lightness, keep hue and saturation
