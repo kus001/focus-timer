@@ -54,8 +54,10 @@
     progress: '<rect x="3" y="9" width="18" height="6" rx="3"/><path d="M6.5 12h6"/>',
     timer: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2 1.5M10 3h4"/>',
   };
+  // The same icons as characters, only shown in the secret ASCII mode (ascii.css)
+  const CH = { menu: "=", settings: "%", sound: "))", muted: "x)", reset: "<-", skip: ">>", flag: "!", chevron: ">", plus: "+", sun: "*", moon: "(", tag: "#", chart: "|l", trend: "/\\", heat: "::", keyboard: "?", lock: "[]", list: "=", check: "v", minus: "-", pause: "||", close: "x", play: "|>", calendar: "31", left: "<", right: ">", clock: "@", ring: "()", edit: "~", trash: "x", palette: "%", image: "^^", quote: "&quot;", progress: "==", timer: "o'", download: "v_", upload: "^_", collapsev: "^", expandv: "v" };
   window.icon = (name, cls = "") =>
-    `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ""}</svg>`;
+    `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ""}<text class="ax" x="12" y="18" text-anchor="middle">${CH[name] || "*"}</text></svg>`;
   // Fill any element marked with data-icon="name"
   const fill = () => document.querySelectorAll("[data-icon]").forEach((el) => {
     el.insertAdjacentHTML("afterbegin", window.icon(el.dataset.icon));

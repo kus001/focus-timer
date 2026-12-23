@@ -1,0 +1,109 @@
+/* Secret ASCII mode (ascii.js). Everything is scoped to body.ascii, so the normal look is untouched. */
+#ascii-city, #ascii-over { display: none; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+body.ascii :is(#ascii-city, #ascii-over) { display: block; }
+body.ascii #bg > div { visibility: hidden; }
+body.ascii { background: var(--as-bg); }
+body.ascii-photo :is(#ascii-city, #ascii-over) { display: none; }
+body.ascii-photo #bg > :is(.bg-image, .bg-video, .bg-dim) { visibility: visible; }
+body.ascii-photo #bg::after { content: ""; position: fixed; inset: 0; background: var(--as-sheet); }
+
+/* one typeface, square corners, no glass */
+body.ascii, body.ascii *, body.ascii ::before, body.ascii ::after { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace !important; letter-spacing: 0 !important; border-radius: 0 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; text-shadow: none !important; font-variant-ligatures: none !important; }
+body.ascii :is(button, h2, h3, label, .row, .brand, .pw-h, .pw-sub, .w-head, .tab, .cal-title, #goal, .hint, .toast) { text-transform: lowercase; }
+
+/* +---+ boxes */
+body.ascii :is(.panel, .overlay .sheet, .dock .widget, .pw-tray, .toast, .note-card, .task-menu, .subj-menu, .recap-pop, .plan-nudge, .wl-card, .pw:not([data-w="quote"]) .pw-face) { background: var(--as-bg) !important; border: 9px solid transparent !important; border-image: var(--as-box) 9 round !important; background-clip: border-box !important; }
+body.ascii .pw:not([data-w="quote"]) { background: none; }
+body.ascii .pw:not([data-w="quote"]) .pw-face { padding: 7px 8px; }
+body.ascii .pw .pw-sub { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.ascii .todo :is(input[type=date], input[type=text], .date) { border: 0 !important; font-size: 12.5px; }
+body.ascii [data-size="l"] .pw-face { padding: 11px !important; }
+body.ascii .overlay { background: color-mix(in srgb, var(--as-bg) 55%, transparent); }
+body.ascii .sheet .sheet-head { background: var(--as-bg) !important; }
+body.ascii .sheet .card { background: none !important; border: 1px dashed var(--as-line) !important; }
+body.ascii :is(.btn, .stepper button, .s-num, .s-tile, .style-opt, .seg, .set-mode, .dur, .dur-presets button, .chip, input.text, input[type=text]:not(#task-input), input[type=number], input[type=date], select, .preset, .live-tile, .top-actions, .icon-btn, .panel-wide, .wl-opts button) { border: 1px dashed var(--as-line); }
+body.ascii :is(.s-num, .s-tile, .btn, .style-opt, .set-mode, .panel-wide) { background: none; }
+body.ascii .panel-wide { background: var(--as-bg); }
+body.ascii .s-tile.on { background: color-mix(in srgb, var(--accent) 16%, var(--as-bg)); color: var(--accent); border: 1px dashed var(--accent); }
+body.ascii .s-tile::after { content: "[ ]"; position: absolute; right: 10px; top: 10px; opacity: .6; }
+body.ascii .s-tile { position: relative; }
+body.ascii .s-tile.on::after { content: "[x]"; opacity: 1; }
+body.ascii .panel h3 { justify-content: flex-start; gap: 1ch; }
+body.ascii .panel h3::before { content: "#"; color: var(--accent); margin-right: 1ch; }
+body.ascii .simple-page h3::before { margin: 0; }
+body.ascii .s-link { margin-left: auto; }
+
+/* icons become characters */
+body.ascii svg.ic > :not(.ax) { display: none; }
+svg.ic > .ax { display: none; }
+body.ascii svg.ic > .ax { display: block; fill: currentColor; stroke: none; font-weight: 700; font-size: 17px; text-transform: none; }
+body.ascii .top-actions { background: var(--as-bg) !important; border: 0 !important; gap: 2px; padding: 4px 6px; }
+body.ascii .top-actions .icon-btn, body.ascii #dock-btn { width: auto; min-width: 0; padding: 0 6px; background: none !important; border: 0 !important; font-size: 14px; opacity: 1; }
+body.ascii .top-actions .icon-btn::before, body.ascii .top-actions .icon-btn::after { all: unset; }
+body.ascii :is(.top-actions .icon-btn, #dock-btn) svg { display: none; }
+body.ascii #dock-btn { background: var(--as-bg) !important; }
+body.ascii #dock-btn::after { content: "[menu]"; }
+body.ascii #widgets-btn::after { content: "[+]"; }
+body.ascii #stats-btn::after { content: "[stats]"; }
+body.ascii #mode-btn::after { content: "[light]"; }
+body.ascii.light #mode-btn::after { content: "[dark]"; }
+body.ascii #help-btn::after { content: "[?]"; }
+body.ascii #sound-btn::after { content: "[sound]"; }
+body.ascii #settings-btn::after { content: "[settings]"; }
+body.ascii :is(.top-actions .icon-btn, #dock-btn):hover { background: var(--accent) !important; color: var(--as-bg); }
+body.ascii .topbar .brand { background: var(--as-bg); padding: 2px 8px; }
+body.ascii .brand .logo { display: none; }
+body.ascii .brand::before { content: "(/)"; color: var(--accent); }
+
+/* the timer column */
+body.ascii .modes { background: var(--as-bg) !important; border: 0 !important; padding: 2px 6px; }
+body.ascii[data-shape] .modes .mode { background: none !important; border: 0; color: color-mix(in srgb, var(--text) 62%, var(--as-bg)); white-space: nowrap; padding: 6px 4px; }
+body.ascii[data-shape] .modes .mode.active { color: var(--accent) !important; font-weight: 700; }
+body.ascii[data-shape] .modes .mode::before, body.ascii[data-shape] .modes .mode::after { all: unset; }
+body.ascii[data-shape] .modes .mode.active::before { content: "> "; } body.ascii[data-shape] .modes .mode.active::after { content: " <"; }
+body.ascii .mode-pill { display: none; }
+.ascii-face { position: absolute; pointer-events: none; }
+.clock.editing .ascii-face { visibility: hidden; }
+body.ascii .clock:not(.ascii-plain) .time { opacity: 0; }
+body.ascii .clock.ascii-plain :is(svg, .tick, .hand, .hub, .wedge) { visibility: hidden; }
+body.ascii .clock.ascii-plain .dial { background: none; border-color: transparent; }
+body.ascii .pbar { height: 13px !important; border: 0; padding: 0; -webkit-mask: var(--hash) 0 50% / 8px 13px repeat-x !important; mask: var(--hash) 0 50% / 8px 13px repeat-x !important; --hash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13'%3E%3Cpath d='M2.9 2.5L2.3 10.5M5.7 2.5L5.1 10.5M.8 5h6.6M.6 8h6.6' stroke='%23000' stroke-width='1.1' fill='none'/%3E%3C/svg%3E"); }
+body.ascii .pbar::before { opacity: .38; }
+body.ascii .task { background: var(--as-bg); }
+body.ascii #task-input { border: 0 !important; border-bottom: 1px dashed var(--as-line) !important; background: none !important; }
+body.ascii .controls { background: var(--as-bg); padding: 0 6px; gap: 10px; }
+body.ascii .controls .ctrl { width: auto; height: auto; min-width: 0; background: none !important; color: var(--text); border: 0; font-size: 15px; padding: 10px; }
+body.ascii[data-shape] .controls .ctrl::before, body.ascii[data-shape] .controls .ctrl::after { all: unset; }
+body.ascii .controls .ctrl svg { display: none; }
+body.ascii[data-shape] .controls #reset-btn::after { content: "[reset]"; } body.ascii[data-shape] .controls #skip-btn::after { content: "[skip]"; } body.ascii[data-shape] .controls #lap-btn::after { content: "[lap]"; }
+body.ascii[data-shape] .controls .ctrl.primary { border: 9px solid transparent !important; border-image: var(--as-hot) 9 round !important; color: var(--accent); font-weight: 700; font-size: 17px; padding: 5px 34px; }
+body.ascii .controls .ctrl:hover { background: color-mix(in srgb, var(--accent) 22%, var(--as-bg)) !important; }
+body.ascii :is(.sessions, .goal, .live-bar, .task-link:not([hidden])) { background: var(--as-bg); padding: 2px 8px; }
+body.ascii #quote #quote-text { display: inline !important; background: var(--as-bg); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 8px; font-weight: 400; line-height: 1.32; color: color-mix(in srgb, var(--text) 82%, var(--as-bg)); }
+body.ascii .quote { opacity: 1; line-height: 1.32; }
+body.ascii .sessions { gap: 9px; }
+body.ascii .sessions span { width: auto; height: auto; background: none; font-size: 14px; line-height: 1.4; }
+body.ascii .sessions span::before { content: "[ ]"; opacity: .55; }
+body.ascii .sessions span.done { color: var(--accent); }
+body.ascii .sessions span.done::before { content: "[x]"; opacity: 1; }
+
+/* pictures and charts: color shows through letter-shaped holes, bars are columns of # */
+body.ascii :is(.preset, .live-tile)::after { content: ""; position: absolute; inset: 0; background: var(--as-sheet) !important; opacity: 1; }
+body.ascii .preset { align-items: flex-end; overflow: hidden; }
+body.ascii .live-tile span { position: relative; z-index: 1; background: var(--as-bg); color: var(--text); padding: 1px 4px; margin-bottom: 3px; }
+body.ascii :is(.bars .col i, .pw-bars i, .wg-bar, .t-bar, .pw-bar) { -webkit-mask: var(--grid) 0 100% / 8px 11px !important; mask: var(--grid) 0 100% / 8px 11px !important; --grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='11'%3E%3Cpath d='M2.9 1.5L2.3 9.5M5.7 1.5L5.1 9.5M.8 4h6.6M.6 7h6.6' stroke='%23000' stroke-width='1.3' fill='none'/%3E%3C/svg%3E"); opacity: 1; }
+body.ascii :is(.pw-bar, .wg-bar, .t-bar) { height: 11px; }
+body.ascii input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 3ch !important; height: 1.4em !important; background: none; color: var(--text); border: 0 !important; font: 700 14px/1.4 "JetBrains Mono", monospace; cursor: pointer; }
+body.ascii input[type=checkbox]::before { content: "[ ]"; opacity: .7; } body.ascii input[type=checkbox]:checked::before { content: "[x]"; color: var(--accent); opacity: 1; }
+
+/* the reveal */
+#ascii-edge { position: fixed; inset: 0; z-index: 99; pointer-events: none; }
+.ascii-swap #ascii-edge { view-transition-name: ascii-edge; }
+.ascii-swap::view-transition-old(root), .ascii-swap::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.ascii-swap::view-transition-new(root) { clip-path: circle(0); }
+.ascii-swap::view-transition-group(ascii-edge) { z-index: 9; animation: none; }
+.ascii-swap::view-transition-new(ascii-edge) { animation: none; }
+@media (max-width: 600px) {
+  body.ascii .top-actions .icon-btn, body.ascii #dock-btn { font-size: 13px; padding: 0 3px; }
+  body.ascii #settings-btn::after { content: "[set]"; } body.ascii #dock-btn::after { content: "[=]"; }
+}
