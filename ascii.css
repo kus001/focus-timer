@@ -91,6 +91,8 @@ body.ascii .sessions span.done::before { content: "[x]"; opacity: 1; }
 body.ascii :is(.preset, .live-tile)::after { content: ""; position: absolute; inset: 0; background: var(--as-sheet) !important; opacity: 1; }
 body.ascii .preset { align-items: flex-end; overflow: hidden; }
 body.ascii .live-tile span { position: relative; z-index: 1; background: var(--as-bg); color: var(--text); padding: 1px 4px; margin-bottom: 3px; }
+body.ascii .preset::after { inset: 0 0 20px; }
+body.ascii .preset { padding: 0 6px 3px; background-clip: border-box; background-size: 100% calc(100% - 20px) !important; background-repeat: no-repeat !important; color: var(--text) !important; }
 body.ascii :is(.bars .col i, .pw-bars i, .wg-bar, .t-bar, .pw-bar) { -webkit-mask: var(--grid) 0 100% / 8px 11px !important; mask: var(--grid) 0 100% / 8px 11px !important; --grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='11'%3E%3Cpath d='M2.9 1.5L2.3 9.5M5.7 1.5L5.1 9.5M.8 4h6.6M.6 7h6.6' stroke='%23000' stroke-width='1.3' fill='none'/%3E%3C/svg%3E"); opacity: 1; }
 body.ascii :is(.pw-bar, .wg-bar, .t-bar) { height: 11px; }
 body.ascii input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 3ch !important; height: 1.4em !important; background: none; color: var(--text); border: 0 !important; font: 700 14px/1.4 "JetBrains Mono", monospace; cursor: pointer; }
