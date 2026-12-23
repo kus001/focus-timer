@@ -3,7 +3,7 @@
   "use strict";
   const setup = window.newcomer;
   if (!setup) return;
-  const LOOKS = ["bloom", "sakura", "aurora", "lagoon", "sunset", "mist"];
+  const LOOKS = ["bloom", "rose", "aurora", "lagoon", "sunset", "mist"];
   const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.onchange(); };
   const lengths = (f, s, l) => { set("d-focus", f); set("d-short", s); set("d-long", l); };
 
