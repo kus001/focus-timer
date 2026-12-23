@@ -707,8 +707,7 @@
     if (!el.classList.contains("on") || motion.reduce) return;
     // 15 redraws a second; 6 while the window isn't focused (it's moving very slowly, you won't see the difference)
     const gap = 1000 / (motion.away ? 6 : 15) - 4;
-    if (document.body.classList.contains("overlay-open")) return nextBlob(100);
-    if (document.body.classList.contains("ascii")) return nextBlob(500); // the ASCII city is on top // covered by a sheet: just look again soon
+    if (document.body.classList.contains("overlay-open")) return nextBlob(100); // covered by a sheet: just look again soon
     if (now - (motion.lastBlob || 0) < gap) return nextBlob(0);
     motion.lastBlob = now; drawLive();
     nextBlob(gap - 16);
@@ -955,7 +954,6 @@
     const st = state.clock.style;
     const text = fmt(shown);
     const held = document.body.classList.contains("overlay-open");
-    if (c.dataset.t !== text) c.dataset.t = text; // for the ASCII clock
 
     let len = text.length;
     if (held) { /* covered by a sheet: just the tab title, favicon and alerts below */ }
