@@ -2,7 +2,8 @@
    The timer itself never changes. Everything is drawn on two see-through canvases on top of the page:
    one for what has settled (redrawn only when it changes) and one for what is moving.
    Snow lands on the real shapes on screen, digits included, piles up, slides when it gets too steep, falls off
-   when something moves, and can be brushed away with the pointer. Rain splashes, drips and fills a puddle. */
+   when something moves, and can be brushed away with the pointer. Rain falls at three depths, splashes on things,
+   drips off them and leaves rings on the wet ground. It is always one or the other: starting one clears the other. */
 (() => {
   "use strict";
   const KEY = "focus-timer:weather", COL = 2; // one column of snow is 2px wide
@@ -87,11 +88,10 @@
     const n = Math.ceil(W / COL) + 1, old = surfaces.get("ground"), h = new Float32Array(n);
     if (old) for (let i = 0; i < n; i++) h[i] = old.h[Math.min(i, old.h.length - 1)];
     surfaces.set("ground", { name: "ground", how: "ground", cap: Math.min(17, H * .021), x: 0, base: new Float32Array(n).fill(H), h, hold: new Float32Array(n).fill(1), wet: 0, beads: [], rect: { left: 0, right: W, top: H, bottom: H + 1 } });
-    if (!water || water.y.length !== n) water = { level: 0, y: new Float32Array(n), v: new Float32Array(n) };
   }
 
   // ---------- Snow ----------
-  let flakes = [], bits = [], drops = [], water = null, sprites = [];
+  let flakes = [], bits = [], drops = [], sprites = [];
   const FAR = 0, NEAR = 1;
   const newFlake = (y) => { const near = Math.random() < .45, r = near ? rnd(.85, 1.9) : rnd(.5, .95); return { x: rnd(-60, W + 60), y: y ?? rnd(-40, -5), r: r * Math.max(1, ui * .9), near: near ? NEAR : FAR, vy: near ? rnd(30, 56) : rnd(17, 29), ph: rnd(0, 7), sw: rnd(5, 16), vx: 0, a: near ? rnd(.4, .7) : rnd(.16, .34) }; };
   // one column's snow comes loose and falls as small lumps
@@ -128,7 +128,7 @@
   // the first surface a falling thing crosses between y0 and y1
   function hit(x, y0, y1) {
     let best = null, by = Infinity, bi = 0;
-    for (const s of surfaces.values()) { const i = Math.floor((x - s.x) / COL); if (i < 0 || i >= s.h.length) continue; const top = s.base[i] - s.h[i] - (s.name === "ground" && water ? water.level + water.y[i] : 0); if (top < by && y0 <= top + 2 && y1 >= top) { best = s; by = top; bi = i; } }
+    for (const s of surfaces.values()) { const i = Math.floor((x - s.x) / COL); if (i < 0 || i >= s.h.length) continue; const top = s.base[i] - s.h[i]; if (top < by && y0 <= top + 2 && y1 >= top) { best = s; by = top; bi = i; } }
     return best && { s: best, i: bi, y: by };
   }
   const solid = []; // tiles that snow and rain pass behind, so no text is ever covered
@@ -146,9 +146,9 @@
       f.x += (wind * (f.near ? 1 : .6) + Math.sin(f.ph) * f.sw + f.vx) * dt; f.y += (f.vy + (f.push || 0)) * dt;
       if (f.x < -70) f.x += W + 130; else if (f.x > W + 70) f.x -= W + 130;
       if (f.age < 2) f.age += dt;
-      if (ending) f.a -= dt * .3; // the last ones fade out
+      if (ending) f.a -= dt * .3; else if (kind !== "snow") f.a -= dt * .7; // the last ones fade out, quicker when rain takes over
       let gone = f.y > H + 6 || f.a <= 0;
-      if (f.near) { const at = hit(f.x, y0, f.y); if (at) { drop(at.s, at.i, f.r * f.r * 6.5); gone = true; } }
+      if (f.near) { const at = hit(f.x, y0, f.y); if (at) { if (kind === "snow") drop(at.s, at.i, f.r * f.r * 6.5); gone = true; } }
       if (gone) { if (keep >= want) continue; Object.assign(f, newFlake(), { age: 2 }); }
       flakes[keep++] = f;
     }
@@ -159,37 +159,49 @@
     for (const b of bits) {
       const y0 = b.y; b.vy = Math.min(b.vy + 520 * dt, 420); b.vx *= 1 - 1.2 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.t = (b.t || 0) + dt;
       if (b.y > H + 8 || b.x < -20 || b.x > W + 20) continue;
-      if (b.t > .06) { const at = hit(b.x, y0, b.y); if (at) { if (b.water) splash(b.x, at.y, at, 2); else drop(at.s, at.i, Math.min(b.m, 14)); continue; } }
+      if (b.t > .06) { const at = hit(b.x, y0, b.y); if (at) { if (b.water) { if (at.s.name === "ground") ring(b.x, H - rnd(3, 12), .8); else splash(b.x, at.y, at, 2); } else drop(at.s, at.i, Math.min(b.m, 14)); continue; } }
       bits[keep++] = b;
     }
     bits.length = keep;
   }
-  function melt(dt) { // after it stops, or under rain
-    let left = 0; const k = 1 - dt * (kind === "rain" && !ending ? .12 : .55), less = dt * (kind === "rain" && !ending ? .4 : 1.6);
+  function melt(dt) { // after it stops, and in about two seconds when rain takes over
+    const quick = kind === "rain" && !ending, k = 1 - dt * (quick ? 1.5 : .55), less = dt * (quick ? 2.5 : 1.6); let left = 0;
     for (const s of surfaces.values()) for (let i = 0; i < s.h.length; i++) if (s.h[i] > 0) { s.h[i] = Math.max(0, s.h[i] * k - less); left += s.h[i]; }
     if (left) dirty = true; return left;
   }
 
   // ---------- Rain ----------
-  const newDrop = () => { const near = Math.random() < .45; return { x: rnd(-120, W + 120), y: rnd(-H * .6, -10), near, v: near ? rnd(720, 900) : rnd(500, 640), l: near ? rnd(12, 20) : rnd(7, 11) }; };
-  function splash(x, y, at, n) {
-    if (at.s.name === "ground") { const j = clamp(at.i, 1, water.v.length - 2); water.v[j] -= 9; water.v[j - 1] -= 4.5; water.v[j + 1] -= 4.5; water.level = Math.min(water.level + .012 * (1440 / W), Math.min(9, H * .012)); }
-    else { at.s.wet = Math.min(1, at.s.wet + .02); if (at.s.h[at.i] > .2) { for (let k = -3; k <= 3; k++) if (at.s.h[at.i + k]) at.s.h[at.i + k] *= .8; dirty = true; } }
-    for (let i = 0; i < n && spray.length < 400; i++) spray.push({ x, y: y - 1, vx: rnd(-42, 42), vy: rnd(-80, -28), r: rnd(.4, .8), t: 0 });
+  // Three depths: far drops are short, faint and slow, close ones longer, clearer and fast. Each has its own speed and strength.
+  // Only the close ones touch things. The rest just pass.
+  const DEPTHS = [{ v: [560, 700], l: [9, 15], a: [.1, .18], w: 1 }, { v: [800, 980], l: [16, 26], a: [.14, .26], w: 1.2 }, { v: [1080, 1320], l: [26, 42], a: [.21, .36], w: 1.5 }];
+  let spray = [], rings = [], rainFrom = 0;
+  function newDrop(y) {
+    const q = Math.random(), z = q < .45 ? 0 : q < .75 ? 1 : 2, k = DEPTHS[z];
+    // the ground is seen at a low angle, so far drops land a little higher up
+    return { x: rnd(-80, W + 80), y, z, v: rnd(...k.v), l: rnd(...k.l), a: rnd(...k.a), land: H - Math.min(64, H * .075) * (z === 2 ? rnd(0, .55) : z === 1 ? rnd(.4, .85) : rnd(.75, 1)) };
   }
-  let spray = [];
+  const lean = () => .045 + breeze() * .0035; // sideways for every pixel down, the same for all of them
+  const ring = (x, y, size) => { if (rings.length < 90 && !behind(x, y)) rings.push({ x, y, size, t: 0 }); };
+  function splash(x, y, at, n) {
+    at.s.wet = Math.min(1, at.s.wet + .02);
+    for (let i = 0; i < n && spray.length < 300; i++) spray.push({ x, y: y - 1, vx: rnd(-34, 34), vy: rnd(-70, -22), r: rnd(.5, .9), t: 0 });
+  }
   function rain(dt) {
-    const slant = 70 + breeze() * 1.5, want = ending || kind !== "rain" ? 0 : Math.round(clamp((W * H) / 7200, 45, 340));
-    while (drops.length < want) drops.push(newDrop());
+    // it starts as a few drops, builds up, and never falls quite evenly
+    const on = kind === "rain" && !ending, build = clamp((clock - rainFrom) / 3.5, .12, 1), swell = .84 + Math.sin(clock * .23) * .1 + Math.sin(clock * .61 + 1) * .06;
+    const want = on ? Math.round(clamp((W * H) / 5400, 55, 420) * build * swell) : 0, side = lean();
+    while (drops.length < want) drops.push(newDrop(rnd(-H, -10)));
     let keep = 0;
     for (const d of drops) {
-      const y0 = d.y; d.y += d.v * dt; d.x += slant * dt * (d.near ? 1 : .7); let gone = d.y - d.l > H;
-      if (d.near) { const at = hit(d.x, y0, d.y); if (at) { splash(d.x, at.y, at, Math.random() < .5 ? 2 : 1); gone = true; } }
-      if (gone) { if (keep >= want) continue; Object.assign(d, newDrop(), { y: rnd(-90, -10) }); }
+      const y0 = d.y; d.y += d.v * dt; d.x += d.v * dt * side; let gone = false;
+      if (d.z === 2) { const at = hit(d.x, y0, d.y); if (at && at.s.name !== "ground") { if (Math.random() < .7) splash(d.x, at.y, at, Math.random() < .4 ? 2 : 1); gone = true; } }
+      if (!gone && d.y > d.land) { gone = true; if (Math.random() < .5) ring(d.x, d.land, [.4, .65, 1][d.z]); }
+      if (gone) { if (keep >= want) continue; Object.assign(d, newDrop(rnd(-160, -10))); }
       drops[keep++] = d;
     }
     drops.length = keep;
-    keep = 0; for (const p of spray) { p.t += dt; p.vy += 620 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t < .42 && p.y < H) spray[keep++] = p; } spray.length = keep;
+    keep = 0; for (const p of spray) { p.t += dt; p.vy += 560 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t < .36 && p.y < H) spray[keep++] = p; } spray.length = keep;
+    keep = 0; for (const o of rings) { o.t += dt / .75; if (o.t < 1) rings[keep++] = o; } rings.length = keep;
     // water gathers under things as beads, which grow, wander together and fall
     for (const s of surfaces.values()) {
       if (s.name === "ground" || s.how === "text" || s.how === "round") continue;
@@ -197,23 +209,19 @@
       if (s.wet > .15 && s.beads.length < r.width / 90 && Math.random() < s.wet * dt * 2.2) s.beads.push({ x: rnd(r.left + room, r.right - room), r: .6 });
       s.beads = s.beads.filter((b) => { b.r += dt * (.35 + s.wet * .7); b.x += Math.sin(clock + b.x) * dt * 2; if (b.r < 2.1) return true; bits.push({ x: b.x, y: r.bottom + 4, vx: 0, vy: 0, r: 1.4, water: true, m: 0 }); return false; });
     }
-    // the puddle: every column is a small spring tied to its neighbors
-    const { y, v } = water, n = y.length;
-    for (let pass = 0; pass < 2; pass++) { for (let i = 0; i < n; i++) { const l = y[Math.max(0, i - 1)], q = y[Math.min(n - 1, i + 1)]; v[i] += ((l + q - 2 * y[i]) * 900 - y[i] * 14) * dt * .5; v[i] *= 1 - 1.5 * dt; } for (let i = 0; i < n; i++) y[i] = clamp(y[i] + v[i] * dt * .5, -9, 9); }
-    if (ending || kind !== "rain") water.level = Math.max(0, water.level - dt * 7);
   }
 
-  // ---------- The pointer: brushes snow away, pushes flakes, makes waves ----------
+  // ---------- The pointer: brushes snow away, pushes flakes, stirs the wet ground ----------
   let mouse = null;
   function brush(e) {
     if (!kind) return;
     const p = { x: e.clientX, y: e.clientY, t: performance.now() }, o = mouse; mouse = p; if (!o || p.t - o.t > 120) return;
     const s = Math.max(.008, (p.t - o.t) / 1000), vx = clamp((p.x - o.x) / s, -900, 900), vy = clamp((p.y - o.y) / s, -900, 900); if (Math.hypot(vx, vy) < 40) return;
     for (const f of flakes) { const d = Math.hypot(f.x - p.x, f.y - p.y); if (d < 90) { const k = (1 - d / 90) * .35; f.vx = clamp(f.vx + vx * k, -260, 260); f.push = clamp((f.push || 0) + vy * k * .6, -200, 200); } }
+    if (kind === "rain" && !ending && p.y > H - 60 && Math.random() < .35) ring(p.x, clamp(p.y, H - 60, H - 3), 1.2);
     for (const u of surfaces.values()) {
       const a = Math.floor((Math.min(p.x, o.x) - 7 - u.x) / COL), b = Math.ceil((Math.max(p.x, o.x) + 7 - u.x) / COL);
       for (let i = Math.max(0, a); i <= Math.min(u.h.length - 1, b); i++) { const top = u.base[i] - u.h[i]; if (u.h[i] > .4 && Math.max(p.y, o.y) > top - 5 && Math.min(p.y, o.y) < u.base[i] + 7) { shake(u, i, vx * .3, -Math.abs(vx) * .12 + Math.min(0, vy * .3) - 25); u.moved = true; } }
-      if (u.name === "ground" && water.level > 2 && p.y > H - water.level - 12) { const i = clamp(Math.round(p.x / COL), 3, water.v.length - 4); for (let k = -3; k <= 3; k++) water.v[i + k] += clamp(vx * .12, -60, 60) * (k < 0 ? 1 : -1); }
     }
   }
 
@@ -221,6 +229,11 @@
   function makeSprites() { // soft round flakes, a little blurry like something close to a lens
     const light = body.classList.contains("light");
     sprites = [.45, .75].map((soft) => { const c = document.createElement("canvas"); c.width = c.height = 32; const k = c.getContext("2d"), g = k.createRadialGradient(16, 16, 0, 16, 16, 16), rgb = "255,255,255"; g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(soft, `rgba(${rgb},.92)`); g.addColorStop(1, `rgba(${light ? "150,170,205" : rgb},0)`); k.fillStyle = g; k.fillRect(0, 0, 32, 32); return c; });
+  }
+  let streaks = [], streakInk = "";
+  function makeStreaks(ink) { // a falling drop as the eye sees it: nothing at the top, clearest just above the tip
+    if (streakInk === ink) return; streakInk = ink;
+    streaks = DEPTHS.map(({ w }) => { const c = document.createElement("canvas"); c.width = 6; c.height = 64; const k = c.getContext("2d"), g = k.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, `rgba(${ink},0)`); g.addColorStop(.55, `rgba(${ink},.45)`); g.addColorStop(.93, `rgba(${ink},1)`); g.addColorStop(1, `rgba(${ink},0)`); k.fillStyle = g; k.fillRect(3 - w, 0, w * 2, 64); return c; });
   }
   function drawSettled() { // fainter on the timer while something is dragged over it, like the timer itself
     dirty = false; sx.globalAlpha = 1; sx.clearRect(0, 0, W, H); const frosted = body.classList.contains("quote-over"); const light = body.classList.contains("light"); let cleared = false;
@@ -244,19 +257,19 @@
     for (const f of flakes) { if (behind(f.x, f.y)) continue; const d = f.r * 2.9; mx.globalAlpha = Math.max(0, f.a) * Math.min(1, (f.age ?? 2) / 2); mx.drawImage(sprites[f.r > 1.5 ? 0 : 1], f.x - d / 2, f.y - d / 2, d, d); }
     mx.globalAlpha = 1;
     for (const b of bits) { if (behind(b.x, b.y)) continue; mx.fillStyle = b.water ? `rgba(${wet},.5)` : "rgba(246,248,253,.7)"; mx.beginPath(); if (b.water) mx.ellipse(b.x, b.y, b.r * .8, b.r * 1.5, 0, 0, 7); else mx.arc(b.x, b.y, b.r, 0, 7); mx.fill(); }
-    if (drops.length || spray.length) {
-      const slant = (70 + breeze() * 1.5) / 1100;
-      for (const near of [false, true]) { mx.strokeStyle = `rgba(${wet},${near ? .34 : .17})`; mx.lineWidth = near ? 1 : .8; mx.beginPath(); for (const d of drops) if (d.near === near && d.y > 0 && !behind(d.x, d.y)) { mx.moveTo(d.x, d.y); mx.lineTo(d.x - d.l * slant, d.y - d.l); } mx.stroke(); }
-      mx.fillStyle = `rgba(${wet},.42)`; mx.beginPath(); for (const p of spray) { mx.moveTo(p.x + p.r, p.y); mx.arc(p.x, p.y, p.r, 0, 7); } mx.fill();
+    if (drops.length) {
+      makeStreaks(wet); const side = lean(), t = mx.getTransform(); mx.transform(1, 0, side, 1, 0, 0); // tilt the sheet once instead of every drop
+      for (const d of drops) { if (d.y < 0 || behind(d.x, d.y) || behind(d.x - side * d.l, d.y - d.l)) continue; mx.globalAlpha = light ? Math.min(1, d.a * 1.25) : d.a; mx.drawImage(streaks[d.z], d.x - side * d.y - 1.5, d.y - d.l, 3, d.l); }
+      mx.setTransform(t); mx.globalAlpha = 1;
+    }
+    if (spray.length) { mx.fillStyle = `rgba(${wet},.36)`; mx.beginPath(); for (const p of spray) { const r = p.r * (1 - p.t); mx.moveTo(p.x + r, p.y); mx.arc(p.x, p.y, r, 0, 7); } mx.fill(); }
+    if (rings.length) { // rings on the wet ground, flat because it is seen from the side
+      mx.lineWidth = .8;
+      for (const o of rings) { const r = (1.5 + 13 * (1 - (1 - o.t) ** 2)) * o.size; mx.strokeStyle = `rgba(${wet},${(.24 * (1 - o.t) ** 1.4 * (.5 + o.size * .5)).toFixed(3)})`; mx.beginPath(); mx.ellipse(o.x, o.y, r, r * .24, 0, 0, 7); mx.stroke(); }
     }
     if (kind === "rain") for (const s of surfaces.values()) { // hanging beads
       for (const b of s.beads) { const y = s.rect.bottom; mx.fillStyle = `rgba(${wet},.45)`; mx.beginPath(); mx.ellipse(b.x, y + b.r * .5, b.r * .9, b.r * 1.25, 0, 0, 7); mx.fill(); }
       if (s.wet > .05 && s.how !== "ground" && s.how !== "text") { mx.strokeStyle = `rgba(${wet},${(s.wet * .24).toFixed(2)})`; mx.lineWidth = 1; mx.beginPath(); for (let i = 0; i < s.base.length; i += 2) mx.lineTo(s.x + (i + .5) * COL, s.base[i] - .5); mx.stroke(); }
-    }
-    if (water && water.level > .5) {
-      const top = H - water.level, y = water.y, g = mx.createLinearGradient(0, top, 0, H); g.addColorStop(0, `rgba(${wet},.2)`); g.addColorStop(1, `rgba(${wet},.07)`);
-      mx.beginPath(); mx.moveTo(0, H); for (let i = 0; i < y.length; i++) mx.lineTo(i * COL, top - y[i]); mx.lineTo(W, H); mx.closePath(); mx.fillStyle = g; mx.fill();
-      mx.beginPath(); for (let i = 0; i < y.length; i++) mx.lineTo(i * COL, top - y[i]); mx.strokeStyle = `rgba(${wet},.26)`; mx.lineWidth = 1; mx.stroke();
     }
   }
 
@@ -277,12 +290,12 @@
     if (!body.classList.contains("overlay-open")) { // nothing to see behind a sheet: wait
       clock += dt;
       if (now > scanAt) { scan(); solid.length = 0; for (const s of surfaces.values()) if (s.how === "box" && /^(pw|w-)/.test(s.name)) solid.push(s.rect); scanAt = now + ($(".pw.held, .pw.landing, .modes.jelly") ? 0 : 200); }
-      snow(dt); lumps(dt); if (kind === "rain" || drops.length || water.level > 0) rain(dt);
+      snow(dt); lumps(dt); if (kind === "rain" || drops.length || spray.length || rings.length) rain(dt);
       for (const s of surfaces.values()) settle(s);
       const left = ending || kind === "rain" ? melt(dt) : 1;
       if (dirty && (now - (frame.at || 0) > 66 || bits.length)) { frame.at = now; drawSettled(); }
       drawMoving();
-      if (ending && !left && !flakes.length && !drops.length && !bits.length && !spray.length && water.level <= 0) return stop();
+      if (ending && !left && !flakes.length && !drops.length && !bits.length && !spray.length && !rings.length) return stop();
     }
     raf = requestAnimationFrame(frame);
   }
@@ -293,6 +306,7 @@
       sx = settled.getContext("2d"); mx = moving.getContext("2d");
       addEventListener("resize", size); addEventListener("pointermove", brush, { passive: true });
     }
+    if (k === "rain") rainFrom = clock; else for (const s of surfaces.values()) { s.wet = 0; s.beads = []; }
     kind = k; ending = false; body.dataset.weather = k; makeSprites(); size();
     // already in the air when it starts, faded in: from the top alone it would take half a minute to reach the timer
     if (k === "snow") while (flakes.length < crowd()) flakes.push(Object.assign(newFlake(rnd(0, H)), { age: 0 }));
@@ -300,7 +314,7 @@
   }
   function stop() { // everything has melted: leave nothing behind
     kind = ""; ending = false; delete body.dataset.weather; removeEventListener("resize", size); removeEventListener("pointermove", brush);
-    settled.remove(); moving.remove(); settled = moving = null; surfaces = new Map(); flakes = []; bits = []; drops = []; spray = []; water = null;
+    settled.remove(); moving.remove(); settled = moving = null; surfaces = new Map(); flakes = []; bits = []; drops = []; spray = []; rings = [];
   }
   document.addEventListener("visibilitychange", wake);
   new MutationObserver(() => { if (kind) { makeSprites(); dirty = true; } }).observe(body, { attributes: true, attributeFilter: ["class"] });
@@ -318,4 +332,6 @@
   }, true);
   let was = ""; try { was = localStorage.getItem(KEY); } catch {}
   if (was === "snow" || was === "rain") start(was);
+  // two tabs open: the other one follows
+  store.onOtherTab(KEY, (v) => { if (v === "snow" || v === "rain") { if (v !== kind || ending) start(v); } else if (kind) { ending = true; wake(); } });
 })();

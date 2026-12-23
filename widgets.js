@@ -536,6 +536,7 @@
   function maybeNudge() {
     const t = todayStr();
     if (w.planNudged === t || new Date().getHours() < 18 || planned()) return;
+    if (!w.todos.length && !Object.keys(w.focusLog).length) return; // not used yet: keep the first look clean
     if ($("#start-btn")?.classList.contains("running") || document.body.classList.contains("overlay-open") || !$(".note-card")?.hidden) return;
     w.planNudged = t; save();
     nudge.hidden = false; requestAnimationFrame(() => nudge.classList.add("show"));
