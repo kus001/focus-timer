@@ -1628,7 +1628,7 @@
   // Stopping a focus session before the end still counts the minutes done, dated to when they were done.
   // Giving up in strict mode is the exception: that session doesn't count.
   function countEarly() {
-    if (timer.mode !== "focus") return;
+    if (timer.mode !== "focus" || !timer.len) return; // no length yet: nothing was started, so a new length has nothing to save
     const done = (sessionLen() - currentRemaining()) / 60 - (timer.lapped || 0);
     if (done < 1) return;
     const at = isRunning() ? Math.min(Date.now(), timer.endAt) : timer.stopped || Date.now();
