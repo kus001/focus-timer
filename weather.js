@@ -1,4 +1,4 @@
-/* Secret weather: type "snow" or "rain" in the task box and press Enter. The same word again (or "clear") stops it.
+/* Secret weather: type "snow" or "rain" in the task box and press Enter. "clear" stops it.
    The timer itself never changes. Everything is drawn on two see-through canvases on top of the page:
    one for what has settled (redrawn only when it changes) and one for what is moving.
    Snow lands on the real shapes on screen, digits included, piles up, slides when it gets too steep, falls off
@@ -134,9 +134,10 @@
   const solid = []; // tiles that snow and rain pass behind, so no text is ever covered
   const behind = (x, y) => { for (const r of solid) if (x > r.left && x < r.right && y > r.top && y < r.bottom) return true; return false; };
 
+  const crowd = () => Math.round(clamp((W * H) / 6800, 45, 360)); // how many flakes
   const breeze = () => Math.sin(clock * .11) * 9 + Math.sin(clock * .31 + 2) * 5 + Math.sin(clock * .9) * 2;
   function snow(dt) {
-    const wind = breeze(), want = ending || kind !== "snow" ? 0 : Math.round(clamp((W * H) / 6800, 45, 360));
+    const wind = breeze(), want = ending || kind !== "snow" ? 0 : crowd();
     if (flakes.length < want) { const n = Math.min(want - flakes.length, 5); for (let i = 0; i < n; i++) flakes.push(newFlake()); }
     let keep = 0;
     for (const f of flakes) {
@@ -144,10 +145,11 @@
       if (f.push) { f.push *= 1 - 3 * dt; if (Math.abs(f.push) < 2) f.push = 0; }
       f.x += (wind * (f.near ? 1 : .6) + Math.sin(f.ph) * f.sw + f.vx) * dt; f.y += (f.vy + (f.push || 0)) * dt;
       if (f.x < -70) f.x += W + 130; else if (f.x > W + 70) f.x -= W + 130;
+      if (f.age < 2) f.age += dt;
       if (ending) f.a -= dt * .3; // the last ones fade out
       let gone = f.y > H + 6 || f.a <= 0;
       if (f.near) { const at = hit(f.x, y0, f.y); if (at) { drop(at.s, at.i, f.r * f.r * 6.5); gone = true; } }
-      if (gone) { if (keep >= want) continue; Object.assign(f, newFlake()); }
+      if (gone) { if (keep >= want) continue; Object.assign(f, newFlake(), { age: 2 }); }
       flakes[keep++] = f;
     }
     flakes.length = keep;
@@ -239,7 +241,7 @@
   }
   function drawMoving() {
     mx.clearRect(0, 0, W, H); const light = body.classList.contains("light"), wet = light ? "70,95,140" : "205,225,250";
-    for (const f of flakes) { if (behind(f.x, f.y)) continue; const d = f.r * 2.9; mx.globalAlpha = f.a; mx.drawImage(sprites[f.r > 1.5 ? 0 : 1], f.x - d / 2, f.y - d / 2, d, d); }
+    for (const f of flakes) { if (behind(f.x, f.y)) continue; const d = f.r * 2.9; mx.globalAlpha = Math.max(0, f.a) * Math.min(1, (f.age ?? 2) / 2); mx.drawImage(sprites[f.r > 1.5 ? 0 : 1], f.x - d / 2, f.y - d / 2, d, d); }
     mx.globalAlpha = 1;
     for (const b of bits) { if (behind(b.x, b.y)) continue; mx.fillStyle = b.water ? `rgba(${wet},.5)` : "rgba(246,248,253,.7)"; mx.beginPath(); if (b.water) mx.ellipse(b.x, b.y, b.r * .8, b.r * 1.5, 0, 0, 7); else mx.arc(b.x, b.y, b.r, 0, 7); mx.fill(); }
     if (drops.length || spray.length) {
@@ -291,7 +293,10 @@
       sx = settled.getContext("2d"); mx = moving.getContext("2d");
       addEventListener("resize", size); addEventListener("pointermove", brush, { passive: true });
     }
-    kind = k; ending = false; body.dataset.weather = k; makeSprites(); size(); wake();
+    kind = k; ending = false; body.dataset.weather = k; makeSprites(); size();
+    // already in the air when it starts, faded in: from the top alone it would take half a minute to reach the timer
+    if (k === "snow") while (flakes.length < crowd()) flakes.push(Object.assign(newFlake(rnd(0, H)), { age: 0 }));
+    wake();
   }
   function stop() { // everything has melted: leave nothing behind
     kind = ""; ending = false; delete body.dataset.weather; removeEventListener("resize", size); removeEventListener("pointermove", brush);
@@ -305,10 +310,11 @@
   addEventListener("keydown", (e) => {
     const task = $("#task-input"); if (e.key !== "Enter" || e.target !== task || e.isComposing) return;
     const w = task.value.trim().toLowerCase(), on = kind && !ending;
+    // typing the one that is already on just keeps it going
     if (w !== "snow" && w !== "rain" && !(w === "clear" && on)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     task.value = ""; task.dispatchEvent(new Event("input", { bubbles: true })); task.blur();
-    if (on && (w === kind || w === "clear")) { ending = true; save(""); wake(); } else { start(w); save(w); }
+    if (w === "clear") { ending = true; save(""); wake(); } else { if (!(on && w === kind)) start(w); save(w); }
   }, true);
   let was = ""; try { was = localStorage.getItem(KEY); } catch {}
   if (was === "snow" || was === "rain") start(was);
