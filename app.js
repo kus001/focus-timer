@@ -875,7 +875,6 @@
   const fitSoon = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitClock); };
   addEventListener("resize", fitSoon);
   document.fonts?.ready.then(fitSoon);
-  addEventListener("toggle-dock", () => setTimeout(fitClock, 350));
   function syncClockInputs() {
     const k = state.clock;
     $("#clock-font").value = k.font; $("#clock-weight").value = k.weight; $("#clock-color").value = k.color;

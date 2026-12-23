@@ -38,6 +38,7 @@
     dock.classList.toggle("open", w.open);
     requestAnimationFrame(markDockScroll);
     document.body.classList.toggle("dock-open", w.open);
+    window.dispatchEvent(new Event("dock-changed"));
     for (const k of ["todo", "cal"]) {
       const sec = k === "todo" ? $("#w-todo") : $("#w-cal");
       sec.classList.toggle("collapsed", w.collapsed[k]);
