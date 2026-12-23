@@ -154,9 +154,21 @@
   noteCard.className = "note-card"; noteCard.hidden = true;
   noteCard.innerHTML = `<p class="note-title"></p>
     <form class="note-form" autocomplete="off"><input type="text" maxlength="200" placeholder="What did you get done?" aria-label="Session note" />
-    <button type="submit" class="btn primary">Save</button><button type="button" class="btn ghost note-skip">Skip</button></form>`;
+    <button type="submit" class="btn primary">Save</button><button type="button" class="btn ghost note-skip">Skip</button></form>
+    <div class="note-next" hidden><span>Next up</span><div></div></div>`;
   document.body.appendChild(noteCard);
-  let noteFor = null, noteTimer = 0;
+  let noteFor = null, noteTimer = 0, noteAt = 0;
+  // the break is a good moment to pick what comes after it
+  function renderNext(show) {
+    const box = $(".note-next", noteCard), row = $("div", box), todos = show ? window.todoStore.next().slice(0, 3) : [];
+    box.hidden = !todos.length; row.textContent = "";
+    for (const t of todos) {
+      const b = document.createElement("button"), on = window.todoStore.linked === t.id;
+      b.type = "button"; b.textContent = t.text; b.title = t.text; b.setAttribute("aria-pressed", on);
+      b.onclick = () => { window.todoStore.link(t.id); renderNext(true); };
+      row.append(b);
+    }
+  }
   function askNote(entry, task, lap, early) {
     noteFor = entry;
     const name = window.subjects ? window.subjects.parse(task || "").text : task;
@@ -164,7 +176,8 @@
       ? `Lap logged: ${fmtMins(entry.min)}${name ? " on " + name : ""}. The clock keeps going. What did you get done?`
       : early ? `${fmtMins(entry.min)}${name ? " on " + name : ""} saved. Want to jot down where you left off?`
       : `Nice work: ${fmtMins(entry.min)}${name ? " on " + name : ""}. Want to jot down what you got done?`;
-    $("input", noteCard).value = "";
+    $("input", noteCard).value = ""; noteAt = Date.now();
+    renderNext(!lap);
     noteCard.hidden = false; requestAnimationFrame(() => noteCard.classList.add("show"));
     if (lap) setTimeout(() => $("input", noteCard).focus({ preventScroll: true }), 60);
     clearTimeout(noteTimer); noteTimer = setTimeout(hideNote, 120000);
@@ -178,7 +191,11 @@
   };
   $(".note-skip", noteCard).onclick = hideNote;
   $("input", noteCard).addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); hideNote(); } });
-  window.addEventListener("timer-state", (e) => { if (e.detail?.running && !noteCard.contains(document.activeElement)) hideNote(); });
+  window.addEventListener("timer-state", (e) => {
+    if (!e.detail?.running || document.activeElement === $("input", noteCard)) return;
+    if (e.detail.mode !== "focus" && Date.now() - noteAt < 1500) return; // the break started by itself: leave the card up
+    hideNote();
+  });
   { const ask = $("#note-ask"); if (ask) { ask.checked = st.askNote !== false; ask.onchange = () => { st.askNote = ask.checked; save(); }; } }
 
   // ---------- Weekly goals: hours per subject (or all focus) each week, Monday to Sunday ----------
@@ -729,7 +746,7 @@
 
   // ---------- Keyboard help ----------
   const KEYS = [
-    ["Space", "Start or pause"], ["R", "Reset"], ["J", "Lap: log time so far and jot a note"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],
+    ["Space", "Start or pause"], ["E", "Change the time"], ["R", "Reset"], ["J", "Lap: log time so far and jot a note"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],
     ["F", "Fullscreen"], ["L", "Light or dark mode"], ["C", "Live clock or timer"], ["T", "To-do and calendar"], ["W", "Widgets"], ["O", "Plan tomorrow"], ["H", "Stats"], [",", "Settings"],
     ["Q", "Next quote"], ["M", "Background video sound"], ["?", "Shortcuts"],
   ];

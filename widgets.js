@@ -168,6 +168,24 @@
     for (const item of items) list.appendChild(todoRow(item, t));
   }
 
+  // Remove to-dos, with a few seconds to take it back. They return to their old places, even if the list has changed since.
+  function dropTodos(items) {
+    if (!items.length) return;
+    const before = w.todos.map((x) => x.id), ids = new Set(items.map((x) => x.id));
+    w.todos = w.todos.filter((x) => !ids.has(x.id));
+    save(); renderAll();
+    const name = items[0].text.length > 32 ? items[0].text.slice(0, 31).trim() + "\u2026" : items[0].text;
+    window.toast?.(items.length === 1 ? `Deleted "${name}"` : `Deleted ${items.length} to-dos`, { label: "Undo", run() {
+      for (const x of items) {
+        if (w.todos.some((y) => y.id === x.id)) continue;
+        let i = -1; // right after the closest one above it that is still there
+        for (let k = before.indexOf(x.id) - 1; k >= 0 && i < 0; k--) i = w.todos.findIndex((y) => y.id === before[k]);
+        w.todos.splice(i + 1, 0, x);
+      }
+      save(); renderAll();
+    } });
+  }
+
   function todoRow(item, t) {
     const li = document.createElement("li");
     li.className = "todo" + (item.done ? " done" : "");
@@ -183,8 +201,8 @@
     txt.onchange = () => {
       const pr = subjects.parse(txt.value.trim()), v = pr.text || (pr.subject ? "#" + pr.subject : "");
       if (pr.subject) item.subject = pr.subject;
-      if (!v) { w.todos = w.todos.filter((x) => x !== item); } else item.text = v;
-      save(); renderAll();
+      if (!v) return dropTodos([item]);
+      item.text = v; save(); renderAll();
     };
     txt.onkeydown = (e) => { if (e.key === "Escape") txt.value = item.text; if (e.key === "Enter" || e.key === "Escape") txt.blur(); };
 
@@ -203,7 +221,7 @@
 
     const del = document.createElement("button");
     del.className = "mini del"; del.innerHTML = icon("close"); del.title = "Delete";
-    del.onclick = () => { w.todos = w.todos.filter((x) => x !== item); save(); renderAll(); };
+    del.onclick = () => dropTodos([item]);
 
     const meta = document.createElement("span");
     meta.className = "todo-meta";
@@ -247,7 +265,7 @@
     $("#todo-new").value = ""; $("#todo-date").value = "";
   };
   $$(".todo-filters [data-f]").forEach((b) => (b.onclick = () => { w.filter = b.dataset.f; save(); renderTodos(); }));
-  $("#todo-clear").onclick = () => { w.todos = w.todos.filter((x) => !x.done); save(); renderAll(); };
+  $("#todo-clear").onclick = () => dropTodos(w.todos.filter((x) => x.done));
 
   // ---------- Calendar ----------
   function monthDate() {
@@ -430,6 +448,9 @@
   window.addEventListener("task-unlinked", () => renderAll());
   window.todoStore = {
     get todos() { return w.todos; },
+    // still to do: dated ones first, soonest on top; the rest keep their order
+    next() { const open = w.todos.filter((t) => !t.done); return [...open.filter((t) => t.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), ...open.filter((t) => !t.date)]; },
+    get linked() { return linkedId(); },
     toggle(id) { const t = w.todos.find((x) => x.id === id); if (t) { t.done = !t.done; save(); renderAll(); } },
     link(id) { const t = w.todos.find((x) => x.id === id); if (t) linkTodo(t); },
   };

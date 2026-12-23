@@ -2274,3 +2274,54 @@ body.light .dv-form input { background: #fff; border-color: rgba(0,0,0,.14); }
 /* Sync devices: the two setup steps */
 .sync-steps { margin: 0 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.5; opacity: .75; }
 .sync-steps li + li { margin-top: 4px; }
+
+/* ---- Click the time to change it ---- */
+body:not(.live-clock) #clock .time { cursor: pointer; }
+.clock.editing .time { visibility: hidden; }
+.time-edit { position: absolute; transform: translate(-50%, -50%); width: 5.2em; max-width: 92vw; padding: 0; border: 0; background: none; outline: none; text-align: center; line-height: 1; font-variant-numeric: tabular-nums; caret-color: var(--accent); user-select: text; }
+.time-edit::placeholder { color: inherit; opacity: .35; }
+.time-edit::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.task.timing > :not(.time-hint) { visibility: hidden; }
+.time-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 13.5px; color: color-mix(in srgb, var(--text) 65%, transparent); white-space: nowrap; }
+.time-hint button { border: 0; border-radius: 9px; padding: 7px 12px; background: color-mix(in srgb, var(--text) 11%, transparent); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
+.time-hint button:hover { background: color-mix(in srgb, var(--text) 18%, transparent); }
+
+/* ---- A message with a button (Undo) ---- */
+.toast.act { pointer-events: auto; display: flex; align-items: center; gap: 14px; padding-right: 10px; }
+.toast button { flex: none; border: 0; border-radius: 7px; padding: 5px 10px; background: rgba(255,255,255,.14); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.toast button:hover { background: rgba(255,255,255,.22); }
+
+/* ---- After a session: what's next ---- */
+.note-next { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12.5px; }
+.note-next[hidden] { display: none; }
+.note-next > span { flex: none; opacity: .6; }
+.note-next > div { flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.note-next button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; border-radius: 8px; padding: 6px 10px; background: color-mix(in srgb, currentColor 9%, transparent); color: inherit; font: inherit; cursor: pointer; }
+.note-next button:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+.note-next button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .note-next { display: none; } }
+
+/* ---- Quick setup on the first visit ---- */
+.welcome { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: rgba(8,7,14,.5); opacity: 0; transition: opacity .25s ease, background .3s ease; font-family: Geist, system-ui, sans-serif; }
+.welcome.show { opacity: 1; }
+.welcome[data-step="look"] { background: rgba(8,7,14,.12); }
+.wl-card { width: min(440px, 100%); padding: 26px 26px 18px; border-radius: 20px; background: #15141b; border: 1px solid rgba(255,255,255,.09); zoom: max(1, var(--ui)); box-shadow: 0 30px 70px -24px rgba(0,0,0,.7); color: #f4f1f6; }
+.wl-card h2 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -.015em; line-height: 1.25; outline: none; }
+.wl-card p { margin: 6px 0 18px; font-size: 14px; opacity: .62; }
+.wl-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wl-opts button { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; justify-content: center; min-height: 58px; padding: 10px 14px; border: 0; border-radius: 12px; background: rgba(255,255,255,.07); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
+.wl-opts button:hover { background: rgba(255,255,255,.13); }
+.wl-opts b { font-size: 15.5px; font-weight: 600; }
+.wl-opts small { font-size: 12.5px; opacity: .6; }
+.welcome:not([data-step="look"]) .wl-opts button:last-child { grid-column: 1 / -1; }
+.welcome[data-step="look"] .wl-opts { grid-template-columns: repeat(3, 1fr); }
+.welcome[data-step="look"] .wl-opts button { min-height: 82px; align-items: center; justify-content: flex-end; padding: 8px; text-align: center; }
+.welcome[data-step="look"] .wl-opts b { font-size: 13px; font-weight: 500; text-shadow: 0 1px 6px rgba(0,0,0,.45); }
+.wl-opts button[aria-pressed="true"] { box-shadow: 0 0 0 2px #15141b, 0 0 0 4px #fff; }
+.wl-card footer { display: flex; align-items: center; gap: 6px; margin-top: 16px; min-height: 38px; }
+.wl-dots { display: flex; gap: 6px; margin-right: auto; }
+.wl-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .25; transition: opacity .2s; }
+.wl-dots i.on { opacity: .9; }
+.wl-link { border: 0; background: none; padding: 9px 10px; color: inherit; font: inherit; font-size: 13.5px; opacity: .65; cursor: pointer; }
+.wl-link:hover { opacity: 1; }
+.wl-card [hidden] { display: none; }

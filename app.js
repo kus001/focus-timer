@@ -87,6 +87,7 @@
     nebula:  { name: "Nebula",        base: "#0a0620", blobs: ["#6a1fb0", "#3a0ca3", "#f72585", "#4cc9f0", "#7b2cbf"], accent: "#c9b0ff", text: "#f3eeff" },
     citrus:  { name: "Citrus",        base: "#0e1405", blobs: ["#b8d400", "#ffc300", "#2fcf7a", "#ff8c00", "#6fa81e"], accent: "#e6f06a", text: "#f8fbe8" },
     bloom:   { name: "Midnight bloom", base: "#0b0a1f", blobs: ["#ff7eb6", "#7f5af0", "#2cb1bc", "#ffb3c6", "#3b1f7a"], accent: "#ffa8cb", text: "#f7f2ff" },
+    sakura:  { name: "Sakura",        base: "#1f0b18", blobs: ["#f48fb1", "#ffc2d6", "#8c3560", "#ffdfe8", "#c9628c"], accent: "#ffb7cd", text: "#fff4f7" },
     rose:    { name: "Rose",          base: "#1d0c10", blobs: ["#f08aad", "#d9777e", "#a0607a", "#ffc2a1", "#8e44c9"], accent: "#f7b9c8", text: "#fff2f4" },
     mist:    { name: "Forest mist",   base: "#05120b", blobs: ["#2d6a4f", "#52b788", "#95d5b2", "#1b4332", "#c5b358"], accent: "#a8e6c0", text: "#eef8f1" },
     sunset:  { name: "Sunset",        base: "#1a0a1e", blobs: ["#ff6b6b", "#ffa94d", "#b44dff", "#ff4d8d", "#ffd166"], accent: "#ffc078", text: "#fff5ec" },
@@ -108,7 +109,7 @@
     bg: { type: "gradient", id: "", url: "", dim: 35, volume: 40, muted: true, live: "aurora", liveDim: 12, liveSpeed: 1 },
     scenes: DEFAULT_SCENES,
     durations: { focus: 25, short: 5, long: 15, interval: 4 },
-    behavior: { autoStart: false, chime: true, notify: false, strict: false, strictNudge: true, sound: "chime", volume: 70, warn: false, title: true },
+    behavior: { autoStart: false, chime: true, notify: false, strict: false, strictNudge: true, sound: "chime", volume: 70, warn: false, title: true, countUp: false },
     timer: { mode: "focus", remaining: null, endAt: null, completed: 0 },
     task: "",
     taskTodo: "",   // id of the linked to-do, if the task came from the list
@@ -127,6 +128,7 @@
     if (!["focus", "short", "long"].includes(t.mode)) Object.assign(t, { mode: "focus", remaining: null, endAt: null });
     if (!(t.remaining > 0)) t.remaining = null;
     if (!(t.endAt > 0)) t.endAt = null;
+    if (t.up !== true) delete t.up;
     if (!(typeof t.stopped === "number" && t.stopped > 0 && t.stopped < 8e15)) delete t.stopped;
     return s;
   }
@@ -150,6 +152,8 @@
   window.syncFonts = () => syncFonts();
   let state;
   const FRESH = !localStorage.getItem(STORE_KEY); // first visit on this browser
+  // someone brand new gets the quick setup (welcome.js), not someone who only reset their settings or opened a theme link
+  const NEWCOMER = FRESH && !location.hash && !Object.keys(localStorage).some((k) => k.startsWith("focus-timer:"));
   state = readState(store.read(STORE_KEY) || {});
   // Geist is the default font now: move a saved Inter theme over once
   if (!state.geistDefault) { if (state.theme.font === "Inter") state.theme.font = "Geist"; state.geistDefault = true; }
@@ -159,11 +163,16 @@
   // ---------- Helpers ----------
   const pad = (n) => String(n).padStart(2, "0");
   let toastTimer;
-  window.toast = (m) => toast(m);
-  function toast(msg) {
-    const t = $("#toast");
-    t.textContent = msg; t.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  window.toast = (m, action) => toast(m, action);
+  function toast(msg, action) { // action: { label, run } adds a button and keeps the message up longer
+    const t = $("#toast"), hide = () => t.classList.remove("show", "act");
+    t.textContent = msg; t.classList.add("show"); t.classList.toggle("act", !!action);
+    if (action) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = action.label; b.onclick = () => { clearTimeout(toastTimer); hide(); action.run(); };
+      t.append(b);
+    }
+    clearTimeout(toastTimer); toastTimer = setTimeout(hide, action ? 7000 : 2200);
   }
   const b64encode = (obj) => btoa(unescape(encodeURIComponent(JSON.stringify(obj)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const b64decode = (str) => JSON.parse(decodeURIComponent(escape(atob(str.replace(/-/g, "+").replace(/_/g, "/")))));
@@ -286,7 +295,7 @@
     $$(".preset").forEach((p) => p.classList.toggle("active", p.dataset.preset === t.preset));
     markLib();
     clearTimeout(favTimer);
-    if (builtStyle) favTimer = setTimeout(() => drawFavicon(isRunning() ? currentRemaining() / sessionLen() : null, isRunning()), 60);
+    if (builtStyle) favTimer = setTimeout(() => drawFavicon(isRunning() ? progress() : null, isRunning()), 60);
     const lightNow = nativeMode(t) === "light";
     const mb = $("#mode-btn");
     if (mb) { mb.innerHTML = icon(lightNow ? "moon" : "sun"); mb.title = lightNow ? "Dark mode (L)" : "Light mode (L)"; }
@@ -939,10 +948,11 @@
     if (builtStyle !== state.clock.style || builtLive !== !!state.clock.live) return buildClock();
     const total = sessionLen();
     const left = currentRemaining();
-    const frac = total ? Math.max(0, Math.min(1, left / total)) : 0;
+    const frac = progress(), up = isUp();
+    const shown = up ? Math.floor((total - left) / (state.clock.seconds ? 1 : 60) + .01) * (state.clock.seconds ? 1 : 60) : left;
     const c = $("#clock"), t = $(".time", c);
     const st = state.clock.style;
-    const text = fmt(left);
+    const text = fmt(shown);
     const held = document.body.classList.contains("overlay-open");
 
     let len = text.length;
@@ -951,8 +961,10 @@
     else if (st === "card") {
       cardsInto(t, text, "");
     } else if (st === "words") {
-      const mins = Math.ceil(left / 60);
-      setHTML(t, left <= 60 && left > 0
+      const mins = up ? Math.floor(shown / 60) : Math.ceil(left / 60);
+      setHTML(t, up
+        ? (shown < 1 ? "<b>no</b> limit" : shown < 60 ? `<b>${words(shown)}</b> second${shown === 1 ? "" : "s"} in` : `<b>${words(mins)}</b> minute${mins === 1 ? "" : "s"} in`)
+        : left <= 60 && left > 0
         ? `<b>${words(Math.ceil(left))}</b> second${Math.ceil(left) === 1 ? "" : "s"} left`
         : `<b>${words(mins)}</b> minute${mins === 1 ? "" : "s"} left`);
     } else {
@@ -971,7 +983,7 @@
     const pb = $("#pbar");
     if (pb && pb.classList.contains("pbar-steps")) {
       // one block per minute (capped so long sessions stay readable)
-      const n = Math.max(2, Math.min(60, state.durations[timer.mode]));
+      const n = up ? 12 : Math.max(2, Math.min(60, state.durations[timer.mode]));
       if (pb.dataset.n != n) {
         pb.dataset.n = n;
         const g = `repeating-linear-gradient(90deg, #000 0 calc(${100 / n}% - 2px), transparent calc(${100 / n}% - 2px) ${100 / n}%)`;
@@ -979,15 +991,15 @@
       }
     }
     const fill = $("#pbar i");
-    if (fill && !held) setProgress(fill, state.clock.bar.direction === "drain" ? frac : 1 - frac, () => screenPx(pb), 1, (f) => (fill.style.width = f * 100 + "%"));
+    if (fill && !held) setProgress(fill, up || state.clock.bar.direction === "drain" ? frac : 1 - frac, () => screenPx(pb), 1, (f) => (fill.style.width = f * 100 + "%"));
 
     const label = { focus: "Focus", short: "Short break", long: "Long break" }[timer.mode];
-    setTitle(state.clock.live && !isRunning() ? `${liveParts().text} · ${tzLabel()}` : state.behavior.title ? `${fmt(left)} · ${label}` : "Focus timer");
-    if (!held) renderLiveBar(left, label);
+    setTitle(state.clock.live && !isRunning() ? `${liveParts().text} · ${tzLabel()}` : state.behavior.title ? `${fmt(shown)} · ${label}` : "Focus timer");
+    if (!held) renderLiveBar(`${fmt(shown)} ${up ? "in" : "left"}`, label);
     if (!held && c.fitFor !== st + len) { c.fitFor = st + len; fitClock(); }
     drawFavicon(frac, isRunning());
     // heads-up a minute before the end
-    if (isRunning() && state.behavior.warn && total > 120 && left <= 60 && left > 1 && !timer.warned) {
+    if (isRunning() && state.behavior.warn && !up && total > 120 && left <= 60 && left > 1 && !timer.warned) {
       timer.warned = true; save();
       chime("tick"); toast("1 minute left");
       notify("1 minute left", label + " ends soon.");
@@ -1038,7 +1050,7 @@
     return L.text.length;
   }
   // under the live clock: which zone, and the timer if it's running
-  function renderLiveBar(left, label) {
+  function renderLiveBar(time, label) {
     let bar = $("#live-bar");
     if (!state.clock.live) { if (bar) bar.hidden = true; return; }
     if (!bar) {
@@ -1052,7 +1064,7 @@
     const z = tzOf();
     const say = (el, v) => { if (el.textContent !== v) el.textContent = v; };
     say($(".lb-zone", bar), `${tzLabel()} · ${offsetOf(z)}`);
-    say($(".lb-timer", bar), isRunning() ? `${label} · ${fmt(left)} left` : "Back to timer");
+    say($(".lb-timer", bar), isRunning() ? `${label} · ${time}` : "Back to timer");
   }
   let liveTick = null;
   function setLiveClock(on) {
@@ -1555,17 +1567,27 @@
   const isRunning = () => !!timer.endAt;
   // Seconds in the session on the clock. It is fixed when the session starts, so changing
   // the lengths in Settings halfway doesn't change what gets logged.
-  const sessionLen = () => (timer.len || state.durations[timer.mode]) * 60;
+  const sessionLen = () => (timer.len || planned(timer.mode)) * 60;
+  // "No limit" counts up from 0:00 until you stop. Underneath it is a 4 hour session that shows the time done
+  // instead of the time left, so pausing, laps, refreshing and several tabs work the same, and a forgotten one ends.
+  const OPEN_LEN = 240;
+  const planned = (mode) => (mode === "focus" && state.behavior.countUp ? OPEN_LEN : state.durations[mode]);
+  const isUp = () => timer.mode === "focus" && !!(timer.len ? timer.up : state.behavior.countUp);
+  // how full the ring, hand and tab icon are: what's left of the session, or the current hour when counting up
+  const progress = () => {
+    const total = sessionLen(), left = currentRemaining();
+    return isUp() ? ((total - left) / 3600) % 1 : total ? Math.max(0, Math.min(1, left / total)) : 0;
+  };
   function currentRemaining() {
     if (timer.endAt) return Math.max(0, (timer.endAt - Date.now()) / 1000);
-    if (timer.remaining == null) timer.remaining = state.durations[timer.mode] * 60;
+    if (timer.remaining == null) timer.remaining = planned(timer.mode) * 60;
     return timer.remaining;
   }
 
   // ---------- Strict mode ----------
   // During a running focus session: no pausing, skipping, resetting or switching modes.
   // Pressing pause twice within 4 seconds gives up the session (it is not counted).
-  const strictLocked = () => state.behavior.strict && isRunning() && timer.mode === "focus";
+  const strictLocked = () => state.behavior.strict && isRunning() && timer.mode === "focus" && !isUp(); // counting up has no end to wait for
   function strictBlocks(what) {
     if (!strictLocked()) return false;
     toast(`Strict mode is on. You can't ${what} until this focus session ends.`);
@@ -1576,7 +1598,7 @@
     if (Date.now() - giveUpArmed < 4000) {
       giveUpArmed = 0;
       window.dispatchEvent(new CustomEvent("focus-abandoned", { detail: { minutes: Math.round((sessionLen() - currentRemaining()) / 60) } }));
-      timer.endAt = null; timer.remaining = state.durations.focus * 60; timer.lapped = 0; timer.len = 0;
+      timer.endAt = null; timer.remaining = planned("focus") * 60; timer.lapped = 0; timer.len = 0;
       save(); stopLoop(); renderControls(); renderClock();
       toast("Session given up. It won't count toward your stats.");
       return;
@@ -1603,7 +1625,7 @@
 
   function start() {
     if (isRunning()) return;
-    if (!timer.len) timer.len = state.durations[timer.mode];
+    if (!timer.len) { timer.up = isUp(); timer.len = planned(timer.mode); }
     timer.tab = TAB;
     if (timer.mode === "focus" && currentRemaining() >= sessionLen() - 1) leaves = 0;
     timer.endAt = Date.now() + currentRemaining() * 1000;
@@ -1622,7 +1644,7 @@
     if (strictBlocks("reset")) return;
     countEarly();
     timer.warned = false;
-    timer.endAt = null; timer.remaining = state.durations[timer.mode] * 60; timer.lapped = 0; timer.len = 0;
+    timer.endAt = null; timer.remaining = planned(timer.mode) * 60; timer.lapped = 0; timer.len = 0;
     save(); stopLoop(); renderControls(); renderClock();
   }
   // Stopping a focus session before the end still counts the minutes done, dated to when they were done.
@@ -1647,7 +1669,7 @@
   }
   function setMode(mode, autostart = false) {
     timer.warned = false;
-    timer.mode = mode; timer.endAt = null; timer.remaining = state.durations[mode] * 60; timer.lapped = 0; timer.len = 0;
+    timer.mode = mode; timer.endAt = null; timer.remaining = planned(mode) * 60; timer.lapped = 0; timer.len = 0;
     stopLoop(); save();
     $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
     placePill();
@@ -1724,12 +1746,31 @@
   }
   function stopLoop() { clearInterval(tickHandle); tickHandle = null; }
 
+  // ---------- Keep the screen on while the timer runs ----------
+  let awake = null, asking = false;
+  async function keepAwake() {
+    if (!navigator.wakeLock || asking) return;
+    if (!isRunning()) { awake?.release().catch(() => {}); awake = null; return; }
+    if (awake || document.hidden) return; // the browser drops it when the tab is hidden: asked again on the way back
+    asking = true;
+    try {
+      const w = await navigator.wakeLock.request("screen");
+      awake = w; w.addEventListener("release", () => { if (awake === w) awake = null; });
+    } catch { /* low battery or not allowed: the screen just follows the device's own settings */ }
+    asking = false;
+    if (!isRunning()) keepAwake(); // stopped while it was asking
+  }
+  document.addEventListener("visibilitychange", keepAwake);
+
   function renderControls() {
     const b = $("#start-btn");
     b.textContent = isRunning() ? "Pause" : (currentRemaining() < sessionLen() ? "Resume" : "Start");
     b.classList.toggle("running", isRunning());
     window.dispatchEvent(new CustomEvent("timer-state", { detail: { running: isRunning(), mode: timer.mode } }));
-    const lock = strictLocked();
+    keepAwake();
+    const lock = strictLocked(), open = isUp() && (isRunning() || currentRemaining() < sessionLen());
+    $("#skip-btn").title = open ? "Done: save it and take a break (S)" : "Skip (S)";
+    $("#reset-btn").title = open ? "Stop and save (R)" : "Reset (R)";
     b.classList.toggle("locked", lock);
     b.title = lock ? "Strict mode: press twice to give up" : "Start / pause (Space)";
     $("#reset-btn").classList.toggle("locked", lock);
@@ -1805,7 +1846,7 @@
     if (old) old.outerHTML = logoSVG(k);
     document.body.dataset.logo = k;
     $$("#logo-pick button").forEach((b) => { b.classList.toggle("active", b.dataset.logo === k); b.setAttribute("aria-pressed", b.dataset.logo === k); });
-    lastFav = null; drawFavicon(isRunning() ? currentRemaining() / sessionLen() : null, isRunning());
+    lastFav = null; drawFavicon(isRunning() ? progress() : null, isRunning());
   }
   function bindLogoPicker() {
     const box = $("#logo-pick");
@@ -1987,7 +2028,7 @@
       el.value = state.durations[key];
       el.onchange = () => {
         const v = Math.max(+el.min, Math.min(+el.max, Math.round(+el.value) || DEFAULTS.durations[key]));
-        el.value = v; state.durations[key] = v; save();
+        el.value = v; state.durations[key] = v; if (key === "focus") state.behavior.countUp = false; save();
         if (key === "interval") renderSessions();
         else if (key === timer.mode && !isRunning()) reset();
       };
@@ -2002,7 +2043,7 @@
     }));
     const markPreset = () => {
       const now = [state.durations.focus, state.durations.short, state.durations.long].join(",");
-      $$("[data-dur]").forEach((b) => b.classList.toggle("active", b.dataset.dur === now));
+      $$("[data-dur]").forEach((b) => b.classList.toggle("active", b.dataset.dur === now && !state.behavior.countUp));
       window.sessionLengths = now;
       window.dispatchEvent(new Event("durations-changed"));
     };
@@ -2013,6 +2054,60 @@
     }));
     $$("#d-focus, #d-short, #d-long").forEach((el) => { const f = el.onchange; el.onchange = () => { f(); markPreset(); }; });
     markPreset();
+    window.noLimit = () => state.behavior.countUp;
+    window.setNoLimit = () => { state.behavior.countUp = true; save(); if (timer.mode === "focus" && !isRunning()) reset(); markPreset(); };
+
+    // ---------- Click the time to change it ----------
+    let editing = null;
+    // "40", "1:30", "1h 30m", "1.5h" or "25:00", in minutes. null when it isn't a time.
+    function parseLen(v) {
+      v = v.trim().toLowerCase().replace(",", ".");
+      let m = v.match(/^(\d+):(\d{1,2})(:\d{1,2})?$/);
+      if (m) return m[3] || +m[1] <= 4 ? +m[1] * 60 + +m[2] : +m[1];
+      m = v.match(/^(?:(\d*\.?\d+)\s*h[a-z]*)?\s*(?:(\d*\.?\d+)\s*(?:m[a-z]*)?)?$/);
+      return m && (m[1] || m[2]) ? Math.round((+m[1] || 0) * 60 + (+m[2] || 0)) : null;
+    }
+    function editTime() {
+      if (editing || state.clock.live) return;
+      if (isRunning()) return toast("Pause the timer first to change its time");
+      const c = $("#clock"), t = $(".time", c), row = $(".task"), mode = timer.mode, el = $("#d-" + mode), cs = getComputedStyle(t);
+      const box = document.createElement("input"), hint = document.createElement("div");
+      const from = mode === "focus" && state.behavior.countUp ? "" : String(state.durations[mode]);
+      box.className = "time-edit"; box.type = "text"; box.inputMode = "numeric"; box.autocomplete = "off"; box.maxLength = 8;
+      box.value = from; box.placeholder = state.durations[mode]; box.setAttribute("aria-label", "Minutes");
+      box.style.setProperty("font-size", cs.fontSize, "important"); // phones set every text box to 16px
+      for (const k of ["fontFamily", "fontWeight", "letterSpacing", "color", "webkitTextStroke", "textShadow"]) box.style[k] = cs[k];
+      box.style.top = t.offsetTop + t.offsetHeight / 2 + "px"; box.style.left = t.offsetLeft + t.offsetWidth / 2 + "px";
+      hint.className = "time-hint"; hint.append("Minutes");
+      const done = (use) => {
+        if (!editing) return;
+        editing = null; box.onblur = null;
+        c.classList.remove("editing"); row.classList.remove("timing"); box.remove(); hint.remove();
+        const v = use && box.value.trim() && box.value !== from ? parseLen(box.value) : null;
+        if (v) {
+          if (v > +el.max) toast(`${+el.max / 60} hours is the longest`);
+          setDur(mode, Math.max(1, v));
+        } else if (use && box.value.trim() && box.value !== from) toast("Type the minutes, like 40 or 1:30");
+      };
+      if (mode === "focus") {
+        const b = document.createElement("button"), up = state.behavior.countUp;
+        b.type = "button"; b.textContent = up ? `Back to ${state.durations.focus} min` : "No limit, count up";
+        b.onpointerdown = (e) => e.preventDefault(); // keeps the box from closing before the click lands
+        b.onclick = () => { done(false); up ? setDur("focus", state.durations.focus) : window.setNoLimit(); };
+        hint.append(b);
+      }
+      box.onkeydown = (e) => {
+        if (e.key === "Enter") { e.preventDefault(); done(true); }
+        else if (e.key === "Escape") { e.stopPropagation(); done(false); }
+        else if (e.key === "Tab" && $("button", hint)) { e.preventDefault(); box.onblur = null; const b = $("button", hint); b.onblur = () => done(false); b.focus(); }
+      };
+      box.onblur = () => done(true);
+      editing = box; c.classList.add("editing"); row.classList.add("timing");
+      t.parentNode.append(box); row.append(hint);
+      box.focus({ preventScroll: true }); box.select();
+    }
+    $("#clock").addEventListener("click", (e) => { if (!e.target.closest("#pbar, .time-edit")) editTime(); });
+    window.addEventListener("edit-time", editTime);
 
     const behMap = { "auto-start": "autoStart", chime: "chime", notify: "notify", strict: "strict", "strict-nudge": "strictNudge", "alert-warn": "warn", "alert-title": "title" };
     function askNotify() {
@@ -2059,6 +2154,7 @@
       const fire = (name) => window.dispatchEvent(new Event(name));
       if (e.code === "Space") { e.preventDefault(); isRunning() ? pause() : start(); }
       else if (k === "r") reset();
+      else if (k === "e") { e.preventDefault(); fire("edit-time"); }
       else if (k === "j") lap();
       else if (k === "s" || k === "n") $("#skip-btn").click();
       else if (k === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
@@ -2092,6 +2188,7 @@
   bindUI();
   // first visit: start on a slow live gradient (Midnight bloom) instead of plain grey; saved setups are never touched
   if (FRESH) setLive("bloom");
+  if (NEWCOMER) window.newcomer = { themes: LIVE, setTheme: setLive };
   // ---------- Installable app ----------
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

@@ -83,9 +83,7 @@
       name: "Next to-dos", sizes: "msl",
       face(box, { size }) {
         const today = ymd(new Date()), rows = { s: 3, m: 4, l: 5 }[size];
-        const open = window.todoStore.todos.filter((t) => !t.done);
-        // overdue and dated ones first, soonest on top; the rest keep their order
-        const next = [...open.filter((t) => t.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), ...open.filter((t) => !t.date)];
+        const next = window.todoStore.next();
         header(box, "Next up", ...(next.length > rows ? [more(next.length - rows, openTodos)] : []));
         if (!next.length) { box.append(node("div", "pw-sub", "Nothing on your list"), btn("pw-link", "Add a to-do", openTodos)); return; }
         const ul = node("ul", "pw-list");
@@ -234,11 +232,11 @@
       face(box, { size }) {
         const now = window.sessionLengths || "25,5,15", [f, s, l] = now.split(",");
         const all = [...new Set([...document.querySelectorAll("[data-dur]")].map((b) => b.dataset.dur))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-        header(box, "Session", ...(all.includes(now) ? [] : [node("small", "", `${f} min`)]));
+        header(box, "Session", ...(window.noLimit() ? [node("small", "", "No limit")] : all.includes(now) ? [] : [node("small", "", `${f} min`)]));
         const row = node("div", "pw-chips");
         for (const d of all) {
           const b = btn("", parseInt(d, 10), () => $(`[data-dur="${d}"]`).click());
-          b.setAttribute("aria-pressed", d === now); b.setAttribute("aria-label", `${parseInt(d, 10)} minutes`); row.append(b);
+          b.setAttribute("aria-pressed", d === now && !window.noLimit()); b.setAttribute("aria-label", `${parseInt(d, 10)} minutes`); row.append(b);
         }
         box.append(row);
         if (size === "m") box.append(node("div", "pw-sub", `${s} min break, ${l} min long break`));
