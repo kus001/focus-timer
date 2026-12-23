@@ -139,7 +139,7 @@
   const builtIn = () => { const on = Object.keys(COLLECTIONS).filter((k) => x.sets?.[k] !== false); return (on.length ? on : ["classic"]).flatMap((k) => COLLECTIONS[k]); };
 
   const DEFAULTS = {
-    show: true, every: "session", style: "condensed", size: 24, width: 300, opacity: 60, align: "right",
+    show: false, every: "session", style: "condensed", size: 24, width: 300, opacity: 60, align: "right",
     author: false, builtin: true, custom: "", index: 0,
     ui: { brand: true, task: true, dots: true, zen: true, opacity: 100 }, sets: {},
   };
