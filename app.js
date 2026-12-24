@@ -946,6 +946,18 @@
   }
   const screenPx = (el) => el.getBoundingClientRect().width * (window.devicePixelRatio || 1);
 
+  // Centers the digits by eye, not by box: letter spacing also adds a gap after the last digit, and a "1" has empty
+  // space on its left. Only the first digit is looked at, so the clock never wobbles while it counts.
+  const ONE_GAP = { "Manrope": .05, "Geist": .027, "Inter": .02 }; // half of that empty space, in em (measured)
+  function centerDigits(t, st) {
+    const k = state.clock, on = st !== "card" && st !== "words", one = on && t.textContent.trim()[0] === "1";
+    const font = k.font || (st === "mono" ? "JetBrains Mono" : state.theme.font), key = [st, one, font, k.spacing].join();
+    if (t.centeredFor === key) return;
+    t.centeredFor = key;
+    const cs = getComputedStyle(t), gap = (parseFloat(cs.letterSpacing) || 0) / parseFloat(cs.fontSize);
+    t.style.translate = on ? `${(gap / 2 - (one ? ONE_GAP[font] ?? .006 : 0)).toFixed(4)}em` : "";
+  }
+
   function renderClock() {
     if (builtStyle !== state.clock.style || builtLive !== !!state.clock.live) return buildClock();
     const total = sessionLen();
@@ -972,6 +984,7 @@
     } else {
       setHTML(t, text);
     }
+    if (!held) centerDigits(t, st);
     if (held || state.clock.live) { /* the live clock draws its own ring and hands */ }
     else if (st === "ring") { const el = $(".prog", c); setProgress(el, frac, () => screenPx(el.ownerSVGElement) * .9 * Math.PI, .25, (f) => (el.style.strokeDashoffset = 282.74 * (1 - f))); }
     if (st === "analog" && !state.clock.live && !held) {
