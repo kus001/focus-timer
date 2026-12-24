@@ -39,6 +39,7 @@
     [S](s, add, parts) {
       if (Array.isArray(s?.log)) { parts.add("s"); for (const e of s.log.slice(-LOG_MAX)) if (isObj(e) && e.t > 0) add("s:" + e.t, e); }
       if (Array.isArray(s?.weekGoals)) { parts.add("g"); for (const g of s.weekGoals) if (isObj(g) && g.id) add("g:" + g.id, g); }
+      if (Array.isArray(s?.exams)) { parts.add("e"); for (const x of s.exams) if (isObj(x) && x.id) add("e:" + x.id, x); }
       if (isObj(s?.dayGoals)) for (const [d, h] of Object.entries(s.dayGoals)) add("n:" + d, { h: h || "none" });
       if (!s) return {};
       if (s.goal != null) add("x:goal", { h: s.goal || "none", hide: s.goalShow === false });
@@ -57,7 +58,7 @@
       if (!isObj(p?.data)) return;
       const { note, countdown, habits } = p.data;
       if (note?.text != null) add("x:note", { text: note.text });
-      if (countdown?.date) add("x:countdown", { name: countdown.name, date: countdown.date });
+      if (countdown?.date) add("x:countdown", { name: countdown.name, date: countdown.date, exam: countdown.exam });
       if (habits?.items) {
         parts.add("h"); add("x:habits", { ids: habits.items.map((h) => h.id) });
         for (const h of habits.items) add("h:" + h.id, h);
@@ -138,6 +139,7 @@
         const twin = k === "t" && !v.done && id !== "t:" + linked && live("t").find(([, e]) => !e[1].done && same(e[1].text) === same(v.text));
         if (twin) { moved[id.slice(2)] = twin[0].slice(2); continue; }
         if (k === "g" && live("g").some(([, e]) => same(e[1].subject) === same(v.subject))) continue;
+        if (k === "e" && live("e").some(([, e]) => same(e[1].name) === same(v.name) && e[1].date === v.date)) continue;
         if (k === "h" && live("h").some(([, e]) => same(e[1].text) === same(v.text))) continue;
         if (k === "l" && live("l").some(([, e]) => JSON.stringify(e[1].p) === JSON.stringify(v.p))) continue;
         if (id === "x:goal" && v.h === 2 && !v.hide) { mine[id] = [0, v]; continue; } // the untouched default must not beat a goal set elsewhere
@@ -199,6 +201,7 @@
       });
     }
     if (changed("g")) part(S, {}).weekGoals = of("g").sort().map((id) => clone(val(id)));
+    if (changed("e")) part(S, {}).exams = of("e").sort().map((id) => clone(val(id)));
     for (const id of of("n")) if (differs(id)) (part(S, {}).dayGoals ??= {})[id.slice(2)] = +val(id).h || 0;
     if (differs("x:goal")) Object.assign(part(S, {}), { goal: +val("x:goal").h || 0, goalShow: !val("x:goal").hide });
     if (differs("x:hit")) part(S, {}).goalHit = val("x:hit").d;
@@ -206,7 +209,7 @@
 
     const widget = (k) => { const p = part(P, {}); p.on ??= {}; p.data ??= {}; return (p.data[k] ??= {}); };
     if (differs("x:note")) widget("note").text = val("x:note").text || "";
-    if (differs("x:countdown")) Object.assign(widget("countdown"), { name: val("x:countdown").name || "", date: val("x:countdown").date || "" });
+    if (differs("x:countdown")) Object.assign(widget("countdown"), { name: val("x:countdown").name || "", date: val("x:countdown").date || "", exam: val("x:countdown").exam || "" });
     if (changed("h") || differs("x:habits")) widget("habits").items = inOrder(of("h").map((id) => id.slice(2)), val("x:habits")?.ids).map((i) => ({ ...clone(val("h:" + i)), id: i }));
     if (changed("d")) {
       const done = {};

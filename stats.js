@@ -16,9 +16,10 @@
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   function load() {
-    const d = store.like({ log: [], abandoned: 0, range: 7, goal: 2, goalShow: true, goalHit: "", weekGoals: [], dayGoals: {}, weekGoalHit: {} }, store.read(KEY) || {});
+    const d = store.like({ log: [], abandoned: 0, range: 7, goal: 2, goalShow: true, goalHit: "", weekGoals: [], exams: [], dayGoals: {}, weekGoalHit: {} }, store.read(KEY) || {});
     d.log = d.log.filter((e) => store.isObj(e) && e.t > 0 && e.t < 8e15 && e.min >= 0).map((e) => { e.t = +e.t; e.min = +e.min; for (const k of ["task", "subject", "note"]) if (k in e && typeof e[k] !== "string") e[k] = String(e[k] ?? ""); return e; });
     d.weekGoals = d.weekGoals.filter((g) => store.isObj(g) && g.hours > 0).map((g) => ({ ...g, id: String(g.id), subject: String(g.subject || "") }));
+    d.exams = d.exams.filter((x) => store.isObj(x) && x.id && store.isDay(x.date) && x.hours > 0).map((x) => ({ id: String(x.id), name: String(x.name || "Exam"), subject: String(x.subject || ""), date: x.date, hours: +x.hours, from: store.isDay(x.from) ? x.from : ymd(new Date()) }));
     return d;
   }
   let st = load();
@@ -29,10 +30,12 @@
     const d = e.detail || {};
     if (!d.minutes && !lap) return; // a session that was fully lapped already
     const todo = d.todoId && (window.todoStore?.todos || []).find((t) => t.id === d.todoId);
-    const subject = (todo && todo.subject) || window.subjects?.parse(d.task || "").subject || "";
+    const subject = (todo && todo.subject) || window.subjects?.parse(d.task || "").subject || examNamed(d.task)?.subject || "";
     const entry = { t: d.at || Date.now(), min: d.minutes || 0, task: d.task || "", todo: d.todoId || "", leaves: d.leaves || 0, subject };
     if (lap) entry.lap = true;
+    const due = todaysExams();
     st.log.push(entry);
+    for (const x of todaysExams()) if (!x.today && due.find((y) => y.id === x.id)?.today) setTimeout(() => window.toast?.(x.done >= x.target ? `${x.name}: all ${fmtMins(x.target)} done` : `${x.name}: done for today`), 900);
     window.dispatchEvent(new CustomEvent("session-logged", { detail: { entry, taskText: todo ? todo.text : d.task || "" } }));
     if (st.log.length > 5000) st.log = st.log.slice(-5000);
     save(); renderBadge(); if (isOpen("stats")) renderStats();
@@ -160,12 +163,13 @@
   let noteFor = null, noteTimer = 0, noteAt = 0;
   // the break is a good moment to pick what comes after it
   function renderNext(show) {
-    const box = $(".note-next", noteCard), row = $("div", box), todos = show ? window.todoStore.next().slice(0, 3) : [];
-    box.hidden = !todos.length; row.textContent = "";
-    for (const t of todos) {
-      const b = document.createElement("button"), on = window.todoStore.linked === t.id;
-      b.type = "button"; b.textContent = t.text; b.title = t.text; b.setAttribute("aria-pressed", on);
-      b.onclick = () => { window.todoStore.link(t.id); renderNext(true); };
+    const box = $(".note-next", noteCard), row = $("div", box), exam = show && todaysExams().find((x) => x.today);
+    const next = show ? [...(exam ? [exam] : []), ...window.todoStore.next()].slice(0, 3) : [];
+    box.hidden = !next.length; row.textContent = "";
+    for (const t of next) {
+      const b = document.createElement("button"), name = t === exam ? t.name : t.text, on = t === exam ? $("#task-input").value === name : window.todoStore.linked === t.id;
+      b.type = "button"; b.textContent = name; b.title = t === exam ? `${name}, ${t.line}` : name; b.setAttribute("aria-pressed", on);
+      b.onclick = () => { if (t === exam) studyFor(t.id); else window.todoStore.link(t.id); renderNext(true); };
       row.append(b);
     }
   }
@@ -208,6 +212,7 @@
     const since = Date.now() - 90 * 864e5;
     st.log.forEach((e) => { if (e.t > since) { const s = SUBJ(e); if (s) set.add(s); } });
     st.weekGoals.forEach((g) => g.subject && set.add(g.subject));
+    st.exams.forEach((x) => x.subject && set.add(x.subject));
     return [...set].sort();
   }
   function goalProgress(g, now = new Date()) {
@@ -235,6 +240,82 @@
       }
     }
   }, 50));
+  // ---------- Exams: hours to study by a date, shared out over the days that are left ----------
+  // Any session on the exam's subject counts. Two exams on one subject: the sooner one fills up first.
+  let exForm = null; // the exam being added or changed in Stats
+  const midnight = (day) => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d); };
+  const daysUntil = (day) => Math.round((midnight(day) - midnight(ymd(new Date()))) / 864e5);
+  const perDay = (mins, days) => Math.min(mins, Math.ceil(mins / Math.max(1, days) / 5) * 5);
+  const inDays = (n) => (n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`);
+  function examPlans() {
+    const today = ymd(new Date());
+    const list = st.exams.map((x) => ({ ...x, target: x.hours * 60, done: 0, doneToday: 0 })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    if (list.length) for (const e of st.log) {
+      const sj = SUBJ(e).toLowerCase(); if (!sj || !list.some((x) => x.subject === sj)) continue;
+      const day = ymd(new Date(e.t)), fits = list.filter((x) => x.subject === sj && x.from <= day && day <= x.date);
+      let left = e.min;
+      fits.forEach((x, i) => {
+        const take = i === fits.length - 1 ? left : Math.min(left, Math.max(0, x.target - x.done));
+        x.done += take; left -= take; if (day === today) x.doneToday += take;
+      });
+    }
+    for (const x of list) {
+      x.days = daysUntil(x.date); x.pct = Math.min(100, (x.done / x.target) * 100); x.color = window.subjects.color(x.subject || x.name);
+      // today's part is worked out from what was left this morning, so it doesn't move while you study
+      x.share = x.days > 0 ? perDay(Math.max(0, x.target - x.done + x.doneToday), x.days) : 0;
+      x.today = Math.max(0, x.share - x.doneToday);
+      x.line = x.done >= x.target ? `All ${fmtMins(x.target)} done` : x.days <= 0 ? "Good luck" : x.today < 1 ? "Done for today" : `${fmtMins(x.today)} ${x.doneToday >= 1 ? "left " : ""}today`;
+    }
+    return list;
+  }
+  const todaysExams = () => examPlans().filter((x) => x.days >= 0);
+  const examNamed = (text) => { const n = String(text || "").trim().toLowerCase(), t = ymd(new Date()); return n && st.exams.find((x) => x.date >= t && x.name.toLowerCase() === n); };
+  // "Chemistry final" belongs to chem if that's a subject already, or becomes chemistry
+  function guessSubject(name) {
+    const { text, subject } = window.subjects.parse(name); if (subject) return subject;
+    const words = text.toLowerCase().split(/[^\p{L}\p{N}_-]+/u).filter((x) => x && !/^(the|my|in|for|of|exams?|finals?|midterms?|tests?|quiz|\d+)$/.test(x));
+    const near = (a, b) => a === b || (Math.min(a.length, b.length) > 2 && (a.startsWith(b) || b.startsWith(a)));
+    return knownSubjects().find((k) => words.some((x) => near(x, k.toLowerCase()))) || (words[0] || text.toLowerCase().split(/\s+/)[0] || "").slice(0, 24);
+  }
+  function saveExam({ id, name, subject, date, hours }) {
+    const clean = window.subjects.parse(name).text.slice(0, 40) || "Exam";
+    const next = { name: clean, subject: (subject || guessSubject(name)).toLowerCase(), date, hours: Math.max(.5, Math.min(500, Math.round(hours * 2) / 2)) };
+    let x = st.exams.find((y) => y.id === id);
+    if (x) Object.assign(x, next); else st.exams.push((x = { id: Date.now().toString(36), ...next, from: ymd(new Date()) }));
+    examsChanged(); return x;
+  }
+  function removeExam(id) { st.exams = st.exams.filter((x) => x.id !== id); examsChanged(); }
+  function examsChanged() { save(); renderGoals(); renderBadge(); window.dispatchEvent(new Event("exams-changed")); }
+  function studyFor(id) { const x = st.exams.find((y) => y.id === id); if (x) window.dispatchEvent(new CustomEvent("link-todo", { detail: { id: "", text: x.name } })); }
+  window.exams = { list: todaysExams, get: (id) => examPlans().find((x) => x.id === id), save: saveExam, remove: removeExam, study: studyFor, guess: guessSubject };
+  function examRows() {
+    return todaysExams().map((x) => `<li class="wg ex" data-id="${esc(x.id)}" style="--c:${x.color}">
+        <div class="wg-top"><span class="wg-name" title="Counts time on #${esc(x.subject)}"><i class="sdot"></i>${esc(x.name)}</span><span class="wg-chip">${inDays(x.days)}</span>
+          <span class="wg-val"><b>${fmtMins(x.done)}</b> of ${fmtMins(x.target)}</span>
+          <button class="wg-del ex-edit" type="button" title="Change" aria-label="Change ${esc(x.name)}">${icon("edit")}</button></div>
+        <div class="wg-bar"><i style="width:${x.pct}%"></i></div>
+        <div class="wg-sub ex-sub"><span>${x.line}</span>${x.today >= 1 ? `<button type="button" class="ex-study">Study this</button>` : ""}</div></li>`).join("");
+  }
+  const exSubject = () => exForm.subject || (exForm.name.trim() ? guessSubject(exForm.name) : "");
+  const exHint = () => { const n = store.isDay(exForm.date) ? daysUntil(exForm.date) : 0; return n > 0 && exForm.hours > 0 ? `About ${fmtMins(perDay(exForm.hours * 60, n))} a day` : ""; };
+  const exSubjBtn = () => { const sj = exSubject(); return `<button type="button" class="subj-btn ex-subj${sj ? " set" : ""}" style="--c:${sj ? window.subjects.color(sj) : "currentColor"}" title="Time on this subject counts">${sj ? `<i class="sdot"></i><span>${esc(sj)}</span>` : `<span>Subject</span>`}</button>`; };
+  const examForm = () => `<form class="wg-add ex-add" autocomplete="off">
+        <div class="wg-add-row"><input class="ex-name" type="text" maxlength="40" required placeholder="Exam, like chem final" aria-label="Exam" value="${esc(exForm.name)}" /><input class="ex-date" type="date" required min="${ymd(new Date())}" aria-label="Date" value="${exForm.date}" /></div>
+        <div class="wg-add-row"><span class="wg-stepper"><button type="button" class="ex-step" data-d="-1" aria-label="Less">−</button><input class="wg-h ex-h" type="number" min="0.5" max="500" step="0.5" value="${exForm.hours}" aria-label="Hours to study" /><button type="button" class="ex-step" data-d="1" aria-label="More">+</button></span><span class="wg-unit">hours to study</span>${exSubjBtn()}</div>
+        <div class="wg-add-row"><span class="wg-unit ex-hint">${exHint()}</span>${exForm.id ? `<button class="btn ex-del" type="button">Remove</button>` : ""}<button class="btn ex-cancel" type="button">Cancel</button><button class="btn primary" type="submit">${exForm.id ? "Save" : "Add exam"}</button></div>
+      </form>`;
+  function exRefresh() { // while typing: only the parts that follow from what's typed
+    $(".ex-hint", statsEl).textContent = exHint();
+    const old = $(".ex-subj", statsEl); if (!old.classList.contains("open")) old.outerHTML = exSubjBtn();
+  }
+  function openExam(x) {
+    exForm = { id: "", name: "", subject: "", date: "", hours: 10, ...x }; wgOpen = false; renderGoals();
+    const f = $(".ex-name", statsEl); f.scrollIntoView({ block: "nearest" }); f.focus(); if (!x) f.select();
+  }
+  function submitExam() {
+    if (!exForm.name.trim() || !store.isDay(exForm.date) || !(exForm.hours > 0)) return;
+    const x = { ...exForm }; exForm = null; saveExam(x);
+  }
   function renderGoals() { const el = document.getElementById("week-goals"); if (el) el.outerHTML = goalsHtml(); }
   function goalsHtml() {
     const now = new Date(), mon = weekStartOf(now), sun = addDays(mon, 6);
@@ -263,11 +344,14 @@
         <div class="wg-bar"><i style="width:${p.pct}%"></i>${p.status !== "done" ? `<b class="wg-pace" style="left:${p.pace}%" title="Where you'd be at an even pace"></b>` : ""}</div>
         <div class="wg-sub">${sub}</div></li>`;
     }).join("");
+    const exams = examRows();
     return `<section class="card sw goals" id="week-goals" data-w="goals">
       <h3>Weekly goals <small>${range} · ${dl} day${dl === 1 ? "" : "s"} left</small></h3>
       <div class="sw-body">
-      ${st.weekGoals.length ? `<ul class="wg-list">${rows}</ul>` : ""}
-      ${wgOpen ? "" : `<button type="button" class="wg-open">${icon("plus")}${st.weekGoals.length ? "Add goal" : "Set a weekly goal"}</button>`}
+      ${st.weekGoals.length && !exForm ? `<ul class="wg-list">${rows}</ul>` : ""}
+      ${exams && !exForm ? `<h4 class="wg-h4">Exams</h4><ul class="wg-list">${exams}</ul>` : ""}
+      ${wgOpen || exForm ? "" : `<div class="wg-opens"><button type="button" class="wg-open">${icon("plus")}${st.weekGoals.length ? "Add goal" : "Set a weekly goal"}</button><button type="button" class="wg-open ex-open">${icon("plus")}Add exam</button></div>`}
+      ${exForm ? examForm() : ""}
       <form class="wg-add" autocomplete="off"${wgOpen ? "" : " hidden"}>
         <div class="wg-chips" role="group" aria-label="Goal for">${choices.map(chip).join("")}</div>
         <div class="wg-add-row">
@@ -365,7 +449,7 @@
   }
 
   // ---------- Stats page ----------
-  const statsEl = overlay("stats", "Stats", `<button class="recap-btn" id="recap-btn" type="button" aria-expanded="false">Recap</button><div class="seg" id="stats-mode"><button data-m="simple">Simple</button><button data-m="detailed">Detailed</button></div><div class="seg" id="stats-range"><button data-r="7">7 days</button><button data-r="30">30 days</button></div>`);
+  const statsEl = overlay("stats", "Stats", `<button class="recap-btn dv-add-btn" id="add-session" type="button" title="Add a session you did without the timer">${icon("plus")}<span>Add session</span></button><button class="recap-btn" id="recap-btn" type="button" aria-expanded="false">Recap</button><div class="seg" id="stats-mode"><button data-m="simple">Simple</button><button data-m="detailed">Detailed</button></div><div class="seg" id="stats-range"><button data-r="7">7 days</button><button data-r="30">30 days</button></div>`);
   statsEl.classList.add("stats");
   const recapPop = document.createElement("section");
   recapPop.className = "recap recap-pop"; recapPop.id = "recap"; recapPop.hidden = true;
@@ -445,8 +529,9 @@
       const inp = $(".wg-h", statsEl); wgHours = Math.min(100, Math.max(0.5, Math.round((+inp.value + +step.dataset.d) * 2) / 2)); inp.value = wgHours;
       return;
     }
+    if (e.target.closest(".ex-open")) return openExam();
     if (e.target.closest(".wg-open")) { wgOpen = true; renderGoals(); return; }
-    const del = e.target.closest(".wg-del"); if (!del) return;
+    const del = e.target.closest(".wg:not(.ex) .wg-del"); if (!del) return;
     const id = del.closest(".wg").dataset.id;
     st.weekGoals = st.weekGoals.filter((g) => g.id !== id); save(); renderGoals();
   });
@@ -455,12 +540,13 @@
       const g = st.weekGoals.find((x) => x.id === e.target.closest(".wg").dataset.id), v = Math.round(+e.target.value * 2) / 2;
       if (g && v > 0) { g.hours = Math.min(100, v); save(); }
       renderGoals();
-    } else if (e.target.matches(".wg-h")) wgHours = Math.min(100, Math.max(0.5, Math.round(+e.target.value * 2) / 2)) || 5;
+    } else if (e.target.matches(".wg-h:not(.ex-h)")) wgHours = Math.min(100, Math.max(0.5, Math.round(+e.target.value * 2) / 2)) || 5;
   });
   statsEl.addEventListener("keydown", (e) => { if (e.target.matches(".wg-hours") && e.key === "Enter") e.target.blur(); });
   statsEl.addEventListener("submit", (e) => {
     if (!e.target.matches(".wg-add")) return;
     e.preventDefault();
+    if (e.target.matches(".ex-add")) return submitExam();
     const f = e.target, sel = wgPick;
     let subject = sel === "__new" ? $(".wg-new", f).value.trim().replace(/^#/, "").replace(/\s+/g, "-").toLowerCase() : sel;
     const hours = Math.round(+$(".wg-h", f).value * 2) / 2;
@@ -469,6 +555,21 @@
     if (st.weekGoals.some((g) => (g.subject || "").toLowerCase() === subject.toLowerCase())) { window.toast?.("You already have a goal for that. Change its hours instead."); return; }
     st.weekGoals.push({ id: Date.now().toString(36), subject, hours: Math.min(100, hours) });
     wgPick = ""; wgOpen = false; save(); renderGoals();
+  });
+  statsEl.addEventListener("input", (e) => {
+    const k = e.target.matches(".ex-name") ? "name" : e.target.matches(".ex-date") ? "date" : e.target.matches(".ex-h") ? "hours" : ""; if (!k) return;
+    exForm[k] = k === "hours" ? +e.target.value : e.target.value; exRefresh();
+  });
+  statsEl.addEventListener("click", (e) => {
+    const step = e.target.closest(".ex-step");
+    if (step) { exForm.hours = Math.max(1, Math.min(500, Math.round(exForm.hours) + +step.dataset.d)); $(".ex-h", statsEl).value = exForm.hours; return exRefresh(); }
+    const sj = e.target.closest(".ex-subj");
+    if (sj) return window.subjects.pick(sj, exSubject(), (v) => { exForm.subject = v; exRefresh(); });
+    if (e.target.closest(".ex-cancel")) { exForm = null; return renderGoals(); }
+    const del = e.target.closest(".ex-del"), row = e.target.closest(".ex"), x = (del || row) && st.exams.find((y) => y.id === (del ? exForm.id : row.dataset.id)); if (!x) return;
+    if (del) { const at = st.exams.indexOf(x); exForm = null; removeExam(x.id); window.toast?.(`Removed ${x.name}`, { label: "Undo", run: () => { st.exams.splice(at, 0, x); examsChanged(); } }); }
+    else if (e.target.closest(".ex-edit")) openExam({ id: x.id, name: x.name, subject: x.subject, date: x.date, hours: x.hours });
+    else if (e.target.closest(".ex-study")) { studyFor(x.id); close(statsEl); window.toast?.("Set as your task"); }
   });
   $("#stats-mode", statsEl).onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b || b.dataset.m === statsMode()) return; st.statsMode = b.dataset.m; save(); renderStats(); };
   $("#stats-range", statsEl).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; st.range = +b.dataset.r; save(); renderStats(); };
@@ -630,13 +731,14 @@
   window.addEventListener("toggle-stats", toggleStats);
 
   // ---------- Day view: one day as a timeline, like a calendar's day view ----------
-  const dayEl = overlay("dayview", "Day", `<div class="dv-nav"><button class="icon-btn dv-prev" title="Previous day">${icon("chevron")}</button><button class="btn dv-today" type="button">Today</button><button class="icon-btn dv-next" title="Next day">${icon("chevron")}</button></div>`);
+  const dayEl = overlay("dayview", "Day", `<button class="recap-btn dv-add-btn" type="button">${icon("plus")}Add session</button><div class="dv-nav"><button class="icon-btn dv-prev" title="Previous day">${icon("chevron")}</button><button class="btn dv-today" type="button">Today</button><button class="icon-btn dv-next" title="Next day">${icon("chevron")}</button></div>`);
   dayEl.classList.add("dayview");
   let dvDay = ymd(new Date()), dvSel = null, dvEdit = false, dvGone = null;
+  let dvAdd = null; // the session being typed in: { text, end }
   // a day's bar in Stats opens that day, and closing the day goes back to Stats
   let dvBack = false;
   statsEl.addEventListener("click", (e) => { const c = e.target.closest(".dv-stage [data-day]"); if (c) { window.openDayView(c.dataset.day); dvBack = true; } });
-  dayEl.afterClose = () => { dvEdit = false; dvGone = null; if (dvBack) { dvBack = false; renderStats(); open(statsEl); } };
+  dayEl.afterClose = () => { dvEdit = false; dvGone = null; dvAdd = null; if (dvBack) { dvBack = false; renderStats(); open(statsEl); } };
   const HOUR = 52; // px per hour
   const dvEsc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const dvAll = (s) => [...dayEl.querySelectorAll(s)];
@@ -675,7 +777,12 @@
     const todos = (window.todoStore?.todos || []).filter((t) => t.date === dvDay);
     const sel = items.find((x) => x.e.t === dvSel);
     let detail = "";
-    if (sel) {
+    $(".dv-add-btn", dayEl).hidden = !!dvAdd || dvDay > ymd(new Date());
+    if (dvAdd) detail = `<form class="dv-detail dv-form dv-new" autocomplete="off" style="--c:var(--accent)">
+        <label><span>What you did</span><input type="text" name="what" maxlength="160" value="${dvEsc(dvAdd.text)}" placeholder="45 min, math" /></label>
+        <label><span>Ended at</span><input type="time" name="end" required value="${dvAdd.end}" /></label>
+        <div class="dv-form-btns"><span class="dv-reads"></span><button class="btn dv-cancel" type="button">Cancel</button><button class="btn primary">Add</button></div></form>`;
+    else if (sel) {
       const e = sel.e, sj = SUBJ(e);
       detail = dvEdit ? `<form class="dv-detail dv-form" autocomplete="off" style="--c:${colorOf(sj)}">
         <label><span>Task</span><input type="text" name="task" maxlength="140" value="${dvEsc(plainName(e, names))}" placeholder="Untitled" /></label>
@@ -699,6 +806,7 @@
     dvAll(".dv-block").forEach((b) => (b.onclick = () => { const t = items[+b.dataset.i].e.t; dvSel = dvSel === t ? null : t; dvEdit = false; dvGone = null; renderDayView(); }));
     const dc = $(".dv-d-close", dayEl); if (dc) dc.onclick = () => { dvSel = null; renderDayView(); };
     const undo = $(".dv-undo", dayEl); if (undo) undo.onclick = () => { const e = dvGone; dvGone = null; restore(e); dvSel = e.t; renderDayView(); };
+    if (dvAdd) return bindAdd($(".dv-new", dayEl));
     if (!sel) return;
     const form = $(".dv-form", dayEl);
     if (form) bindSessionForm(form, sel.e, names);
@@ -727,16 +835,65 @@
       done();
     };
   }
-  const shiftDay = (n) => { const [y, m, d] = dvDay.split("-").map(Number); dvDay = ymd(addDays(new Date(y, m - 1, d), n)); dvSel = null; dvEdit = false; dvGone = null; renderDayView(); };
+  // "45 min, math", "1h 30m essay #english", "math 90": how long, and what on
+  function readSession(text) {
+    const len = [
+      [/(\d+(?:[.,]\d+)?)\s*(?:hours?|hrs?|h)(?![a-z])(?:\s*(?:and\s+)?(\d+)\s*(?:minutes?|mins?|m)(?![a-z])|\s*(\d\d)(?![a-z\d]))?/i, (m) => parseFloat(m[1].replace(",", ".")) * 60 + +(m[2] || m[3] || 0)],
+      [/(\d+)\s*(?:minutes?|mins?|m)(?![a-z])/i, (m) => +m[1]],
+      [/\bhalf an hour\b/i, () => 30], [/\ban hour( and a half)?\b/i, (m) => (m[1] ? 90 : 60)],
+      [/(\d+):(\d\d)(?!\d)/, (m) => +m[1] * 60 + +m[2]],
+      [/^\s*(\d+)(?=[\s,]|$)|(?:^|\s)(\d+)\s*$/, (m) => +(m[1] || m[2])],
+    ];
+    for (const [re, mins] of len) {
+      const m = text.match(re); if (!m) continue;
+      const min = Math.round(mins(m)); if (min < 1 || min > 720) return null;
+      const trim = (t) => t.replace(/^[\s,.;:\u2013-]*((of|on|for|doing)\s+)?|((^|\s)(of|on|for|doing))?[\s,.;:\u2013-]*$/gi, "");
+      const rest = [text.slice(0, m.index), text.slice(m.index + m[0].length)].map(trim).filter(Boolean).join(" ");
+      const { text: task, subject } = window.subjects.parse(rest), low = task.toLowerCase(), words = low.split(/[^\p{L}\p{N}_-]+/u);
+      const todo = low && (window.todoStore?.todos || []).find((t) => t.text.toLowerCase() === low);
+      return { min, task, todo: todo ? todo.id : "", subject: subject || todo?.subject || examNamed(task)?.subject || knownSubjects().find((k) => words.includes(k.toLowerCase())) || (/^[\p{L}\p{N}_-]{1,24}$/u.test(low) ? low : "") };
+    }
+    return null;
+  }
+  function openAdd() {
+    const now = new Date();
+    dvAdd = { text: "", end: dvDay === ymd(now) ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "18:00" };
+    dvSel = null; dvEdit = false; dvGone = null; renderDayView(); $(".dv-new [name=what]", dayEl).focus();
+  }
+  function bindAdd(form) {
+    const what = form.elements.what, end = form.elements.end, done = () => { dvAdd = null; renderDayView(); };
+    const endAt = () => { const [h, m] = end.value.split(":").map(Number), d = midnight(dvDay); d.setHours(h, m); return Math.min(Date.now(), +d); };
+    const show = () => {
+      dvAdd.text = what.value; dvAdd.end = end.value;
+      const s = readSession(what.value), t = end.value && endAt(), sj = s?.subject;
+      form.style.setProperty("--c", sj ? window.subjects.color(sj) : "var(--accent)");
+      $(".dv-reads", form).textContent = s && t ? [fmtMins(s.min), sj && `#${sj}`, `${clockAt(t - s.min * 60000)} \u2013 ${clockAt(t)}`].filter(Boolean).join(" \u00b7 ") : "";
+      $(".primary", form).disabled = !s || !t;
+    };
+    show(); form.oninput = show;
+    $(".dv-cancel", form).onclick = done;
+    form.onkeydown = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); done(); } };
+    form.onsubmit = (ev) => {
+      ev.preventDefault();
+      const s = readSession(what.value); if (!s || !end.value) return;
+      const e = { t: endAt(), min: s.min, task: s.task, todo: s.todo, leaves: 0, subject: s.subject };
+      while (st.log.some((x) => x.t === e.t)) e.t--; // the end time is what identifies a session
+      restore(e); done();
+      window.toast?.(`${fmtMins(e.min)} added`, { label: "Undo", run: () => { amend(e, null); if (!dayEl.hidden) renderDayView(); else if (isOpen("stats")) renderStats(); } });
+    };
+  }
+  $(".dv-add-btn", dayEl).onclick = openAdd;
+  $("#add-session", statsEl).onclick = () => { window.openDayView(); dvBack = true; openAdd(); };
+  const shiftDay = (n) => { const [y, m, d] = dvDay.split("-").map(Number); dvDay = ymd(addDays(new Date(y, m - 1, d), n)); dvSel = null; dvEdit = false; dvGone = null; dvAdd = null; renderDayView(); };
   $(".dv-prev", dayEl).onclick = () => shiftDay(-1);
   $(".dv-next", dayEl).onclick = () => shiftDay(1);
-  $(".dv-today", dayEl).onclick = () => { dvDay = ymd(new Date()); dvSel = null; dvEdit = false; dvGone = null; renderDayView(); };
+  $(".dv-today", dayEl).onclick = () => { dvDay = ymd(new Date()); dvSel = null; dvEdit = false; dvGone = null; dvAdd = null; renderDayView(); };
   document.addEventListener("keydown", (e) => {
     if (dayEl.hidden || e.target.matches("input, textarea")) return;
     if (e.key === "ArrowLeft") shiftDay(-1); else if (e.key === "ArrowRight") shiftDay(1);
   });
   window.openDayView = (day) => {
-    dvDay = day || ymd(new Date()); dvSel = null; dvEdit = false; dvGone = null; dvBack = false; renderDayView(); hideTip(); open(dayEl);
+    dvDay = day || ymd(new Date()); dvSel = null; dvEdit = false; dvGone = null; dvAdd = null; dvBack = false; renderDayView(); hideTip(); open(dayEl);
     // start scrolled to the first session (or to now)
     requestAnimationFrame(() => {
       const sh = $(".sheet", dayEl), first = $(".dv-block", dayEl) || $(".dv-now", dayEl), grid = $(".dv-grid", dayEl);
@@ -860,6 +1017,7 @@
     if (noteFor) noteFor = st.log.find((e) => e.t === noteFor.t) || noteFor; // a note being typed still lands on its session
     gi.value = st.goal; gs.checked = st.goalShow;
     renderBadge(); renderGoal(); if (isOpen("stats")) renderStats();
+    window.dispatchEvent(new Event("exams-changed"));
   });
 
   let pending = null;
