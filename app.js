@@ -1895,7 +1895,7 @@
     const p = $("#panel");
     p.classList.toggle("open", open ?? !p.classList.contains("open"));
     p.setAttribute("aria-hidden", !p.classList.contains("open"));
-    if (p.classList.contains("open")) loadFonts(Object.keys(FONT_SPECS));
+    if (p.classList.contains("open")) setTimeout(() => loadFonts(Object.keys(FONT_SPECS)), 500); // for the previews; after the slide, so it doesn't stutter
     if (p.classList.contains("open") && $("#live-list")?.dataset.stale) renderLiveList();
     renderControls();
   }
@@ -1933,11 +1933,18 @@
     const setPanelMode = (m) => {
       const simple = m === "simple", p = $("#panel");
       localStorage.setItem("focus-timer:settings-mode", m);
+      // the glass grows or shrinks (CSS); the title rides along with its left edge
+      const head = p.matches(".open") && innerWidth > 820 && p.classList.contains("simple") !== simple ? [...$(".panel-head", p).children] : [];
+      const was = head.map((el) => el.getBoundingClientRect());
+      head.forEach((el) => el.getAnimations().forEach((x) => x.id === "ride" && x.cancel()));
       p.classList.toggle("simple", simple); p.classList.toggle("wide", !simple);
       for (const s of slots) simple ? s.slot.append(s.el) : s.home.after(s.el);
       $$(".set-mode button").forEach((b) => { b.classList.toggle("active", b.dataset.setmode === m); b.setAttribute("aria-pressed", b.dataset.setmode === m); });
       const w = $("#panel-wide"); w.setAttribute("aria-pressed", !simple); w.title = simple ? "All settings" : "Simple settings";
       syncSimple();
+      head.map((el) => el.getBoundingClientRect()).forEach((r, i) => head[i].animate(
+        [{ transform: `translate(${was[i].left - r.left}px, ${was[i].top - r.top}px)` }, { transform: "none" }],
+        { id: "ride", duration: 450, easing: "cubic-bezier(.32,.72,0,1)" }));
     };
     $$("[data-setmode]").forEach((b) => (b.onclick = () => setPanelMode(b.dataset.setmode)));
     $$("[data-goto]").forEach((b) => (b.onclick = () => { setPanelMode("advanced"); $(`.tab[data-tab="${b.dataset.goto}"]`).click(); }));
