@@ -104,14 +104,31 @@
       name: "Countdown", multi: true, title: "Change the name or date", sizes: "sm",
       click(id) { if (!editing.has(id) && dataOf(id).date) { editing.add(id); render(id); $("input", els[id]).focus(); } },
       face(box, { id, data, size, preview }) {
+        if (!preview && !data.date && !editing.has(id)) { const free = freeExams(); if (free.length) return pickExam(box, id, data, free); }
         if (!preview && (editing.has(id) || !data.date)) return countForm(box, id, data);
+        const exam = data.exam && window.exams.get(data.exam);
+        if (exam) { data.name = exam.name; data.date = exam.date; } // the exam in Stats is the one that counts
         if (!data.date) data = { name: "Finals", date: ymd(addDays(new Date(), 24)) };
         const days = Math.round((parseYmd(data.date) - parseYmd(ymd(new Date()))) / 864e5), n = Math.abs(days), left = node("div", "pw-col");
         header(left, data.name || "Countdown");
         left.append(node("div", "pw-num", days === 0 ? "Today" : n), node("div", "pw-sub", days === 0 ? "" : `day${n > 1 ? "s" : ""}${days < 0 ? " ago" : ""}`), node("div", "pw-sub pw-end", dayName(parseYmd(data.date), { weekday: "short", month: "short", day: "numeric" })));
         box.append(left);
+        const study = () => (exam.today >= 1 && !preview ? btn("pw-link", exam.line, (e) => { e.stopPropagation(); setTask("", exam.name); }) : node("div", "pw-sub", exam.line));
+        if (exam && days >= 0 && size !== "m") {
+          const line = study(); if (line.matches("button")) line.title = `Work on this: ${exam.name}`;
+          line.classList.add("pw-share"); $(".pw-end", left).replaceWith(line); left.append(bar(exam.pct, exam.color));
+        }
         if (size !== "m") return;
         box.classList.add("pw-two");
+        if (exam && days >= 0) {
+          const right = node("div", "pw-col");
+          header(right, `#${exam.subject}`);
+          right.append(node("div", "pw-big", exam.today >= 1 ? fmtMins(exam.today) : exam.done >= exam.target ? "All done" : days ? "Done" : "Good luck"),
+            node("div", "pw-sub", exam.today >= 1 ? (exam.doneToday >= 1 ? "left today" : "to study today") : exam.done < exam.target && days ? "for today" : ""), bar(exam.pct, exam.color));
+          const foot = node("div", "pw-foot"); foot.append(node("small", "", `${fmtMins(exam.done)} of ${fmtMins(exam.target)}`)); right.append(foot);
+          if (exam.today >= 1 && !preview) { const go = btn("pw-link", "Study", (e) => { e.stopPropagation(); setTask("", exam.name); }); go.title = `Work on this: ${exam.name}`; foot.append(go); }
+          box.append(right); return;
+        }
         const right = node("div", "pw-col pw-days"); // a dot for every day left, a row for every week
         for (let i = 0; i < Math.min(49, Math.max(0, days)); i++) right.append(node("i"));
         if (days > 49) right.append(node("small", "", `and ${days - 49} more`));
@@ -266,12 +283,31 @@
     if (over.length) { for (const id of over) delete st.on[id]; save(); }
   }
 
+  // exams made in Stats that no countdown shows yet
+  const freeExams = () => { const used = new Set(Object.keys(st.on).map((id) => st.data[id]?.exam).filter(Boolean)); return window.exams.list().filter((x) => !used.has(x.id)); };
+  function pickExam(box, id, data, free) {
+    header(box, "Count down to");
+    const list = node("div", "pw-picks");
+    for (const x of free.slice(0, 3)) list.append(btn("pw-text", x.name, () => { Object.assign(data, { name: x.name, date: x.date, exam: x.id }); save(); render(id); renderTray(); }));
+    box.append(list, btn("pw-link pw-end", "Something else", () => { editing.add(id); render(id); $("input", els[id]).focus(); }));
+  }
   function countForm(box, id, data) {
-    const form = node("form", "pw-form"), name = node("input"), date = node("input"), ok = node("button", "", "Done");
-    name.type = "text"; name.placeholder = "What's coming up?"; name.maxLength = 40; name.value = data.name || ""; name.setAttribute("aria-label", "Name");
-    date.type = "date"; date.required = true; date.value = data.date || ""; date.setAttribute("aria-label", "Date");
-    form.append(name, date, ok);
-    form.onsubmit = (e) => { e.preventDefault(); data.name = name.value.trim(); data.date = date.value; editing.delete(id); save(); render(id); renderTray(); };
+    const exam = data.exam && window.exams.get(data.exam);
+    const form = node("form", "pw-form pw-count"), name = node("input"), date = node("input"), hours = node("input"), ok = node("button", "", "Done");
+    name.type = "text"; name.placeholder = "What's coming up?"; name.maxLength = 40; name.value = exam?.name ?? data.name ?? ""; name.setAttribute("aria-label", "Name");
+    date.type = "date"; date.required = true; date.value = exam?.date ?? data.date ?? ""; date.setAttribute("aria-label", "Date");
+    hours.type = "number"; hours.min = .5; hours.max = 500; hours.step = .5; hours.placeholder = "Hours to study"; hours.title = "For an exam: splits the hours over the days left. Leave empty for a plain countdown."; hours.value = exam?.hours ?? ""; hours.setAttribute("aria-label", "Hours to study, optional");
+    form.append(name, date, hours, ok);
+    form.onsubmit = (e) => {
+      e.preventDefault(); data.name = name.value.trim(); data.date = date.value; editing.delete(id);
+      const same = exam && window.subjects.parse(data.name).text === exam.name;
+      if (+hours.value > 0) {
+        const x = window.exams.save({ id: exam?.id, name: data.name, subject: exam && (same || exam.subject !== window.exams.guess(exam.name)) ? exam.subject : "", date: data.date, hours: +hours.value });
+        data.exam = x.id; data.name = x.name;
+        if (!exam) window.toast?.(`Time on #${x.subject} counts toward it`);
+      } else if (exam) { data.exam = ""; window.exams.remove(exam.id); }
+      save(); render(id); renderTray();
+    };
     form.onkeydown = (e) => { if (e.key === "Escape" && data.date) { e.stopPropagation(); editing.delete(id); render(id); } };
     box.append(form);
   }

@@ -138,6 +138,7 @@
     subjMenu.style.top = (r.bottom + 6 + mh > innerHeight - 8 && r.top - 6 - mh > 8 ? r.top - 6 - mh : r.bottom + 6) + "px";
     if (!list.length) f.querySelector("input").focus();
   }
+  subjects.pick = openSubj;
   document.addEventListener("pointerdown", (e) => { if (!subjMenu.hidden && !subjMenu.contains(e.target) && !subjAnchor?.contains(e.target)) closeSubj(); }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !subjMenu.hidden) { e.stopPropagation(); closeSubj(); } }, true);
   window.addEventListener("resize", closeSubj);
@@ -296,6 +297,8 @@
     const t = todayStr();
     const byDate = {};
     for (const x of w.todos) if (x.date) (byDate[x.date] ||= []).push(x);
+    const exams = {};
+    for (const x of window.exams?.list() || []) (exams[x.date] ||= []).push(x);
     for (let i = 0; i < 42; i++) {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       const s = ymd(d);
@@ -307,14 +310,16 @@
       b.textContent = d.getDate();
       const tasks = byDate[s] || [];
       const mins = w.focusLog[s] || 0;
-      if (tasks.length || mins) {
+      const due = exams[s] || [];
+      if (tasks.length || mins || due.length) {
         const dots = document.createElement("i"); dots.className = "dots";
+        for (const x of due) { const e = document.createElement("b"); e.style.background = x.color; dots.append(e); }
         if (tasks.some((x) => !x.done)) dots.insertAdjacentHTML("beforeend", "<b class='task'></b>");
         else if (tasks.length) dots.insertAdjacentHTML("beforeend", "<b class='task done'></b>");
         if (mins) dots.insertAdjacentHTML("beforeend", "<b class='focus'></b>");
         b.appendChild(dots);
       }
-      b.title = [tasks.length ? `${tasks.length} task${tasks.length > 1 ? "s" : ""}` : "", mins ? `${mins} min focused` : ""].filter(Boolean).join(" · ");
+      b.title = [...due.map((x) => x.name), tasks.length ? `${tasks.length} task${tasks.length > 1 ? "s" : ""}` : "", mins ? `${mins} min focused` : ""].filter(Boolean).join(" · ");
       b.onclick = () => { w.selected = s; save(); renderCalendar(); };
       grid.appendChild(b);
     }
@@ -336,7 +341,15 @@
     $(".focus-stat", box).textContent = mins ? `${fmtMins(mins)} focused` : "";
     $(".day-view-btn", box).onclick = () => window.openDayView?.(s);
     const ul = $(".day-tasks", box);
-    if (!tasks.length) ul.innerHTML = `<li class="empty">No tasks on this day.</li>`;
+    const exams = (window.exams?.list() || []).filter((x) => x.date === s);
+    for (const x of exams) {
+      const li = document.createElement("li"); li.className = "exam";
+      const dot = document.createElement("i"); dot.className = "sdot"; dot.style.background = x.color;
+      const name = document.createElement("span"); name.textContent = x.name;
+      const info = document.createElement("small"); info.textContent = x.line;
+      li.append(dot, name, info); ul.append(li);
+    }
+    if (!tasks.length && !exams.length) ul.innerHTML = `<li class="empty">No tasks on this day.</li>`;
     for (const x of tasks) {
       const li = document.createElement("li");
       li.className = x.done ? "done" : "";
@@ -394,6 +407,18 @@
     const typed = $("#task-input").value.trim();
     const id = linkedId();
     menu.innerHTML = "";
+    const exams = (window.exams?.list() || []).slice(0, 4);
+    if (exams.length) menu.insertAdjacentHTML("beforeend", `<div class="task-menu-head">Exams</div>`);
+    for (const x of exams) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "task-opt" + (!id && typed === x.name ? " on" : "");
+      const dot = document.createElement("i"); dot.className = "sdot"; dot.style.background = x.color;
+      const name = document.createElement("span"); name.className = "name"; name.textContent = x.name;
+      const info = document.createElement("span"); info.className = "info"; info.textContent = x.line;
+      b.append(dot, name, info);
+      b.onclick = () => { window.exams.study(x.id); closeMenu(); renderAll(); };
+      menu.append(b);
+    }
     const head = document.createElement("div");
     head.className = "task-menu-head"; head.textContent = open.length ? "Focus on a to-do" : "Your to-do list is empty";
     menu.append(head);
@@ -407,7 +432,7 @@
       b.onclick = () => linkTodo(item);
       menu.append(b);
     }
-    if (typed && !open.some((x) => x.text === typed)) {
+    if (typed && !open.some((x) => x.text === typed) && !exams.some((x) => x.name === typed)) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "task-opt add";
       b.innerHTML = icon("plus");
@@ -447,6 +472,7 @@
     el.textContent = t.sessions ? `From your list \u00b7 ${t.sessions} session${t.sessions > 1 ? "s" : ""}, ${fmtMins(t.mins || 0)}` : "From your list \u00b7 no sessions yet";
   }
   window.addEventListener("task-unlinked", () => renderAll());
+  window.addEventListener("exams-changed", () => renderCalendar());
   window.todoStore = {
     get todos() { return w.todos; },
     // still to do: dated ones first, soonest on top; the rest keep their order
