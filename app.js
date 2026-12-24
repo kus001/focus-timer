@@ -1930,19 +1930,45 @@
       $$(".s-tile").forEach((t) => { const on = $("#" + t.dataset.for).checked; t.classList.toggle("on", on); t.setAttribute("aria-pressed", on); });
       $("#s-quotes").hidden = !$("#q-show").checked;
     };
+    // Grow or shrink the settings panel from `from` to `to` pixels wide by sliding layers only (see .panel.growing)
+    const SLIDE = { duration: 450, easing: "cubic-bezier(.32,.72,0,1)", fill: "both" };
+    let growing = null;
+    const growPanel = (p, from, to) => {
+      const cs = getComputedStyle(p), full = Math.max(from, to), a = full - from, b = full - to;
+      const look = { background: cs.background, backdropFilter: cs.backdropFilter, webkitBackdropFilter: cs.backdropFilter }, line = { border: cs.border, boxShadow: cs.boxShadow }, round = { borderRadius: cs.borderRadius };
+      const g = document.createElement("div"); g.className = "panel-glass"; g.setAttribute("aria-hidden", "true"); g.style.setProperty("--full", full + "px");
+      g.innerHTML = `<span class="fill"><i></i></span><span class="left"><i></i></span><span class="right"><i></i></span>`;
+      const [fill, left, right] = $$("i", g);
+      Object.assign(fill.parentNode.style, round); Object.assign(fill.style, look, round);
+      for (const el of [left, right]) Object.assign(el.style, line, round);
+      const x = $("#close-panel"), xr = x.getBoundingClientRect(), pr = p.getBoundingClientRect(), patch = document.createElement("i"); // behind the close button
+      Object.assign(patch.style, { right: pr.right - xr.right + "px", top: xr.top - pr.top + "px", width: xr.width + "px", height: xr.height + "px", background: cs.background, borderRadius: getComputedStyle(x).borderRadius });
+      g.append(patch);
+      p.prepend(g); p.style.width = full + "px"; p.classList.add("growing");
+      const slide = (el, s) => el.animate([{ transform: `translateX(${s * a}px)` }, { transform: `translateX(${s * b}px)` }], SLIDE);
+      // the content's window slides with the glass, and the content slides back by as much, so it stays put
+      const anims = [slide(fill, 1), slide(left, 1), slide($("#panel-wide"), 1), slide($(".panel-clip", p), 1), slide($(".panel-in", p), -1)];
+      const stop = () => { if (growing?.g !== g) return; growing = null; anims.forEach((x) => x.cancel()); g.remove(); p.classList.remove("growing"); p.style.width = ""; };
+      growing = { g, stop, width: () => p.getBoundingClientRect().right - fill.getBoundingClientRect().left };
+      anims[0].onfinish = stop;
+    };
+    addEventListener("resize", () => growing?.stop());
     const setPanelMode = (m) => {
       const simple = m === "simple", p = $("#panel");
       localStorage.setItem("focus-timer:settings-mode", m);
-      // the glass grows or shrinks (CSS); the title rides along with its left edge
+      // the glass grows or shrinks (growPanel); the title rides along with its left edge
       const head = p.matches(".open") && innerWidth > 820 && p.classList.contains("simple") !== simple ? [...$(".panel-head", p).children] : [];
-      const was = head.map((el) => el.getBoundingClientRect());
+      const was = head.map((el) => el.getBoundingClientRect()), from = growing ? growing.width() : p.offsetWidth;
+      growing?.stop();
       head.forEach((el) => el.getAnimations().forEach((x) => x.id === "ride" && x.cancel()));
       p.classList.toggle("simple", simple); p.classList.toggle("wide", !simple);
       for (const s of slots) simple ? s.slot.append(s.el) : s.home.after(s.el);
       $$(".set-mode button").forEach((b) => { b.classList.toggle("active", b.dataset.setmode === m); b.setAttribute("aria-pressed", b.dataset.setmode === m); });
       const w = $("#panel-wide"); w.setAttribute("aria-pressed", !simple); w.title = simple ? "All settings" : "Simple settings";
       syncSimple();
-      head.map((el) => el.getBoundingClientRect()).forEach((r, i) => head[i].animate(
+      const now = head.map((el) => el.getBoundingClientRect());
+      if (head.length) growPanel(p, from, p.offsetWidth);
+      now.forEach((r, i) => head[i].animate(
         [{ transform: `translate(${was[i].left - r.left}px, ${was[i].top - r.top}px)` }, { transform: "none" }],
         { id: "ride", duration: 450, easing: "cubic-bezier(.32,.72,0,1)" }));
     };
