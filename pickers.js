@@ -23,7 +23,10 @@
     if (f.value !== value) { f.value = value; f.dispatchEvent(new Event("input", { bubbles: true })); if (f.type !== "color") f.dispatchEvent(new Event("change", { bubbles: true })); }
     if (done || !f.isConnected) close(); else sync?.();
   }
+  const top = () => field.getBoundingClientRect().top;
+  let at = 0; // where the box was when the popup opened
   function place() {
+    at = top();
     const box = field.closest(".chip") || field, r = box.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + "px";
     const below = r.bottom + 6, above = r.top - 6 - h;
@@ -131,10 +134,12 @@
     if (e.key === "F4" || (e.altKey && e.key === "ArrowDown") || e.key === " " || (e.key === "Enter" && t.type === "color")) { e.preventDefault(); e.stopPropagation(); if (field === t) close(); else open(t); }
     else if (e.key === "Enter" || e.key === "Tab") close();
   }, true);
+  // an empty title keeps the browser's own "Please fill out this field" note away
+  document.addEventListener("pointerover", (e) => { const t = mine(e.target); if (t && !t.hasAttribute("title")) t.title = ""; });
   document.addEventListener("input", (e) => { if (field && e.target === field && e.isTrusted) sync?.(true); });
   document.addEventListener("pointerdown", (e) => { if (field && !pop.contains(e.target) && !field.contains(e.target) && !field.closest("label")?.contains(e.target)) close(); }, true);
   document.addEventListener("focusin", (e) => { if (field && e.target !== field && !pop.contains(e.target)) close(); });
-  document.addEventListener("scroll", (e) => { if (field && !pop.contains(e.target) && e.target.contains(field)) close(); }, true);
+  document.addEventListener("scroll", (e) => { if (field && !pop.contains(e.target) && e.target.contains(field) && Math.abs(top() - at) > 4) close(); }, true); // only once the box has really moved away
   addEventListener("resize", close);
   // inside the popup: the field keeps the keyboard, and nothing behind it thinks it was clicked
   pop.addEventListener("mousedown", (e) => { if (!e.target.matches("input")) e.preventDefault(); });
