@@ -574,6 +574,8 @@
   $("#stats-mode", statsEl).onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b || b.dataset.m === statsMode()) return; st.statsMode = b.dataset.m; save(); renderStats(); };
   $("#stats-range", statsEl).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; st.range = +b.dataset.r; save(); renderStats(); };
 
+  const setDot = () => statsEl.style.setProperty("--dot", 1 / devicePixelRatio + "px"); // one screen pixel, for the streak squares
+  setDot(); addEventListener("resize", setDot);
   function renderStats() {
     const days = dayTotals();
     const today = new Date();

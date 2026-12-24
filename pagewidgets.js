@@ -319,7 +319,7 @@
     const today = addDays(new Date(), 0), mon = window.focusData.weekStart(), small = size === "s";
     let days = window.focusData.days();
     if (preview && !Object.values(days).some(Boolean)) days = Object.fromEntries([70, 110, 45, 95, 130, 60, 100, 80, 40, 120, 90, 50, 75, 105].map((m, i) => [ymd(addDays(today, -i)), m]));
-    const weeks = { s: 10, m: 24, l: 12 }[size];
+    const weeks = { s: 11, m: 26, l: 12 }[size];
     const [from, len, title] = {
       bars: [mon, 7, "This week"],
       line: small ? [addDays(today, -13), 14, "Last 14 days"] : [addDays(today, -29), 30, "Last 30 days"],
@@ -337,7 +337,7 @@
       if (small) s.append(node("strong", "", Math.floor((x.min / x.goal) * 100) + "%"));
       plot.append(cell(x, s, ...(size === "m" ? [letter(x.d)] : [])));
     }
-    if (style === "heat") { plot.style.setProperty("--n", weeks); for (const x of list) { const c = cell(x); c.dataset.l = x.later ? "x" : !x.min ? 0 : x.min < max * .25 ? 1 : x.min < max * .5 ? 2 : x.min < max * .75 ? 3 : 4; plot.append(c); } }
+    if (style === "heat") { plot.style.setProperty("--n", weeks); for (const x of list) { const c = cell(x); c.dataset.l = x.later ? "x" : !x.min ? 0 : x.min < max * .25 ? 1 : x.min < max * .5 ? 2 : x.min < max * .75 ? 3 : 4; plot.append(c); } heatSize.observe(plot); }
     if (style === "line") {
       const X = (i) => (i * 100) / (len - 1), Y = (m) => 100 - (m / max) * 100;
       let p = `M0 ${Y(list[0].min)}`;
@@ -349,6 +349,23 @@
     }
     return { list, plot, title };
   }
+  // Heatmap squares: whole screen pixels, as big as fits. Anything else gets rounded unevenly and the grid looks crooked.
+  function fitHeat(plot) {
+    const px = (plot.currentCSSZoom || zoom()) * devicePixelRatio, w = plot.clientWidth * px + .5, h = plot.clientHeight * px + .5, n = +plot.style.getPropertyValue("--n");
+    let best = [2, 1];
+    for (let c = Math.floor(h / 7); c > 2; c--) for (let gap = Math.max(1, Math.ceil(c * .2)); gap <= c * .4; gap++) {
+      if (n * c + (n - 1) * gap <= w && 7 * c + 6 * gap <= h && c + gap > best[0] + best[1]) best = [c, gap];
+    }
+    // the extra hair keeps the browser from rounding a whole pixel down
+    ["--cell", "--gap"].forEach((k, i) => plot.style.setProperty(k, (best[i] + .005) / px + "px"));
+    // and the first square starts on a whole pixel of the widget
+    plot.style.left = plot.style.top = "";
+    const a = plot.firstChild.getBoundingClientRect(), b = plot.closest(".pw, .pw-card").getBoundingClientRect();
+    for (const side of ["left", "top"]) { const at = (a[side] - b[side]) * devicePixelRatio; plot.style[side] = (Math.round(at) - at + .01) / px + "px"; }
+  }
+  const heatSize = new ResizeObserver((list) => { for (const x of list) if (x.target.isConnected) fitHeat(x.target); else heatSize.unobserve(x.target); });
+  addEventListener("resize", () => document.querySelectorAll(".pw-heat").forEach(fitHeat)); // the browser's own zoom changes the pixels, not the widget's size
+
   // point at a day: the title and the number above the graph switch to it
   function hoverDays(plot, list, box) {
     const title = $(".pw-h span", box), total = $(".pw-total", box), was = [title.textContent, total?.textContent];
@@ -516,7 +533,8 @@
     if (q) out.quote = q;
     return out;
   }
-  function put(id, p) { const el = els[id], k = zoomOf(id); el.style.left = p.x / k + "px"; el.style.top = p.y / k + "px"; el.style.translate = ""; el.classList.toggle("under", !!p.low || p.y - 40 * zoom() < $(".topbar").getBoundingClientRect().bottom); }
+  const whole = (v) => Math.round(v * devicePixelRatio) / devicePixelRatio; // on a whole screen pixel, so what's inside is drawn evenly
+  function put(id, p) { const el = els[id], k = zoomOf(id); el.style.left = whole(p.x) / k + "px"; el.style.top = whole(p.y) / k + "px"; el.style.translate = ""; el.classList.toggle("under", !!p.low || p.y - 40 * zoom() < $(".topbar").getBoundingClientRect().bottom); }
   // slide the widgets from where they were (rects by id) to where they are now
   function slide(before) {
     for (const id in before) {

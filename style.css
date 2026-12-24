@@ -1685,9 +1685,14 @@ body.light .sw-body.sum > div + div + div { border-left-color: rgba(0,0,0,.08) !
 /* streak grid: square cells sized to whatever space the widget has */
 .sw-streak .sw-body { display: flex; flex-direction: column; justify-content: center; overflow: hidden; container-type: size;
   --cs: min(calc((100cqw - 30px - 45px) / 16), calc((100cqh - 30px - 18px) / 7)); }
+/* on whole screen pixels (--dot is one, from stats.js), so every square and gap comes out the same */
+@supports (width: round(down, 9px, 2px)) {
+  .sw-streak .grid-wrap { --sq: calc(round(down, var(--cs), var(--dot, 1px)) + .003px); --sg: calc(round(3px, var(--dot, 1px)) + .003px); }
+  .sw-streak .wk, .sw-streak .grid { gap: var(--sg); }
+}
 .sw-streak .grid-wrap { flex: none; justify-content: center; }
-.sw-streak .wk { grid-template-rows: repeat(7, var(--cs)); }
-.sw-streak .grid { flex: none; grid-template-rows: repeat(7, var(--cs)); grid-auto-columns: var(--cs); }
+.sw-streak .wk { grid-template-rows: repeat(7, var(--sq, var(--cs))); }
+.sw-streak .grid { flex: none; grid-template-rows: repeat(7, var(--sq, var(--cs))); grid-auto-columns: var(--sq, var(--cs)); }
 .sw-streak .grid i { aspect-ratio: auto; }
 .sw .notes { max-height: none; overflow: visible; }
 .sw.goals .wg-list { margin-bottom: 12px; }
@@ -2170,10 +2175,8 @@ body.light .pw-tools > span { background: rgba(255,255,255,.97); color: #1c1c1f;
 .pw-rings strong { position: absolute; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pw-rings circle { fill: none; stroke-width: 2.4; stroke: color-mix(in srgb, var(--text) 16%, transparent); }
 .pw-rings circle.v { stroke: var(--accent); stroke-linecap: round; }
-.pw-heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, minmax(0, 1fr)); grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
-.pw-heat span { border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); }
-[data-size="l"] .pw-heat { flex: 0 0 auto; margin-top: auto; grid-template-rows: repeat(7, auto); gap: 4px; }
-[data-size="l"] .pw-heat span { aspect-ratio: 1; border-radius: 5px; }
+.pw-heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, var(--cell, 8px)); grid-auto-columns: var(--cell, 8px); gap: var(--gap, 2px); align-content: end; }
+.pw-heat span { border-radius: 27%; background: color-mix(in srgb, var(--text) 10%, transparent); }
 .pw-heat [data-l="1"] { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .pw-heat [data-l="2"] { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .pw-heat [data-l="3"] { background: color-mix(in srgb, var(--accent) 78%, transparent); }
