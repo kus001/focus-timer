@@ -7,20 +7,20 @@
   const STORE_KEY = "focus-timer:v1";
 
   // ---------- Presets ----------
-  // "Calm" presets: muted, low-glare palettes. "Vivid" are the original brighter ones.
+  // "Calm" presets are the ones offered. "Vivid" (the original brighter ones) and "Retired" (near twins of a Calm one) only show for whoever still uses them.
   const THEMES = {
     graphite: { group: "Calm", name: "Graphite", accent: "#e6e2da", text: "#f2f0ec", bg1: "#141414", bg2: "#2b2a28", font: "Geist" },
-    fjord:    { group: "Calm", name: "Fjord",    accent: "#8fbcc8", text: "#e4ebef", bg1: "#151c22", bg2: "#2c3b47", font: "Geist" },
+    fjord:    { group: "Calm", name: "Fjord",    accent: "#9bbbcd", text: "#e6e9ea", bg1: "#15191d", bg2: "#2e3841", font: "Geist" },
     moss:     { group: "Calm", name: "Moss",     accent: "#a9b78d", text: "#e8ebdf", bg1: "#141813", bg2: "#2d3627", font: "Geist" },
     clay:     { group: "Calm", name: "Clay",     accent: "#d6a679", text: "#f0e6da", bg1: "#1b1613", bg2: "#3d2c22", font: "Geist" },
     tide:     { group: "Calm", name: "Tide",     accent: "#86c1b6", text: "#e2efec", bg1: "#0e191b", bg2: "#1f3b3d", font: "Geist" },
     rosewood: { group: "Calm", name: "Rosewood", accent: "#dca3a6", text: "#f2e5e5", bg1: "#1a1415", bg2: "#3b2629", font: "Plus Jakarta Sans" },
     sakura:   { group: "Calm", name: "Sakura",   accent: "#ff8fab", text: "#fff2f5", bg1: "#2a1222", bg2: "#5c2a4a", font: "Plus Jakarta Sans" },
     ink:      { group: "Calm", name: "Ink",      accent: "#a8b9d9", text: "#dfe5ee", bg1: "#0f1217", bg2: "#1e2533", font: "JetBrains Mono" },
-    ember:    { group: "Calm", name: "Ember",    accent: "#e2a06a", text: "#f3ece4", bg1: "#151110", bg2: "#40291d", font: "Geist" },
-    dune:     { group: "Calm", name: "Dune",     accent: "#9a6a43", text: "#3a3027", bg1: "#efe6d8", bg2: "#ddcdb5", font: "Geist" },
-    paper:    { group: "Calm", name: "Paper",    accent: "#56708c", text: "#2a2c2f", bg1: "#f3f1ec", bg2: "#e2ded6", font: "Manrope" },
-    sage:     { group: "Calm", name: "Sage",     accent: "#5f7458", text: "#26301f", bg1: "#e8ece0", bg2: "#ccd5c0", font: "Manrope" },
+    ember:    { group: "Retired", name: "Ember",    accent: "#e2a06a", text: "#f3ece4", bg1: "#151110", bg2: "#40291d", font: "Geist" },
+    dune:     { group: "Calm", name: "Dune",     accent: "#a8622a", text: "#38291b", bg1: "#f5ead8", bg2: "#e8cfab", font: "Geist" },
+    paper:    { group: "Retired", name: "Paper",    accent: "#56708c", text: "#2a2c2f", bg1: "#f3f1ec", bg2: "#e2ded6", font: "Manrope" },
+    sage:     { group: "Retired", name: "Sage",     accent: "#5f7458", text: "#26301f", bg1: "#e8ece0", bg2: "#ccd5c0", font: "Manrope" },
     dusk:     { group: "Vivid", name: "Dusk",     accent: "#f4a261", text: "#ffffff", bg1: "#1d2b53", bg2: "#7e2553", font: "Geist" },
     forest:   { group: "Vivid", name: "Forest",   accent: "#a7c957", text: "#f2f7ee", bg1: "#0b2e1f", bg2: "#386641", font: "Geist" },
     ocean:    { group: "Vivid", name: "Ocean",    accent: "#7ad3ff", text: "#ffffff", bg1: "#03045e", bg2: "#0096c7", font: "Geist" },
@@ -35,14 +35,14 @@
   // version of light ones. Same hue family, softer contrast, never a straight inversion.
   const ALT = {
     graphite: { accent: "#3a3936", text: "#1e1d1b", bg1: "#f4f3f0", bg2: "#e2e0da" },
-    fjord:    { accent: "#3f6f7d", text: "#1b2a31", bg1: "#eef3f5", bg2: "#d6e2e8" },
+    fjord:    { accent: "#4a7084", text: "#222b30", bg1: "#f0f2f1", bg2: "#d9dfe1" },
     moss:     { accent: "#5b6b3e", text: "#23291b", bg1: "#f0f2ea", bg2: "#dbe1cf" },
     clay:     { accent: "#9a5f33", text: "#33261c", bg1: "#f7f1ea", bg2: "#e9dccd" },
     tide:     { accent: "#2f7468", text: "#16302c", bg1: "#edf5f3", bg2: "#d3e6e2" },
     rosewood: { accent: "#9b4f56", text: "#3a2326", bg1: "#f8eff0", bg2: "#ead7d9" },
     ink:      { accent: "#3e5683", text: "#1a2233", bg1: "#eff1f6", bg2: "#d9dfeb" },
     ember:    { accent: "#a65a24", text: "#33241a", bg1: "#f8f0e8", bg2: "#ecd8c6" },
-    dune:     { accent: "#d2a679", text: "#efe5d6", bg1: "#1a1612", bg2: "#3a2f24" },
+    dune:     { accent: "#e3a65c", text: "#f3e9d8", bg1: "#17110a", bg2: "#4a3318" },
     paper:    { accent: "#9fb5cc", text: "#e9e7e2", bg1: "#16171a", bg2: "#2a2c31" },
     sage:     { accent: "#a8bd9c", text: "#e4eadc", bg1: "#131711", bg2: "#2a3324" },
     dusk:     { accent: "#c8642a", text: "#2a2140", bg1: "#f6e9f0", bg2: "#e3e6f7" },
@@ -252,6 +252,8 @@
     save(); applyTheme(); renderPresets(); renderClock();
     if (state.bg.type === "live") applyBackground();
   }
+  // Fjord took in Paper and Dune took in Ember (v166): whoever has one of the two on gets its new colors
+  if (["fjord", "dune"].includes(state.theme.preset)) Object.assign(state.theme, variant(state.theme.preset, state.theme.mode || nativeMode(state.theme)));
   window.addEventListener("toggle-light", () => setMode2(nativeMode(state.theme) === "light" ? "dark" : "light"));
 
   const root = document.documentElement;
@@ -1900,6 +1902,94 @@
     renderControls();
   }
 
+  // Options few people touch wait behind a "More" at the end of their section
+  function bindRare() {
+    for (const sec of $$(".set-group:has(.rare)")) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "set-more"; b.innerHTML = `<span>More</span>${icon("chevron")}`;
+      const show = (on) => { sec.classList.toggle("more", on); b.setAttribute("aria-expanded", on); b.firstChild.textContent = on ? "Less" : "More"; };
+      b.onclick = () => show(!sec.classList.contains("more"));
+      show(false);
+      $$(".rare", sec).at(-1).after(b);
+      sec.showRare = () => show(true);
+    }
+  }
+
+  // Search over every option in the advanced settings; picking a result opens its tab and points it out.
+  // Other words people might use, by control id or section title
+  const FIND_WORDS = {
+    "Durations (minutes)": "length time session preset 25 50 90 pomodoro", "d-focus": "length time session minutes", "d-interval": "sessions rounds", "auto-start": "automatic", "note-ask": "notes",
+    "goal-h": "target", "goal-show": "streak", "chime": "mute alarm noise", "alert-sound": "alarm bell chime", "alert-vol": "loud quiet sound", "notify": "popup alert", "strict": "lock block focus", "strict-nudge": "distraction leave",
+    "Time style": "clock face look flip ring analog digital words", "clock-size": "bigger smaller time", "clock-font": "typeface numbers", "clock-weight": "bold thin", "clock-color": "custom time", "pb-color": "custom", "pb-h": "height thin thick", "pb-w": "length", "pb-dir": "fill drain countdown", "live-on": "time of day current", "live-tz": "country city", "live-24": "12 24 hour am pm",
+    "Presets": "theme colors dark light", "c-bg1": "background color", "c-bg2": "background color", "c-font": "typeface text", "shape-pick": "shape pill squircle ink rounded", "c-blur": "glass", "My themes": "saved save", "Share / import theme": "link copy friend",
+    "Live gradients": "moving background wallpaper animated", "live-speed": "speed animation", "bg-dim-range": "dark brightness", "yt-volume": "sound music", "YouTube background": "video link", "Your scenes": "saved videos", "Image background": "photo picture wallpaper link",
+    "q-show": "quote", "q-sets": "gita kobe", "q-every": "how often change", "Your own quotes": "add write custom", "logo-pick": "icon", "ui-task": "task", "ui-zen": "clean minimal focus", "ui-opacity": "transparent faint",
+    "Google Calendar": "events", "Sync devices": "phone chromebook computer share data", "GitHub profile": "heatmap readme", "Backup": "export import save file data", "Start fresh": "reset erase delete clear", "App": "install desktop",
+  };
+  function bindFind() {
+    const input = $("#set-find"), out = $("#set-results"), panel = $("#panel");
+    const shut = (el, top) => { for (; el && el !== top; el = el.parentElement) if (el.hidden) return true; return false; };
+    const words = (el) => [...el.childNodes].map((n) => (n.nodeType === 3 || n.matches?.("span:not(.stepper, .seg)") ? n.textContent : "")).join(" ").replace(/\s+/g, " ").trim();
+    let hits = [], at = 0;
+    const index = () => $$(".tab-body", panel).flatMap((body) => {
+      const tab = $(`.tab[data-tab="${body.dataset.body}"]`), name = tab.textContent.trim(), gone = (el) => getComputedStyle(el).display === "none";
+      if (gone(tab)) return []; // phones leave some out
+      return $$(".set-group", body).filter((g) => !shut(g, body) && !gone(g)).flatMap((g) => {
+        const title = $("h3", g).textContent, open = g.classList.contains("more");
+        g.classList.add("more"); // count the tucked ones in
+        const shown = $$(".row, .q-sets-row", g).filter((r) => !shut(r, g) && !gone(r));
+        g.classList.toggle("more", open);
+        const rows = shown.map((r) => {
+          const id = $$("input, select, [id]", r).map((x) => x.id).find((x) => FIND_WORDS[x]);
+          return { tab, el: r, name: words(r), where: title === name ? name : `${name} \u00b7 ${title.replace(" (minutes)", "")}`, also: FIND_WORDS[id] || "" };
+        });
+        const inside = $$(".preset, .live-tile, .style-opt, .row-btns .btn", g).map((x) => x.textContent).join(" ");
+        return [{ tab, el: g, name: title.replace(" (minutes)", ""), where: name, also: `${FIND_WORDS[title] || ""} ${inside}` }, ...rows];
+      });
+    }).concat([
+      { name: "Light or dark mode", where: "Press L", also: "night day theme bright", run: () => $("#mode-btn").click() },
+      { name: "Keyboard shortcuts", where: "Press ?", also: "keys hotkeys", run: () => { openPanel(false); $("#help-btn").click(); } },
+    ]);
+    const clear = () => { input.value = ""; hits = []; out.hidden = true; out.textContent = ""; panel.classList.remove("finding"); };
+    const mark = () => $$(".set-hit", out).forEach((b, i) => { b.classList.toggle("at", i === at); if (i === at) b.scrollIntoView({ block: "nearest" }); });
+    const go = (h) => {
+      clear();
+      if (h.run) return h.run();
+      h.tab.click();
+      if (h.el.closest(".rare")) h.el.closest(".set-group").showRare();
+      h.el.scrollIntoView({ block: h.el.offsetHeight > 300 ? "start" : "center" });
+      h.el.classList.remove("found"); void h.el.offsetWidth; h.el.classList.add("found");
+      h.el.addEventListener("animationend", () => h.el.classList.remove("found"), { once: true });
+      $("input, select, button, textarea", h.el)?.focus({ preventScroll: true });
+    };
+    const find = () => {
+      const q = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      if (!q.length) return clear();
+      const score = (h) => {
+        const name = h.name.toLowerCase(), all = `${name} ${h.where} ${h.also}`.toLowerCase().split(/[^a-z0-9]+/);
+        if (!q.every((w) => all.some((x) => x.startsWith(w)) || (w.length > 2 && name.includes(w)))) return 0;
+        return name.startsWith(q.join(" ")) ? 4 : q.every((w) => name.includes(w)) ? 3 : 1;
+      };
+      hits = index().map((h, i) => ({ ...h, i, s: score(h) })).filter((h) => h.s).sort((x, y) => y.s - x.s || x.i - y.i).slice(0, 10);
+      at = 0; out.textContent = ""; out.hidden = false; panel.classList.add("finding");
+      if (!hits.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = `Nothing called "${input.value.trim()}".`; out.append(p); return; }
+      hits.forEach((h, i) => {
+        const b = document.createElement("button"), n = document.createElement("span"), w = document.createElement("small");
+        b.type = "button"; b.className = "set-hit"; n.textContent = h.name; w.textContent = h.where;
+        b.append(n, w); b.onclick = () => go(h); b.onpointermove = () => { if (at !== i) { at = i; $$(".set-hit", out).forEach((x, k) => x.classList.toggle("at", k === i)); } };
+        out.append(b);
+      });
+      mark();
+    };
+    input.oninput = find;
+    input.onkeydown = (e) => {
+      if (e.key === "Escape" && input.value) { e.stopPropagation(); clear(); }
+      else if (e.key === "Enter" && hits[at]) { e.preventDefault(); go(hits[at]); }
+      else if (/^Arrow(Up|Down)$/.test(e.key) && hits.length) { e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length; mark(); }
+    };
+    return clear;
+  }
+
   function bindUI() {
     $("#start-btn").onclick = () => (isRunning() ? pause() : start());
     $("#reset-btn").onclick = reset;
@@ -1908,6 +1998,8 @@
     $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; switchMode(b.dataset.mode); }));
     bindPillDrag();
     bindTabGlass();
+    bindRare();
+    const clearFind = bindFind();
     bindLiveClock();
     bindLogoPicker();
     $("#settings-btn").onclick = () => openPanel();
@@ -1916,6 +2008,7 @@
     $("#sound-btn").onclick = () => { state.bg.muted = !state.bg.muted; save(); applyMute(); };
 
     $$(".tab").forEach((t) => (t.onclick = () => {
+      clearFind();
       $$(".tab").forEach((x) => x.classList.toggle("active", x === t));
       $$(".tab-body").forEach((b) => (b.hidden = b.dataset.body !== t.dataset.tab));
     }));
@@ -1955,9 +2048,10 @@
     addEventListener("resize", () => growing?.stop());
     const setPanelMode = (m) => {
       const simple = m === "simple", p = $("#panel");
+      clearFind();
       localStorage.setItem("focus-timer:settings-mode", m);
       // the glass grows or shrinks (growPanel); the title rides along with its left edge
-      const head = p.matches(".open") && innerWidth > 820 && p.classList.contains("simple") !== simple ? [...$(".panel-head", p).children] : [];
+      const head = p.matches(".open") && innerWidth > 820 && p.classList.contains("simple") !== simple ? [...$(".panel-head", p).children].filter((el) => !el.matches(".set-find")) : [];
       const was = head.map((el) => el.getBoundingClientRect()), from = growing ? growing.width() : p.offsetWidth;
       growing?.stop();
       head.forEach((el) => el.getAnimations().forEach((x) => x.id === "ride" && x.cancel()));

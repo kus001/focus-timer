@@ -15,7 +15,7 @@
   <meta name="apple-mobile-web-app-title" content="Focus" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="style.css?v=165" />
+  <link rel="stylesheet" href="style.css?v=166" />
 </head>
 <body>
   <!-- Background layers -->
@@ -130,6 +130,7 @@
     <div class="panel-clip"><div class="panel-in">
     <div class="panel-head">
       <h2>Settings</h2>
+      <label class="set-find"><span data-icon="search"></span><input type="search" id="set-find" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false" /></label>
       <div class="set-mode" role="group" aria-label="Settings detail">
         <button type="button" data-setmode="simple">Simple</button>
         <button type="button" data-setmode="advanced">Advanced</button>
@@ -190,6 +191,8 @@
       <button class="tab" data-tab="extras"><span data-icon="heat"></span>Extras</button>
     </div>
 
+    <div class="set-results" id="set-results" hidden></div>
+
     <div class="tab-body" data-body="timer"><div class="set-cols">
       <section class="set-group">
         <h3>Durations (minutes)</h3>
@@ -214,7 +217,7 @@
         <div class="row">Hours of focus a day <span class="stepper"><button data-goal="-0.5" title="Less" data-icon="minus"></button><input type="number" id="goal-h" min="0" max="16" step="0.5" /><button data-goal="0.5" title="More" data-icon="plus"></button></span></div>
         <label class="row adv">Show goal under the timer <input type="checkbox" id="goal-show" /></label>
       </section>
-      <section class="set-group">
+      <section class="set-group col2">
         <h3>Alerts</h3>
         <label class="row">Sound when a session ends <input type="checkbox" id="chime" /></label>
         <label class="row adv">Sound
@@ -226,11 +229,11 @@
           </select>
         </label>
         <label class="row adv">Alert volume <input type="range" id="alert-vol" min="0" max="100" /></label>
-        <label class="row adv">Heads-up 1 minute before the end <input type="checkbox" id="alert-warn" /></label>
-        <label class="row adv">Countdown in the tab title <input type="checkbox" id="alert-title" /></label>
         <label class="row adv">Desktop notification <input type="checkbox" id="notify" /></label>
         <p class="hint" id="notify-msg" hidden></p>
         <div class="row-btns adv"><button class="btn" id="alert-test">Test alert</button></div>
+        <label class="row adv rare">Heads-up 1 minute before the end <input type="checkbox" id="alert-warn" /></label>
+        <label class="row adv rare">Countdown in the tab title <input type="checkbox" id="alert-title" /></label>
       </section>
       <section class="set-group">
         <h3>Strict mode</h3>
@@ -261,7 +264,11 @@
             <option value="IBM Plex Mono">IBM Plex Mono</option>
           </select>
         </label>
-        <label class="row adv">Weight
+        <label class="row adv">Color
+          <select id="clock-color"><option value="">Text color</option><option value="accent">Theme accent</option><option value="custom">Custom</option></select>
+        </label>
+        <label class="row adv">Custom color <input type="color" id="clock-color-custom" /></label>
+        <label class="row adv rare">Weight
           <select id="clock-weight">
             <option value="">Style default</option>
             <option value="300">Light</option>
@@ -270,13 +277,9 @@
             <option value="800">Heavy</option>
           </select>
         </label>
-        <label class="row adv">Color
-          <select id="clock-color"><option value="">Text color</option><option value="accent">Theme accent</option><option value="custom">Custom</option></select>
-        </label>
-        <label class="row adv">Custom color <input type="color" id="clock-color-custom" /></label>
-        <label class="row adv">Letter spacing <input type="range" id="clock-spacing" min="-8" max="20" /></label>
+        <label class="row adv rare">Letter spacing <input type="range" id="clock-spacing" min="-8" max="20" /></label>
       </section>
-      <section class="set-group">
+      <section class="set-group col2">
         <h3>Progress bar</h3>
         <label class="row">Show progress bar <input type="checkbox" id="clock-progress" /></label>
         <div id="pb-options" class="adv">
@@ -293,8 +296,6 @@
               <option value="bottom">Bottom edge of screen</option>
             </select>
           </label>
-          <label class="row">Thickness <input type="range" id="pb-h" min="1" max="24" /></label>
-          <label class="row">Width <input type="range" id="pb-w" min="20" max="100" /></label>
           <label class="row">Color
             <select id="pb-color">
               <option value="accent">Theme accent</option>
@@ -303,8 +304,10 @@
             </select>
           </label>
           <label class="row">Custom color <input type="color" id="pb-custom" /></label>
-          <label class="row">Track visibility <input type="range" id="pb-track" min="0" max="60" /></label>
-          <label class="row">Direction
+          <label class="row rare">Thickness <input type="range" id="pb-h" min="1" max="24" /></label>
+          <label class="row rare">Width <input type="range" id="pb-w" min="20" max="100" /></label>
+          <label class="row rare">Track visibility <input type="range" id="pb-track" min="0" max="60" /></label>
+          <label class="row rare">Direction
             <select id="pb-dir">
               <option value="fill">Fills up</option>
               <option value="drain">Drains down</option>
@@ -428,15 +431,15 @@
           </select>
         </label>
         <label class="row adv">Size <input type="range" id="q-size" min="11" max="32" /></label>
-        <label class="row adv">Max width <input type="range" id="q-width" min="160" max="600" step="10" /></label>
-        <label class="row adv">Opacity <input type="range" id="q-opacity" min="20" max="100" /></label>
-        <label class="row adv">Align
+        <label class="row adv rare">Max width <input type="range" id="q-width" min="160" max="600" step="10" /></label>
+        <label class="row adv rare">Opacity <input type="range" id="q-opacity" min="20" max="100" /></label>
+        <label class="row adv rare">Align
           <select id="q-align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
         </label>
-        <label class="row adv">Show author <input type="checkbox" id="q-author" /></label>
-        <label class="row adv">Use built-in quotes <input type="checkbox" id="q-builtin" /></label>
+        <label class="row adv rare">Show author <input type="checkbox" id="q-author" /></label>
+        <label class="row adv rare">Use built-in quotes <input type="checkbox" id="q-builtin" /></label>
       </section>
-      <section class="set-group adv">
+      <section class="set-group col2 adv">
         <h3>Your own quotes</h3>
         <textarea id="q-custom" class="text" rows="5" placeholder="Done is better than perfect. - Sheryl Sandberg"></textarea>
         <div class="row-btns">
@@ -451,10 +454,10 @@
         <h3>Interface</h3>
         <label class="row">Show logo <input type="checkbox" id="ui-brand" /></label>
         <div class="row">Logo shape <div class="logo-pick" id="logo-pick" role="group" aria-label="Logo shape"></div></div>
-        <label class="row adv">Show "focusing on" box <input type="checkbox" id="ui-task" /></label>
-        <label class="row adv">Show session dots <input type="checkbox" id="ui-dots" /></label>
         <label class="row adv">Hide extras while timer runs <input type="checkbox" id="ui-zen" /></label>
-        <label class="row adv">Buttons opacity <input type="range" id="ui-opacity" min="30" max="100" /></label>
+        <label class="row adv rare">Show "focusing on" box <input type="checkbox" id="ui-task" /></label>
+        <label class="row adv rare">Show session dots <input type="checkbox" id="ui-dots" /></label>
+        <label class="row adv rare">Buttons opacity <input type="range" id="ui-opacity" min="30" max="100" /></label>
       </section>
       <section class="set-group">
         <h3>Google Calendar</h3>
@@ -524,17 +527,17 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=165"></script>
-  <script src="store.js?v=165"></script>
-  <script src="app.js?v=165"></script>
-  <script src="widgets.js?v=165"></script>
-  <script src="extras.js?v=165"></script>
-  <script src="stats.js?v=165"></script>
-  <script src="pagewidgets.js?v=165"></script>
-  <script src="gcal.js?v=165"></script>
-  <script src="ghsync.js?v=165"></script>
-  <script src="sync.js?v=165"></script>
-  <script src="weather.js?v=165"></script>
-  <script src="welcome.js?v=165"></script>
+  <script src="icons.js?v=166"></script>
+  <script src="store.js?v=166"></script>
+  <script src="app.js?v=166"></script>
+  <script src="widgets.js?v=166"></script>
+  <script src="extras.js?v=166"></script>
+  <script src="stats.js?v=166"></script>
+  <script src="pagewidgets.js?v=166"></script>
+  <script src="gcal.js?v=166"></script>
+  <script src="ghsync.js?v=166"></script>
+  <script src="sync.js?v=166"></script>
+  <script src="weather.js?v=166"></script>
+  <script src="welcome.js?v=166"></script>
 </body>
 </html>

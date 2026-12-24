@@ -141,7 +141,7 @@
   function hideTip() { tip.hidden = true; }
   document.addEventListener("pointerover", (e) => {
     const t = e.target.closest?.("[data-tip]");
-    if (!t) return hideTip();
+    if (!t || (e.pointerType === "touch" && t.matches(".day"))) return hideTip(); // a tap on a calendar day already lists it below
     tip.innerHTML = t.dataset.tip;
     tip.hidden = false;
     const r = t.getBoundingClientRect();

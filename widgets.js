@@ -10,6 +10,7 @@
   const todayStr = () => ymd(new Date());
   const dayAfter = (d = new Date()) => ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)); // not +24h: clock changes make days 23 or 25 hours long
   const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   const EMPTY = {
@@ -198,15 +199,18 @@
     cb.type = "checkbox"; cb.checked = item.done; cb.title = "Mark done";
     cb.onchange = () => { item.done = cb.checked; save(); renderAll(); };
 
-    const txt = document.createElement("input");
-    txt.type = "text"; txt.className = "todo-text"; txt.value = item.text; txt.maxLength = 140;
+    // the name wraps instead of being cut off: a hidden copy of the text (.todo-name::after) sizes the field
+    const name = document.createElement("span"), txt = document.createElement("textarea");
+    name.className = "todo-name"; name.dataset.v = item.text; name.append(txt);
+    txt.className = "todo-text"; txt.rows = 1; txt.value = item.text; txt.maxLength = 140; txt.spellcheck = false; txt.setAttribute("aria-label", "To-do");
+    txt.oninput = () => { if (/[\r\n]/.test(txt.value)) txt.value = txt.value.replace(/[\r\n]+/g, " "); name.dataset.v = txt.value; };
     txt.onchange = () => {
       const pr = subjects.parse(txt.value.trim()), v = pr.text || pr.subject;
       if (pr.subject) item.subject = pr.subject;
       if (!v) return dropTodos([item]);
       item.text = v; save(); renderAll();
     };
-    txt.onkeydown = (e) => { if (e.key === "Escape") txt.value = item.text; if (e.key === "Enter" || e.key === "Escape") txt.blur(); };
+    txt.onkeydown = (e) => { if (e.key === "Escape") { txt.value = item.text; txt.oninput(); } if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); txt.blur(); } };
 
     const date = document.createElement("label");
     date.className = "chip" + (item.date && !item.done && item.date < t ? " late" : "") + (item.date ? "" : " empty");
@@ -236,10 +240,18 @@
     else { subj.classList.add("empty"); subj.innerHTML = icon("tag"); subj.title = "Add a subject"; }
     subj.onclick = () => openSubj(subj, item.subject || "", (v) => { item.subject = v; save(); renderAll(); });
 
-    li.append(cb, txt, subj, meta, date, focusBtn, del);
+    // what is set sits beside the name, or under it when there's no room; what isn't waits with the buttons
+    const body = document.createElement("div"), tags = document.createElement("span"), acts = document.createElement("span");
+    body.className = "todo-body"; tags.className = "todo-tags"; acts.className = "todo-acts";
+    (item.subject ? tags : acts).append(subj);
+    if (item.sessions) tags.append(meta);
+    (item.date ? tags : acts).append(date);
+    acts.append(focusBtn, del);
+    body.append(name); if (tags.childElementCount) body.append(tags);
+    li.append(cb, body, acts);
 
     // Drag to reorder
-    li.addEventListener("dragstart", (e) => { if (e.target.matches("input")) return e.preventDefault(); li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
+    li.addEventListener("dragstart", (e) => { if (e.target.matches("input, textarea")) return e.preventDefault(); li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
     li.addEventListener("dragend", () => {
       li.classList.remove("dragging");
       // tasks hidden by the filter keep their places; the ones shown are reordered around them
@@ -319,7 +331,15 @@
         if (mins) dots.insertAdjacentHTML("beforeend", "<b class='focus'></b>");
         b.appendChild(dots);
       }
-      b.title = [...due.map((x) => x.name), tasks.length ? `${tasks.length} task${tasks.length > 1 ? "s" : ""}` : "", mins ? `${mins} min focused` : ""].filter(Boolean).join(" · ");
+      if (tasks.length || mins || due.length) {
+        // the dots in words, on hover and for screen readers
+        const done = tasks.filter((x) => x.done).length, n = tasks.length;
+        const todos = `${n} to-do${n > 1 ? "s" : ""}${done === n ? (n > 1 ? ", all done" : ", done") : done ? `, ${done} done` : ""}`;
+        const day = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+        const say = [...due.map((x) => [x.name, x.color]), n ? [todos, done === n ? "var(--done)" : "currentColor"] : null, mins ? [`${fmtMins(mins)} focus`, "#ff6b6b"] : null].filter(Boolean);
+        b.dataset.tip = `<b>${esc(day)}</b>` + say.map(([text, c]) => `<br><i class="sdot" style="--c:${esc(c)}"></i>${esc(text)}`).join("");
+        b.setAttribute("aria-label", `${day}: ${say.map((x) => x[0]).join(", ")}`);
+      }
       b.onclick = () => { w.selected = s; save(); renderCalendar(); };
       grid.appendChild(b);
     }
@@ -508,7 +528,6 @@
     const mine = w.todos.filter((x) => !x.done && x.date === tm);
     const pool = w.todos.filter((x) => !x.done && x.date !== tm)
       .sort((a, b) => (a.date && a.date <= t ? 0 : 1) - (b.date && b.date <= t ? 0 : 1));
-    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const chip = (x) => x.subject ? `<span class="subj" style="--c:${subjects.color(x.subject)}">${esc(x.subject)}</span>` : "";
     const row = (x, on) => `<li${x.id === planMoved ? ' class="moved"' : ""}><button type="button" class="pl-row${on ? " on" : ""}" data-id="${esc(x.id)}" title="${on ? "Take off tomorrow" : "Do this tomorrow"}">
         <i class="pl-check">${on ? icon("check") : icon("plus")}</i><span class="name">${esc(x.text)}</span>${chip(x)}${!on && x.date && x.date <= t ? `<span class="pl-carry">${x.date < t ? "Overdue" : "Today"}</span>` : ""}</button></li>`;
