@@ -2166,7 +2166,7 @@ body.light .pw-tools > span { background: rgba(255,255,255,.97); color: #1c1c1f;
 /* picked up: lifts off the page. Let go: settles back down while it glides to its spot */
 .pw { transition: scale .42s cubic-bezier(.3,.7,.2,1), box-shadow .42s ease, opacity .2s, filter .3s; }
 .pw.held, .pw.landing { z-index: 13; }
-/* the dock opens on top of everything and nothing moves: a tile it touches blurs as a whole, so no half of it sticks out sharp */
+/* the dock opens on top of everything and nothing moves (except on big screens, see scoot in pagewidgets.js): a tile it touches blurs as a whole, so no half of it sticks out sharp */
 .pw.dock-over:not(.held) { filter: blur(9px); opacity: .5; }
 @media (max-width: 600px) { body.dock-open .center { filter: blur(9px); opacity: .5; } } /* it fills a phone, and the clock showed between its cards */
 .pw.held { cursor: grabbing; scale: 1.045; transition: scale .24s cubic-bezier(.2,.8,.2,1), box-shadow .24s ease, opacity .15s; }

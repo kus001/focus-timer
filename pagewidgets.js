@@ -427,10 +427,18 @@
       if (big) size[big] = size[big] === "l" && KINDS[kindOf(big)].sizes.includes("m") ? "m" : "s"; else list.pop();
     }
     if (!best) return {};
+    best.x += scoot(best, r);
     return Object.fromEntries(best.list.map((id) => { const [c, row, w, h] = best.at[id]; return [id, { x: best.x + c * step * k, y: best.y + row * step * k, w: (w * step - G) * k, h: (h * step - G) * k, size: best.size[id], low: row > 0 && row + h === best.rows }]; }));
   }
   const middle = (tiles) => { const t = Object.values(tiles), l = Math.min(...t.map((p) => p.x)), u = Math.min(...t.map((p) => p.y)); return [(l + Math.max(...t.map((p) => p.x + p.w))) / 2, (u + Math.max(...t.map((p) => p.y + p.h))) / 2]; };
-  // The dock opens over the page and moves nothing. Tiles it touches blur until it closes
+  // On a big screen the block slides right to clear the open dock, if it fits between the dock and the timer. Its saved spot stays the same
+  const bigScreen = () => innerWidth >= 2000;
+  function scoot({ x, W }, { k, z }) {
+    if (!bigScreen() || !body.classList.contains("dock-open") || x >= z.r) return 0;
+    const d = $("#dock"), by = (d.offsetLeft + d.offsetWidth + 36) * k - x;
+    return by > 0 && x + by + W <= z.l - 28 * k ? by : 0;
+  }
+  // Everywhere else the dock opens over the page and moves nothing. Tiles it touches blur until it closes
   function underDock() {
     const d = $("#dock"), k = zoom(), open = body.classList.contains("dock-open");
     const cards = open ? [...d.children].map((c) => ({ l: d.offsetLeft * k, r: (d.offsetLeft + d.offsetWidth) * k, t: (d.offsetTop + c.offsetTop - d.scrollTop) * k, b: Math.min(innerHeight, (d.offsetTop + c.offsetTop - d.scrollTop + c.offsetHeight) * k) })) : [];
@@ -476,9 +484,10 @@
   // slide the widgets from where they were (rects by id) to where they are now
   function slide(before) {
     for (const id in before) {
+      for (const a of els[id].getAnimations()) if (a.id === "slide") a.cancel(); // still on its way from last time
       const k = zoomOf(id), was = before[id], now = els[id].getBoundingClientRect(), dx = (was.left - now.left) / k, dy = (was.top - now.top) / k, how = { duration: 420, easing: "cubic-bezier(.22,1,.36,1)" };
       if (!was.width || !now.width) continue;
-      if (Math.abs(dx) + Math.abs(dy) > 1) els[id].animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], how);
+      if (Math.abs(dx) + Math.abs(dy) > 1) els[id].animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], { ...how, id: "slide" });
       if (id !== "quote" && Math.abs(was.width - now.width) + Math.abs(was.height - now.height) > 12) { // another size: grow into it
         els[id].animate([{ width: was.width / k + "px", height: was.height / k + "px" }, {}], how);
         $(".pw-face", els[id]).animate([{ opacity: 0 }, { opacity: 0, offset: .2 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
@@ -818,7 +827,7 @@
   document.fonts?.ready.then(soon);
   addEventListener("live-clock", () => setTimeout(() => layout(true), 60));
   // its cards grow, shrink and fold up while it's open
-  addEventListener("dock-changed", underDock);
+  addEventListener("dock-changed", () => (bigScreen() ? layout(true) : underDock()));
   if (window.ResizeObserver) { const ro = new ResizeObserver(underDock); for (const c of $("#dock").children) ro.observe(c); }
   for (const ev of ["todos-changed", "focus-stats", "session-note", "durations-changed"]) addEventListener(ev, refresh);
   addEventListener("overlay-change", () => { if (!body.classList.contains("overlay-open")) refresh(); });
