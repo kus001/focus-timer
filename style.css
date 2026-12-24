@@ -1741,8 +1741,6 @@ body[data-shape="ink"] .modes .mode:hover { color: var(--text); }
 body[data-shape="ink"] .modes .mode.active, body[data-shape="ink"] .modes.jelly.landing .mode.active { background: none !important; box-shadow: none !important; color: var(--text); }
 body[data-shape="ink"] .modes .mode::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--accent);
   transform: scaleX(0); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
-/* one faint line under all three names: without it nothing shows where the menu starts and ends */
-@media (min-width: 601px) { body[data-shape="ink"] .modes::before { content: ""; position: absolute; left: 11px; right: 11px; bottom: 9px; height: 1px; background: color-mix(in srgb, var(--text) 20%, transparent); pointer-events: none; } }
 body[data-shape="ink"] .modes .mode.active::after { transform: none; }
 body[data-shape="ink"] .modes.jelly .mode.active::after { transform: scaleX(0); transition: none; }
 body[data-shape="ink"] .modes.jelly.landing .mode.active::after { transform: none; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
