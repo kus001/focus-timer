@@ -2329,6 +2329,13 @@
   // first visit: start on a slow live gradient (Midnight bloom) instead of plain grey; saved setups are never touched
   if (FRESH) setLive("bloom");
   if (NEWCOMER) window.newcomer = { themes: LIVE, setTheme: setLive };
+  // iPhone home-screen app: some iOS versions keep a black strip behind their clock and don't let the page under it.
+  // Then the background fades into that strip instead of being cut off (see .ios-strip).
+  if (navigator.standalone) {
+    const probe = document.body.appendChild(Object.assign(document.createElement("i"), { style: "position:fixed;top:0;width:0;height:var(--sa-t);visibility:hidden" }));
+    const check = () => document.body.classList.toggle("ios-strip", innerHeight > innerWidth && screen.height - innerHeight > 15 && probe.offsetHeight < 1);
+    addEventListener("resize", check); check();
+  }
   // ---------- Installable app ----------
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

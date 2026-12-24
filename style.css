@@ -2473,3 +2473,5 @@ body.light .ex-add .ex-date, body.light .dv-form input { color-scheme: light; }
 @media (display-mode: standalone) and (pointer: coarse) {
   body.light::before { content: ""; position: fixed; z-index: 70; top: 0; left: 0; right: 0; height: var(--sa-t); background: linear-gradient(rgba(20,22,26,.5), rgba(20,22,26,.28) 60%, transparent); pointer-events: none; }
 }
+/* iOS kept its black strip at the top (app.js): the background fades out of it, so there's no hard edge */
+body.ios-strip:not(.light) .bg::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 150px; background: linear-gradient(#000, rgba(0,0,0,.82) 18%, rgba(0,0,0,.5) 45%, rgba(0,0,0,.18) 74%, transparent); }
