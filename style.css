@@ -724,7 +724,7 @@ body.light .my-theme.active .preset { border-color: var(--text); }
 
 /* Phones */
 @media (max-width: 600px) {
-  .topbar { padding: calc(10px + env(safe-area-inset-top)) 12px 10px; gap: 8px; }
+  .topbar { padding: calc(10px + var(--sa-t)) 12px 10px; gap: 8px; }
   .top-actions { gap: 6px; }
   .top-left { gap: 8px; }
   .icon-btn { width: 38px; height: 38px; border-radius: 10px; }
@@ -738,17 +738,17 @@ body.light .my-theme.active .preset { border-color: var(--text); }
   .quote { font-size: min(calc(var(--q-size) * var(--ui)), 5.4vw); }
   /* inputs at 16px so iPhone Safari doesn't zoom in when you tap them */
   input[type=text], input[type=url], input[type=number], input[type=date], select, textarea, .todo-text { font-size: 16px !important; }
-  .dock { left: 8px; right: 8px; width: auto; top: calc(62px + env(safe-area-inset-top)); bottom: 8px; }
-  .panel { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; border: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .dock { left: 8px; right: 8px; width: auto; top: calc(62px + var(--sa-t)); bottom: 8px; }
+  .panel { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; border: 0; padding-bottom: var(--sa-b); }
   .overlay { padding: 0; place-items: end stretch; }
-  .sheet { width: 100% !important; max-height: 92vh; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .sheet { width: 100% !important; max-height: 92vh; border-radius: 16px 16px 0 0; padding-bottom: var(--sa-b); }
   .sheet-body { padding: 0 14px 18px; }
   .tile b { font-size: 19px; }
   .bars { height: 120px; }
   .bars.daily.r7 { gap: 6px; }
   .bars.hours .col span { font-size: 10px; }
   .tasks li { grid-template-columns: minmax(70px, 38%) 1fr auto; gap: 8px; }
-  .toast { bottom: calc(80px + env(safe-area-inset-bottom)); max-width: calc(100vw - 32px); text-align: center; white-space: normal; }
+  .toast { bottom: calc(80px + var(--sa-b)); max-width: calc(100vw - 32px); text-align: center; white-space: normal; }
 }
 
 /* Very narrow phones */
@@ -2249,7 +2249,7 @@ html:has(body.pw-stacked) { overflow-y: auto; }
 body.pw-stacked { height: auto; overflow: visible; }
 body.pw-stacked .app { height: auto; min-height: 100vh; min-height: 100dvh; }
 body.pw-stacked .center { flex: 1 0 auto; padding-bottom: 28px; }
-body.pw-stacked .pw-stack { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 16px; margin: 0 auto; padding: 0 14px calc(32px + env(safe-area-inset-bottom)); }
+body.pw-stacked .pw-stack { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 16px; margin: 0 auto; padding: 0 14px calc(32px + var(--sa-b)); }
 body.pw-stacked.pw-tray-open .pw-stack { padding-bottom: 270px; }
 body.pw-stacked .pw { position: relative; cursor: default; touch-action: auto; }
 body.pw-stacked .pw[data-w="quote"] { flex-basis: 100%; order: -1; display: flex; justify-content: center; margin-bottom: 8px; }
@@ -2449,3 +2449,27 @@ body.light .ex-add .ex-date, body.light .dv-form input { color-scheme: light; }
 .found { border-radius: 8px; animation: found 1.6s ease-out; }
 @keyframes found { 0%, 45% { background: color-mix(in srgb, var(--accent) 24%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 24%, transparent); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 .simple-page #theme-presets { grid-template-columns: repeat(3, 1fr); }
+
+/* ---- Installed on an iPhone: the page fills the whole screen, so everything keeps clear of the notch and the home bar.
+   env() is 0 everywhere else, so nothing moves in a browser or on a computer. ---- */
+:root { --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px); }
+@media (max-width: 600px) {
+  .panel { padding-top: var(--sa-t); }
+  .dock { bottom: calc(8px + var(--sa-b)); }
+  .note-card { bottom: calc(132px + var(--sa-b)); }
+  .sheet, #stats .sheet { max-height: min(92dvh, calc(100dvh - var(--sa-t) - 10px)); }
+  .welcome { padding: calc(16px + var(--sa-t)) 16px calc(16px + var(--sa-b)); }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+  .topbar { padding: calc(8px + var(--sa-t)) max(24px, var(--sa-r) + 8px) 6px max(24px, var(--sa-l) + 8px); }
+  .center { padding-left: calc(16px + var(--sa-l)); padding-right: calc(16px + var(--sa-r)); }
+  .dock { left: max(24px, var(--sa-l) + 8px); bottom: calc(12px + var(--sa-b)); }
+  .panel { right: calc(12px + var(--sa-r)); bottom: calc(12px + var(--sa-b)); }
+  .overlay { padding-left: calc(20px + var(--sa-l)); padding-right: calc(20px + var(--sa-r)); }
+  .dock:not(.open) { transform: translateX(calc(-100% - 24px - var(--sa-l))); }
+  .panel:not(.open) { transform: translateX(calc(110% + var(--sa-r))); }
+}
+/* iPhone's own clock and battery are always white up there: a soft shade keeps them readable in light mode */
+@media (display-mode: standalone) and (pointer: coarse) {
+  body.light::before { content: ""; position: fixed; z-index: 70; top: 0; left: 0; right: 0; height: var(--sa-t); background: linear-gradient(rgba(20,22,26,.5), rgba(20,22,26,.28) 60%, transparent); pointer-events: none; }
+}
