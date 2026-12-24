@@ -122,7 +122,7 @@
         box.classList.add("pw-two");
         if (exam && days >= 0) {
           const right = node("div", "pw-col");
-          header(right, `#${exam.subject}`);
+          header(right, exam.subject);
           right.append(node("div", "pw-big", exam.today >= 1 ? fmtMins(exam.today) : exam.done >= exam.target ? "All done" : days ? "Done" : "Good luck"),
             node("div", "pw-sub", exam.today >= 1 ? (exam.doneToday >= 1 ? "left today" : "to study today") : exam.done < exam.target && days ? "for today" : ""), bar(exam.pct, exam.color));
           const foot = node("div", "pw-foot"); foot.append(node("small", "", `${fmtMins(exam.done)} of ${fmtMins(exam.target)}`)); right.append(foot);
@@ -304,7 +304,7 @@
       if (+hours.value > 0) {
         const x = window.exams.save({ id: exam?.id, name: data.name, subject: exam && (same || exam.subject !== window.exams.guess(exam.name)) ? exam.subject : "", date: data.date, hours: +hours.value });
         data.exam = x.id; data.name = x.name;
-        if (!exam) window.toast?.(`Time on #${x.subject} counts toward it`);
+        if (!exam) window.toast?.(`Time on ${x.subject} counts toward it`);
       } else if (exam) { data.exam = ""; window.exams.remove(exam.id); }
       save(); render(id); renderTray();
     };

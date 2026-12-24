@@ -226,7 +226,7 @@
     const status = mins >= target ? "done" : mins - expected >= 30 ? "ahead" : mins - expected >= -20 ? "track" : "behind";
     return { mins, target, pct: Math.min(100, (mins / target) * 100), pace: frac * 100, expected, left, daysLeft, perDay: left / daysLeft, status, key: ymd(mon) + "|" + g.id };
   }
-  const goalName = (g) => (g.subject ? "#" + g.subject : "All focus");
+  const goalName = (g) => (g.subject || "All focus");
   const goalColor = (g) => (g.subject ? window.subjects.color(g.subject) : "var(--accent)");
   // a little note when a goal is reached this week
   window.addEventListener("session-logged", () => setTimeout(() => {
@@ -290,7 +290,7 @@
   window.exams = { list: todaysExams, get: (id) => examPlans().find((x) => x.id === id), save: saveExam, remove: removeExam, study: studyFor, guess: guessSubject };
   function examRows() {
     return todaysExams().map((x) => `<li class="wg ex" data-id="${esc(x.id)}" style="--c:${x.color}">
-        <div class="wg-top"><span class="wg-name" title="Counts time on #${esc(x.subject)}"><i class="sdot"></i>${esc(x.name)}</span><span class="wg-chip">${inDays(x.days)}</span>
+        <div class="wg-top"><span class="wg-name" title="Counts time on ${esc(x.subject)}"><i class="sdot"></i>${esc(x.name)}</span><span class="wg-chip">${inDays(x.days)}</span>
           <span class="wg-val"><b>${fmtMins(x.done)}</b> of ${fmtMins(x.target)}</span>
           <button class="wg-del ex-edit" type="button" title="Change" aria-label="Change ${esc(x.name)}">${icon("edit")}</button></div>
         <div class="wg-bar"><i style="width:${x.pct}%"></i></div>
@@ -328,7 +328,7 @@
     if (!choices.includes(wgPick)) wgPick = choices[0];
     const chip = (v) => v === "__new"
       ? `<button type="button" class="wg-chip-pick new${wgPick === v ? " on" : ""}" data-v="__new" aria-pressed="${wgPick === v}">${icon("plus")}New subject</button>`
-      : `<button type="button" class="wg-chip-pick${wgPick === v ? " on" : ""}" data-v="${esc(v)}" aria-pressed="${wgPick === v}" style="--c:${v ? window.subjects.color(v) : "var(--accent)"}"><i class="sdot"></i>${v ? "#" + esc(v) : "All focus"}</button>`;
+      : `<button type="button" class="wg-chip-pick${wgPick === v ? " on" : ""}" data-v="${esc(v)}" aria-pressed="${wgPick === v}" style="--c:${v ? window.subjects.color(v) : "var(--accent)"}"><i class="sdot"></i>${v ? esc(v) : "All focus"}</button>`;
     const rows = st.weekGoals.map((g) => {
       const p = goalProgress(g, now);
       const chip = p.status === "done" ? `<span class="wg-chip done">${icon("check")}Done</span>`
@@ -425,7 +425,7 @@
     let y = 1080;
     g.globalAlpha = .55; g.font = font(500, 28); g.fillText("Top subjects", 80, y); g.fillText("Top task", 600, y); g.globalAlpha = 1;
     if (d.subjects.length) d.subjects.forEach(([name, m], i) => { const yy = y + 56 + i * 52; g.fillStyle = window.subjects.color(name); g.beginPath(); g.arc(92, yy - 12, 10, 0, Math.PI * 2); g.fill(); g.fillStyle = text; g.font = font(600, 34); g.fillText(name, 118, yy); g.globalAlpha = .6; g.font = font(500, 30); g.fillText(fmtMins(m), 118 + g.measureText(name).width + 70, yy); g.globalAlpha = 1; });
-    else { g.globalAlpha = .45; g.font = font(500, 30); g.fillText("Add #subjects to tasks", 80, y + 56); g.globalAlpha = 1; }
+    else { g.globalAlpha = .45; g.font = font(500, 30); g.fillText("Add subjects to tasks", 80, y + 56); g.globalAlpha = 1; }
     g.font = font(600, 34);
     if (d.topTask) { let t = d.topTask[0]; while (g.measureText(t).width > 400 && t.length > 4) t = t.slice(0, -2); if (t !== d.topTask[0]) t += "…"; g.fillText(t, 600, y + 56); g.globalAlpha = .6; g.font = font(500, 30); g.fillText(fmtMins(d.topTask[1]), 600, y + 104); g.globalAlpha = 1; }
     else { g.globalAlpha = .45; g.font = font(500, 30); g.fillText("Name your tasks", 600, y + 56); g.globalAlpha = 1; }
@@ -670,7 +670,7 @@
     const subjHtml = subs.length ? subs.slice(0, 8).map((x) => `<li><span class="t-name"><i class="sdot" style="--c:${window.subjects.color(x.name)}"></i>${esc(x.name)}</span>
         <span class="t-bar"><i style="width:${Math.max(2, (x.m / sMax) * 100)}%;background:${window.subjects.color(x.name)}"></i></span>
         <span class="t-val">${fmtMins(x.m)} <small>${x.n}×</small></span></li>`).join("")
-      : `<li class="none">Add a subject to a task by typing #name, like "Essay #english". Time per subject shows up here.</li>`;
+      : `<li class="none">Give a to-do a subject with the tag button next to it. Time per subject shows up here.</li>`;
     // notes
     const notes = inRange.filter((s) => s.note).sort((a, b) => b.t - a.t).slice(0, 12);
     const notesHtml = notes.length ? notes.map((s) => { const sj = SUBJ(s); return `<li><div class="n-meta">${esc(fmtDate(s.t, { weekday: "short", month: "short", day: "numeric" }))} · ${esc(fmtDate(s.t, { hour: "numeric", minute: "2-digit" }))} · ${fmtMins(s.min)}${sj ? ` · <span class="sdot-t" style="--c:${window.subjects.color(sj)}">${esc(sj)}</span>` : ""}</div><div class="n-text">${esc(s.note)}</div><div class="n-task">${esc(taskName(s, names))}</div></li>`; }).join("")
@@ -771,7 +771,7 @@
       const top = ((x.start - from) / 36e5 - h0) * HOUR, hgt = Math.max(20, (x.end - x.start) / 36e5 * HOUR - 2);
       const sj = SUBJ(x.e);
       return `<button class="dv-block${hgt < 40 ? " short" : ""}${dvSel === x.e.t ? " sel" : ""}" data-i="${i}" style="--c:${colorOf(sj)};top:${top}px;height:${hgt}px;left:calc(${x.lane} * 100% / ${nl});width:calc(100% / ${nl} - 4px)">
-        <b>${dvEsc(taskName(x.e, names))}${x.e.lap ? " <i>lap</i>" : ""}</b><small>${clockAt(x.start)} – ${clockAt(x.end)}${sj ? " · #" + dvEsc(sj) : ""}</small></button>`;
+        <b>${dvEsc(taskName(x.e, names))}${x.e.lap ? " <i>lap</i>" : ""}</b><small>${clockAt(x.start)} – ${clockAt(x.end)}${sj ? " · " + dvEsc(sj) : ""}</small></button>`;
     }).join("");
     const now = isToday ? `<div class="dv-now" style="top:${((Date.now() - from) / 36e5 - h0) * HOUR}px"></div>` : "";
     const todos = (window.todoStore?.todos || []).filter((t) => t.date === dvDay);
@@ -867,7 +867,7 @@
       dvAdd.text = what.value; dvAdd.end = end.value;
       const s = readSession(what.value), t = end.value && endAt(), sj = s?.subject;
       form.style.setProperty("--c", sj ? window.subjects.color(sj) : "var(--accent)");
-      $(".dv-reads", form).textContent = s && t ? [fmtMins(s.min), sj && `#${sj}`, `${clockAt(t - s.min * 60000)} \u2013 ${clockAt(t)}`].filter(Boolean).join(" \u00b7 ") : "";
+      $(".dv-reads", form).textContent = s && t ? [fmtMins(s.min), sj, `${clockAt(t - s.min * 60000)} \u2013 ${clockAt(t)}`].filter(Boolean).join(" \u00b7 ") : "";
       $(".primary", form).disabled = !s || !t;
     };
     show(); form.oninput = show;

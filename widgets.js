@@ -88,7 +88,7 @@
 
   function addTodo(text, date = "", subject = "") {
     const parsed = subjects.parse(text.trim());
-    text = parsed.text || (parsed.subject ? "#" + parsed.subject : "");
+    text = parsed.text || parsed.subject;
     if (!text) return;
     w.todos.push({ id: uid(), text, done: false, date, subject: parsed.subject || subject || "" });
     save(); renderAll();
@@ -201,7 +201,7 @@
     const txt = document.createElement("input");
     txt.type = "text"; txt.className = "todo-text"; txt.value = item.text; txt.maxLength = 140;
     txt.onchange = () => {
-      const pr = subjects.parse(txt.value.trim()), v = pr.text || (pr.subject ? "#" + pr.subject : "");
+      const pr = subjects.parse(txt.value.trim()), v = pr.text || pr.subject;
       if (pr.subject) item.subject = pr.subject;
       if (!v) return dropTodos([item]);
       item.text = v; save(); renderAll();

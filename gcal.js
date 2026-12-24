@@ -25,7 +25,7 @@
   const haveToken = () => token && Date.now() < tokenExp - 30000;
 
   // ---------- queue sessions ----------
-  const titleOf = (entry, text) => (clean(text) || (entry.subject ? "#" + entry.subject : "Focus session")) + (entry.lap ? " (lap)" : "");
+  const titleOf = (entry, text) => (clean(text) || (entry.subject ? entry.subject : "Focus session")) + (entry.lap ? " (lap)" : "");
   const clean = (t) => (window.subjects ? window.subjects.parse(t || "").text : t || "").trim();
   window.addEventListener("session-logged", (e) => {
     if (!cfg.on) return;
