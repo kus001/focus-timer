@@ -344,13 +344,13 @@
         <div class="wg-bar"><i style="width:${p.pct}%"></i>${p.status !== "done" ? `<b class="wg-pace" style="left:${p.pace}%" title="Where you'd be at an even pace"></b>` : ""}</div>
         <div class="wg-sub">${sub}</div></li>`;
     }).join("");
-    const exams = examRows();
+    const exams = examRows(), open = wgOpen || !!exForm; // a form gets the card to itself
     return `<section class="card sw goals" id="week-goals" data-w="goals">
-      <h3>Weekly goals <small>${range} · ${dl} day${dl === 1 ? "" : "s"} left</small></h3>
+      <h3><span title="This week: ${range}, ${dl} day${dl === 1 ? "" : "s"} left">Goals and exams</span><span class="wg-opens"><button type="button" class="wg-open" aria-expanded="${wgOpen}">${icon("plus")}Add goal</button><button type="button" class="wg-open ex-open" aria-expanded="${!!exForm}">${icon("plus")}Add exam</button></span></h3>
       <div class="sw-body">
-      ${st.weekGoals.length && !exForm ? `<ul class="wg-list">${rows}</ul>` : ""}
-      ${exams && !exForm ? `<h4 class="wg-h4">Exams</h4><ul class="wg-list">${exams}</ul>` : ""}
-      ${wgOpen || exForm ? "" : `<div class="wg-opens"><button type="button" class="wg-open">${icon("plus")}${st.weekGoals.length ? "Add goal" : "Set a weekly goal"}</button><button type="button" class="wg-open ex-open">${icon("plus")}Add exam</button></div>`}
+      ${open || exams || st.weekGoals.length ? "" : `<p class="wg-none">Set weekly hours for a subject, or add an exam and see how much to study each day.</p>`}
+      ${st.weekGoals.length && !open ? `<ul class="wg-list">${rows}</ul>` : ""}
+      ${exams && !open ? `<h4 class="wg-h4">Exams</h4><ul class="wg-list">${exams}</ul>` : ""}
       ${exForm ? examForm() : ""}
       <form class="wg-add" autocomplete="off"${wgOpen ? "" : " hidden"}>
         <div class="wg-chips" role="group" aria-label="Goal for">${choices.map(chip).join("")}</div>
@@ -529,8 +529,8 @@
       const inp = $(".wg-h", statsEl); wgHours = Math.min(100, Math.max(0.5, Math.round((+inp.value + +step.dataset.d) * 2) / 2)); inp.value = wgHours;
       return;
     }
-    if (e.target.closest(".ex-open")) return openExam();
-    if (e.target.closest(".wg-open")) { wgOpen = true; renderGoals(); return; }
+    if (e.target.closest(".ex-open")) { if (!exForm) return openExam(); exForm = null; return renderGoals(); }
+    if (e.target.closest(".wg-open")) { wgOpen = !wgOpen; exForm = null; renderGoals(); return; }
     const del = e.target.closest(".wg:not(.ex) .wg-del"); if (!del) return;
     const id = del.closest(".wg").dataset.id;
     st.weekGoals = st.weekGoals.filter((g) => g.id !== id); save(); renderGoals();
@@ -552,7 +552,7 @@
     const hours = Math.round(+$(".wg-h", f).value * 2) / 2;
     if (sel === "__new" && !subject) { $(".wg-new", f).focus(); return; }
     if (!(hours > 0)) { $(".wg-h", f).focus(); return; }
-    if (st.weekGoals.some((g) => (g.subject || "").toLowerCase() === subject.toLowerCase())) { window.toast?.("You already have a goal for that. Change its hours instead."); return; }
+    if (st.weekGoals.some((g) => (g.subject || "").toLowerCase() === subject.toLowerCase())) { window.toast?.("You already have a goal for that. Change its hours instead."); wgPick = ""; wgOpen = false; renderGoals(); return; }
     st.weekGoals.push({ id: Date.now().toString(36), subject, hours: Math.min(100, hours) });
     wgPick = ""; wgOpen = false; save(); renderGoals();
   });

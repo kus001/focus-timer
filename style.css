@@ -2335,7 +2335,12 @@ body:not(.live-clock) #clock .time { cursor: pointer; }
 .weather { position: fixed; inset: 0; z-index: 6; width: 100%; height: 100%; pointer-events: none; }
 
 /* ---- Exams: same rows as weekly goals, plus today's part ---- */
-.wg-opens { display: flex; flex-wrap: wrap; gap: 8px; }
+.wg-opens { display: flex; gap: 6px; margin: -5px 0; }
+.wg-opens .wg-open { height: 26px; margin: 0; padding: 0 9px; font-size: 12px; font-weight: 500; white-space: nowrap; border: 0; background: color-mix(in srgb, currentColor 8%, transparent); }
+.wg-opens .wg-open:hover, .wg-opens .wg-open[aria-expanded="true"] { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
+.sw.goals > h3 { align-items: center; }
+.wg-none { margin: 0; font-size: 13px; line-height: 1.5; opacity: .55; }
+.goals .wg-add { border-top: 0; padding-top: 2px; }
 .wg-h4 { margin: 14px 0 8px; font-size: 12px; font-weight: 500; opacity: .5; }
 .wg-h4:first-child { margin-top: 0; }
 .wg-del .ic { width: 13px; height: 13px; }
