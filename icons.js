@@ -12,6 +12,7 @@
     chevron: '<path d="M9 6l6 6-6 6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     library: '<path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 14.5v5.2"/><circle cx="17.5" cy="19.5" r="2.2"/><path d="M15 14.5l5-1.5"/>',
+    dropper: '<path d="M13 6.5l4.5 4.5M11.5 8L16 12.5"/><path d="M14.5 9.5l3-3a2.1 2.1 0 0 0-3-3l-3 3" transform="translate(2.2 .6)"/><path d="M12.7 9.2L5 17v3h3l7.8-7.8"/>',
     search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
     logout: '<path d="M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4M6 12h9"/>',
     sun: '<circle cx="12" cy="12" r="3.8"/><path d="M12 3v1.8M12 19.2V21M3 12h1.8M19.2 12H21M5.6 5.6l1.3 1.3M17.1 17.1l1.3 1.3M5.6 18.4l1.3-1.3M17.1 6.9l1.3-1.3"/>',
