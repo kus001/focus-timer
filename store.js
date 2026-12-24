@@ -13,7 +13,7 @@
     if (isObj(def)) {
       if (!isObj(val)) return def;
       const out = { ...def };
-      for (const k of Object.keys(val)) out[k] = k in def ? like(def[k], val[k]) : val[k];
+      for (const k of Object.keys(val)) if (k !== "__proto__") out[k] = k in def ? like(def[k], val[k]) : val[k];
       return out;
     }
     if (Array.isArray(def)) return Array.isArray(val) ? val : def;

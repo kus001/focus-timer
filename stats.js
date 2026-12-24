@@ -17,8 +17,8 @@
 
   function load() {
     const d = store.like({ log: [], abandoned: 0, range: 7, goal: 2, goalShow: true, goalHit: "", weekGoals: [], exams: [], dayGoals: {}, weekGoalHit: {} }, store.read(KEY) || {});
-    d.log = d.log.filter((e) => store.isObj(e) && e.t > 0 && e.t < 8e15 && e.min >= 0).map((e) => { e.t = +e.t; e.min = +e.min; for (const k of ["task", "subject", "note"]) if (k in e && typeof e[k] !== "string") e[k] = String(e[k] ?? ""); return e; });
-    d.weekGoals = d.weekGoals.filter((g) => store.isObj(g) && g.hours > 0).map((g) => ({ ...g, id: String(g.id), subject: String(g.subject || "") }));
+    d.log = d.log.filter((e) => store.isObj(e) && e.t > 0 && e.t < 8e15 && e.min >= 0).map((e) => { e.t = +e.t; e.min = +e.min; if ("leaves" in e) e.leaves = +e.leaves || 0; for (const k of ["task", "subject", "note"]) if (k in e && typeof e[k] !== "string") e[k] = String(e[k] ?? ""); return e; });
+    d.weekGoals = d.weekGoals.filter((g) => store.isObj(g) && g.hours > 0).map((g) => ({ ...g, id: String(g.id), subject: String(g.subject || ""), hours: +g.hours }));
     d.exams = d.exams.filter((x) => store.isObj(x) && x.id && store.isDay(x.date) && x.hours > 0).map((x) => ({ id: String(x.id), name: String(x.name || "Exam"), subject: String(x.subject || ""), date: x.date, hours: +x.hours, from: store.isDay(x.from) ? x.from : ymd(new Date()) }));
     return d;
   }
@@ -337,7 +337,7 @@
         : `<span class="wg-chip behind">${fmtMins(p.expected - p.mins)} behind</span>`;
       const sub = p.status === "done" ? (p.mins > p.target ? `${fmtMins(p.mins - p.target)} over your goal` : "Goal reached")
         : `${fmtMins(p.left)} to go · about ${fmtMins(Math.ceil(p.perDay / 5) * 5)} a day for ${p.daysLeft} day${p.daysLeft === 1 ? "" : "s"}`;
-      return `<li class="wg ${p.status}" data-id="${g.id}" style="--c:${goalColor(g)}">
+      return `<li class="wg ${p.status}" data-id="${esc(g.id)}" style="--c:${goalColor(g)}">
         <div class="wg-top"><span class="wg-name"><i class="sdot"></i>${esc(goalName(g))}</span>${chip}
           <span class="wg-val"><b>${fmtMins(p.mins)}</b> of <input class="wg-hours" type="number" min="0.5" max="100" step="0.5" value="${g.hours}" aria-label="Weekly hours for ${esc(goalName(g))}" /><span class="wg-h-unit">h</span></span>
           <button class="wg-del" type="button" title="Remove goal" aria-label="Remove goal">${icon("close")}</button></div>
@@ -795,7 +795,7 @@
         <dl><dt>Time</dt><dd>${clockAt(sel.start)} – ${clockAt(sel.end)}</dd>
         <dt>Focused</dt><dd>${fmtMins(e.min)}${e.lap ? " (lap)" : ""}</dd>
         ${sj ? `<dt>Subject</dt><dd><span class="subj" style="--c:${colorOf(sj)}">${dvEsc(sj)}</span></dd>` : ""}
-        ${e.leaves ? `<dt>Tab switches</dt><dd>${e.leaves}</dd>` : ""}
+        ${e.leaves ? `<dt>Tab switches</dt><dd>${+e.leaves || 0}</dd>` : ""}
         <dt>Note</dt><dd class="dv-note">${e.note ? dvEsc(e.note) : '<span class="dv-muted">No note</span>'}</dd></dl></div>`;
     } else if (dvGone) detail = `<div class="dv-detail dv-gone"><span>Deleted ${dvEsc(taskName(dvGone, names))}, ${fmtMins(dvGone.min)}</span><button class="btn dv-undo" type="button">Undo</button></div>`;
     $(".sheet-body", dayEl).innerHTML = `
@@ -1028,7 +1028,7 @@
     try {
       const j = JSON.parse(await f.text());
       if (j?.app !== "focus-timer" || typeof j.data !== "object") throw new Error("not ours");
-      const entries = Object.entries(j.data).filter(([k, v]) => k.startsWith(PREFIX) && typeof v === "string");
+      const entries = Object.entries(j.data).filter(([k, v]) => k.startsWith(PREFIX) && k !== PREFIX + "sync:v1" && typeof v === "string"); // a file never decides where this device syncs to
       if (!entries.length) throw new Error("empty");
       for (const [, v] of entries) if (v.startsWith("{") || v.startsWith("[")) JSON.parse(v);
       pending = entries;

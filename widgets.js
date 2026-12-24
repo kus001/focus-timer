@@ -510,7 +510,7 @@
       .sort((a, b) => (a.date && a.date <= t ? 0 : 1) - (b.date && b.date <= t ? 0 : 1));
     const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const chip = (x) => x.subject ? `<span class="subj" style="--c:${subjects.color(x.subject)}">${esc(x.subject)}</span>` : "";
-    const row = (x, on) => `<li${x.id === planMoved ? ' class="moved"' : ""}><button type="button" class="pl-row${on ? " on" : ""}" data-id="${x.id}" title="${on ? "Take off tomorrow" : "Do this tomorrow"}">
+    const row = (x, on) => `<li${x.id === planMoved ? ' class="moved"' : ""}><button type="button" class="pl-row${on ? " on" : ""}" data-id="${esc(x.id)}" title="${on ? "Take off tomorrow" : "Do this tomorrow"}">
         <i class="pl-check">${on ? icon("check") : icon("plus")}</i><span class="name">${esc(x.text)}</span>${chip(x)}${!on && x.date && x.date <= t ? `<span class="pl-carry">${x.date < t ? "Overdue" : "Today"}</span>` : ""}</button></li>`;
     $(".sheet-body", planEl).innerHTML = `
       <p class="pl-date">${d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>

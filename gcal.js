@@ -104,7 +104,7 @@
   const eventBody = (q) => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const lines = [];
-    if (q.subject) lines.push("Subject: #" + q.subject);
+    if (q.subject) lines.push("Subject: " + q.subject);
     lines.push(`Focused ${Math.round((q.end - q.start) / 60000)} min`);
     if (q.note) lines.push("", q.note);
     return { summary: q.title, description: lines.join("\n"), start: { dateTime: new Date(q.start).toISOString(), timeZone: tz }, end: { dateTime: new Date(q.end).toISOString(), timeZone: tz }, transparency: "transparent" };

@@ -24,7 +24,15 @@
 
   // shared with sync.js: one key for both
   function setToken(v) { if (v) localStorage.setItem(TOKEN_KEY, v); else localStorage.removeItem(TOKEN_KEY); window.dispatchEvent(new Event("github-key")); }
-  window.github = { api: gh, token, setToken };
+  // A key pasted here may only save gists. One that can also reach repositories is turned away, so a leaked key can never touch the code.
+  // Returns what's wrong with it, or "" once it's saved. Offline, or a key that doesn't list its powers: the first sync decides.
+  async function addToken(v) {
+    let powers = null;
+    try { powers = (await fetch(API + "/gists?per_page=1", { headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + v }, cache: "no-store" })).headers.get("x-oauth-scopes"); } catch { /* offline */ }
+    if ((powers || "").split(",").some((p) => p.trim() && p.trim() !== "gist")) return "That key can do more than save gists, so it wasn't kept. Delete it on GitHub and make one with only gist ticked.";
+    setToken(v); return "";
+  }
+  window.github = { api: gh, token, setToken, addToken };
   async function gh(path, opts = {}) {
     const r = await fetch(API + path, {
       ...opts,
@@ -113,7 +121,7 @@
   }
   if (on) {
     on.onchange = () => { cfg.on = on.checked; save(); lastMsg = ""; render(); if (cfg.on) sync(); };
-    tok.onchange = () => { const v = tok.value.trim(); tok.value = ""; if (v) { setToken(v); sync(); } render(); };
+    tok.onchange = () => { const v = tok.value.trim(); tok.value = ""; if (v) { status("Checking the key…"); addToken(v).then((no) => (no ? status(no, "err") : sync())); } };
     $("#gh-sync").onclick = () => { lastMsg = ""; sync(); };
     $("#gh-out").onclick = () => { if (!store.read("focus-timer:sync:v1")?.on) setToken(""); else cfg.on = false; // device sync still needs the key
       cfg.gistId = ""; cfg.lastSync = 0; save(); lastMsg = ""; render(); };

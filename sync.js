@@ -375,7 +375,7 @@
   }
   $("#sync-get").href = "https://github.com/settings/tokens/new?scopes=gist&description=" + encodeURIComponent("Focus timer " + device());
   on.onchange = () => { const cfg = load(); cfg.on = on.checked; cfg.raw = ""; save(cfg); message = bad = ""; render(); if (cfg.on) sync(); };
-  key.onchange = () => { const v = key.value.trim(); key.value = ""; if (v) gh.setToken(v); }; // the github-key event below starts the sync
+  key.onchange = () => { const v = key.value.trim(); key.value = ""; if (!v) return; message = "Checking the key…"; bad = ""; render(); gh.addToken(v).then((no) => { if (no) { message = no; bad = "yes"; render(); } }); }; // the github-key event below starts the sync
   $("#sync-now").onclick = () => { message = bad = ""; sync(); };
   addEventListener("github-key", () => { bad = message = ""; render(); if (load().on && gh.token()) sync(); });
   store.onOtherTab(KEY, render);

@@ -374,7 +374,7 @@
       if (p.clock.bar && typeof p.clock.bar === "object") state.clock.bar = sanitizeBar({ ...state.clock.bar, ...p.clock.bar });
     }
     if (p.bg) {
-      if (p.bg.type === "youtube" && /^[\w-]{11}$/.test(p.bg.id || "")) setYouTube(p.bg.id, p.bg.start || 0, null, false);
+      if (p.bg.type === "youtube" && /^[\w-]{11}$/.test(p.bg.id || "")) setYouTube(p.bg.id, Math.max(0, +p.bg.start || 0), null, false);
       else if (p.bg.type === "image" && /^https?:\/\//.test(p.bg.url || "")) setImage(p.bg.url, false);
       else if (p.bg.type === "gradient") { state.bg.type = "gradient"; }
       else if (p.bg.type === "live" && LIVE[p.bg.live]) { state.bg.type = "live"; state.bg.live = p.bg.live; }
