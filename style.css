@@ -1881,6 +1881,24 @@ body[data-shape="squircle"] .modes.refract.jelly:not(.ink-land, .fit-land) .mode
 body.light .mode-pill .edge { --e: 118,124,134; background: conic-gradient(from 20deg, rgba(var(--e),.3), rgba(var(--e),.58) 25%, rgba(var(--e),.36) 45%, rgba(var(--e),.68) 62%, rgba(var(--e),.58) 80%, rgba(var(--e),.3)); }
 .modes.jelly:not(.ink-land, .fit-land) .mode-pill .edge { opacity: 1; }
 
+/* Safari: the glass bends its own copy of the bar and the labels, and the real bar has a hole there (carryBar in app.js) */
+.warp, .warp .cut { position: absolute; inset: 0; }
+.warp .cut { clip-path: inset(0); } /* without this Safari stretches the filter over everything that sticks out of the glass */
+.page-color { flood-color: var(--bg1); }
+.glass-bar { display: none; position: absolute; inset: -1px; box-sizing: border-box; pointer-events: none; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, rgba(255,255,255,.06)); background: color-mix(in srgb, var(--accent) 24%, #0a0a0c);
+  box-shadow: inset 0 0 18px -6px color-mix(in srgb, var(--accent) 22%, transparent); }
+/* the bar's shadow, drawn whole so it also shows through the glass */
+body:not([data-shape="ink"]) .modes.carry.jelly:not(.ink-land, .fit-land)::before { content: ""; position: absolute; inset: 29px 15px 1px; border-radius: 9px; background: rgba(0,0,0,.6); filter: blur(17px); pointer-events: none; }
+body[data-shape="squircle"] .glass-bar { border-radius: 22px; }
+body:not([data-shape="ink"]) .modes.carry.jelly:not(.ink-land, .fit-land) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+body:not([data-shape="ink"]) .modes.carry.jelly:not(.ink-land, .fit-land) .glass-bar { display: block; }
+.warp .glass-bar { inset: 7px auto 7px calc(7px - var(--x, 0px)); width: var(--bar, 100%);
+  transform-origin: calc(var(--x, 0px) + var(--w, 0px) / 2 + 1px) 50%; transform: scale(calc(1 / var(--sx, 1)), calc(1 / var(--sy, 1))); }
+.modes.carry.jelly:not(.ink-land, .fit-land) .warp { filter: url(#glass); }
+body[data-shape="squircle"] .modes.carry.jelly:not(.ink-land, .fit-land) .warp { filter: url(#glass-sq); }
+@supports not (corner-shape: squircle) { body[data-shape="squircle"] .modes.jelly:not(.ink-land, .fit-land) .mode-pill { border-radius: 20px; } }
+
 /* ---- Settings layout: title and detail switch on one line, tabs with icons, clearly separated groups ---- */
 .panel-head { gap: 12px; padding: 14px 16px 8px 20px; }
 .panel-head .set-mode { margin: 0 0 0 auto; }

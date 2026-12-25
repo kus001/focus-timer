@@ -1243,6 +1243,7 @@
       sp.style.fontSize = getComputedStyle(b).fontSize;
     });
     $("#lens").style.paddingLeft = modeBtns()[0].offsetLeft + "px";
+    navEl().style.setProperty("--bar", navEl().offsetWidth + "px");
     $("#lens").style.gap = getComputedStyle(navEl()).columnGap; // same spacing as the real labels, so nothing shifts at the hand-off
   }
   // width of the lens at a given center: blends between the widths of the neighbouring modes
@@ -1267,6 +1268,7 @@
     // hide the real labels under the crystal; the magnified copy inside it takes their place
     const pad = document.body.dataset.shape === "ink" ? 18 : 8; // how far the glass reaches past the label
     const half = (w / 2 + pad) * sx - 1, L = center - half, R = center + half;
+    if (barCopy) cutBar(center, (w / 2 + pad) * sx, 32 * sy);
     modeBtns().forEach((btn) => {
       const l = L - btn.offsetLeft, r = R - btn.offsetLeft;
       btn.style.webkitMaskImage = btn.style.maskImage =
@@ -1274,6 +1276,20 @@
     });
   }
   const clearMasks = () => modeBtns().forEach((btn) => (btn.style.webkitMaskImage = btn.style.maskImage = ""));
+  // Safari can't bend what's behind an element, only the element itself. So there the glass carries its own
+  // copy of the bar and the labels to bend, and the real bar gets a hole where the glass is.
+  let barCopy = null;
+  function carryBar() {
+    const nav = navEl(), pill = pillEl(), warp = document.createElement("span"), cut = document.createElement("span");
+    barCopy = document.createElement("span"); barCopy.className = "glass-bar"; barCopy.setAttribute("aria-hidden", "true");
+    warp.className = "warp"; cut.className = "cut"; warp.append(cut); cut.append(barCopy.cloneNode(), $("#lens")); // cut keeps the filter to the glass
+    pill.insertBefore(warp, $(".bend", pill)); nav.prepend(barCopy);
+    nav.classList.add("carry");
+  }
+  function cutBar(cx, hw, hh) {
+    const r = Math.min(document.body.dataset.shape === "squircle" ? 20 : 33, hw, hh), x = cx - hw + 1, y = navEl().clientHeight / 2 - hh + 1; // +1: the bar's border
+    barCopy.style.clipPath = `path(evenodd, "M-60 -60H900V200H-60Z M${x + r} ${y}h${2 * (hw - r)}a${r} ${r} 0 0 1 ${r} ${r}v${2 * (hh - r)}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * (r - hw)}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * (r - hh)}a${r} ${r} 0 0 1 ${r} ${-r}z")`;
+  }
   function placePill() { /* nothing to place at rest: the solid highlight is the .active button */ }
 
   // Displacement map for a glass bubble: the middle is clear and gently magnified,
@@ -1284,6 +1300,7 @@
     const LENS = [["lens-refract", 48, 2], ["lens-refract-sq", 40, 4]];
     const GLASS = [["glass", 33, 2.3, .045], ["glass-sq", 28, 4, .045]];
     const MENU = [["glass-menu", 17, 3.4, 166, 50, 8.5, 12], ["glass-tab", 17, 3.4, 82, 58, 5, 8]];
+    if (!canRefract) LENS.length = 0;
     const maps = {}, jobs = [
       ...GLASS.map(([id, r, p]) => () => (maps[id] = glassMap(r, p))),
       ...LENS.map(([id, r, p]) => () => (maps[id] = refractionMap(r, p))),
@@ -1292,7 +1309,22 @@
     const next = () => { jobs.shift()(); if (jobs.length) later(next); else { addFilters(maps, LENS, GLASS, MENU); done(); } };
     next();
   }
+  // Chrome measures how far a filter bends by the element's width in both directions, Safari by its height going up and down
+  const tall = (w, h) => (canRefract ? 1 : w / h);
   function addFilters(maps, LENS, GLASS, MENU) {
+    // bends the see-through copy. The page color goes under it so red, green and blue split like they do in Chrome,
+    // then only the parts the copy covers are kept, so the real page still shows around them
+    const copyFilter = ([id, , , c0]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+      <feImage href="${maps[id]}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/><feFlood class="page-color" result="page"/>
+      ${[[0.36 - c0, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [0.36, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [0.36 + c0, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([k, m, c]) =>
+        `<feDisplacementMap in="SourceGraphic" in2="map" scale="${k * tall(116, 66)}" xChannelSelector="R" yChannelSelector="G" result="${c}0"/><feComposite in2="page" operator="over"/><feColorMatrix values="${m}  0 0 0 1 0" result="${c}"/>`).join("")}
+      <feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b" mode="screen" result="split"/>
+      <feMerge result="any"><feMergeNode in="r0"/><feMergeNode in="g0"/><feMergeNode in="b0"/></feMerge>
+      <feComposite in="split" in2="any" operator="in"/><feGaussianBlur stdDeviation="0.0045" result="bent"/>
+      <feColorMatrix in="map" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="rim"/>
+      <feComposite in="bent" in2="rim" operator="in" result="a"/><feComposite in="SourceGraphic" in2="rim" operator="out" result="b2"/>
+      <feComposite in="a" in2="b2" operator="arithmetic" k2="1" k3="1"/>
+    </filter>`;
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.setAttribute("aria-hidden", "true");
@@ -1305,18 +1337,18 @@
     // the glass while you drag: red, green and blue bend by slightly different amounts, so color only
     // shows where something actually crosses the rim
     // (kept to the rim by the map's blue channel, so the middle stays pixel-sharp)
-    GLASS.map(([id, , , c0]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+    GLASS.map(canRefract ? ([id, , , c0]) => `<filter id="${id}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
       <feImage href="${maps[id]}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
       ${[[0.36 - c0, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [0.36, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [0.36 + c0, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([k, m, c]) =>
         `<feDisplacementMap in="SourceGraphic" in2="map" scale="${k}" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix values="${m}  0 0 0 1 0" result="${c}"/>`).join("")}
       <feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b" mode="screen"/><feGaussianBlur stdDeviation="0.0045" result="bent"/>
       <feColorMatrix in="map" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="rim"/>
       <feComposite in="bent" in2="rim" operator="in"/><feBlend in2="SourceGraphic"/>
-    </filter>`).join("") +
+    </filter>` : copyFilter).join("") +
     // the settings menu: bends a white copy of the labels on a clear background (the panel is see-through,
     // so there's nothing solid behind it to bend). In light mode the last step turns white into ink.
-    MENU.map(([id, , , w]) => {
-      const map = maps[id], k = 34 / w;
+    MENU.map(([id, , , w, h]) => {
+      const map = maps[id], k = 34 / w * tall(w, h);
       return ["", "-light"].map((v) => `<filter id="${id}${v}" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
       <feImage href="${map}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
       ${[[.92, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0", "r"], [1, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0", "g"], [1.08, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", "b"]].map(([m, c, n]) =>
@@ -1354,10 +1386,10 @@
       const nx = sdf(x + .5, y) - sdf(x - .5, y), ny = sdf(x, y + .5) - sdf(x, y - .5), nl = Math.hypot(nx, ny) || 1;
       const side = (nx / nl) ** 6;   // 1 at the left and right ends, 0 along the top and bottom
       const fold = side * 12.5 * Math.pow(Math.max(0, 1 - dist / 13), 1.35)          // ends: letters stretch into the rim
-        + (1 - side) * 6 * Math.pow(Math.max(0, 1 - dist / 7), 1.4);                 // top and bottom: a slim fold
+        + (1 - side) * (canRefract ? 6 : 5.2) * Math.pow(Math.max(0, 1 - dist / 7), 1.4);                 // top and bottom: a slim fold
       const lip = (1 - side) * (dist < 20 ? 4 * Math.pow(Math.sin(Math.PI * dist / 20), 2) : 0); // the bar's edge, seen inside
       const m = (lip - fold) / 17;
-      const mx = (nx / nl) * m, my = (ny / nl) * m;
+      const mx = (nx / nl) * m / tall(w, h), my = (ny / nl) * m;
       out3(mx, my, 255 * Math.max(0, Math.min(1, (18 - dist) / 3)));
     });
     ctx.putImageData(img, 0, 0);
@@ -1376,7 +1408,7 @@
       if (dist >= deep + 1) return out3(0, 0, 0);
       const nx = sdf(x + .5, y) - sdf(x - .5, y), ny = sdf(x, y + .5) - sdf(x, y - .5), nl = Math.hypot(nx, ny) || 1;
       const m = -f * Math.pow(Math.max(0, 1 - dist / deep), 1.3) / 17;
-      out3((nx / nl) * m, (ny / nl) * m, 255 * Math.max(0, Math.min(1, (deep + 1 - dist) / 3)));
+      out3((nx / nl) * m / tall(w, h), (ny / nl) * m, 255 * Math.max(0, Math.min(1, (deep + 1 - dist) / 3)));
     });
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
@@ -1410,15 +1442,16 @@
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
   }
-  // only Chromium browsers draw SVG filters behind an element; Safari and Firefox keep the plain clear glass
+  // only Chromium browsers draw SVG filters behind an element; Safari (every iPhone browser) bends a copy instead (carryBar), Firefox keeps plain clear glass
   const canRefract = /Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
+  const canBend = canRefract || /AppleWebKit\//.test(navigator.userAgent);
 
   // The same glass for the settings menu: grab the highlighted section and slide it to another one.
   // Works down the side (wide panel) and across the top (small windows).
   function bindTabGlass() {
     const nav = $("#panel .tabs"), tabs = $$(".tab", nav);
     const g = document.createElement("span"); g.className = "tab-glass"; g.setAttribute("aria-hidden", "true");
-    g.innerHTML = `<span class="lens"><span class="warp"><span class="in"></span></span></span><span class="edge"></span>`;
+    g.innerHTML = `<span class="lens"><span class="warp"><span class="cut"><span class="in"></span></span></span></span><span class="edge"></span>`;
     nav.append(g); g.classList.toggle("refract", canRefract);
     const lens = $(".in", g);
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, PAD = 5;
@@ -1496,7 +1529,9 @@
 
   function bindPillDrag() {
     const nav = navEl();
-    if (canRefract) { (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => buildRefraction(() => nav.classList.add("refract")), { timeout: 2500 }); }
+    if (canBend) (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => buildRefraction(() => {
+      if (canRefract) nav.classList.add("refract"); else { carryBar(); $(".tab-glass")?.classList.add("refract"); }
+    }), { timeout: 2500 });
     $("#lens").innerHTML = modeBtns().map((b) => `<span>${b.textContent}</span>`).join("");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // spring state (all in px inside the bar)
