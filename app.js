@@ -1553,13 +1553,29 @@
       if (settled) return land();
       sp.raf = requestAnimationFrame(step);
     }
+    // The newly picked name turns bold, which slides all the names over a little: aim the shrinking glass at where
+    // the line really is, and stay with it while the names settle
+    function centerOnLine() {
+      const act = $(".mode.active", nav), pill = pillEl();
+      const z = pill.getBoundingClientRect().width / (parseFloat(pill.style.getPropertyValue("--w")) + 36) || 1; // CSS zoom on big and small screens (the glass is 36px wider than the name)
+      const spot = () => { const n = nav.getBoundingClientRect(), r = act.getBoundingClientRect(); return [(r.left - n.left) / z, r.width / z]; };
+      const [x0, w] = spot();
+      pill.style.setProperty("--land-x", x0 - nav.clientLeft - parseFloat(pill.style.getPropertyValue("--x")) + "px");
+      pill.style.setProperty("--land-w", w + "px");
+      const follow = () => {
+        if (!nav.classList.contains("ink-land")) { pill.style.translate = ""; return; }
+        pill.style.translate = spot()[0] - x0 + "px";
+        requestAnimationFrame(follow);
+      };
+      requestAnimationFrame(follow);
+    }
     function land() {
       cancelAnimationFrame(sp.raf); sp.active = false;
       renderLens(sp.target, widthAt(sp.target), 1, 1);
       // Ink: the glass shrinks to a small capsule over the underline, then fades out. Squircle: it drops into the slot and fills with the highlight.
       const cls = document.body.dataset.shape === "ink" ? "ink-land" : "fit-land";
       // short and calm, so it also plays with reduced motion on
-      if (cls === "ink-land") clearMasks();
+      if (cls === "ink-land") { clearMasks(); centerOnLine(); }
       nav.classList.add(cls);
       setTimeout(() => { if (sp.active) return; nav.classList.remove("jelly", cls); clearMasks(); }, cls === "ink-land" ? 560 : 480);
     }

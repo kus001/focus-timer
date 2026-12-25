@@ -1764,12 +1764,12 @@ body[data-shape="ink"] .controls { gap: 22px; }
 /* ---- Letting go of the glass, per button shape ---- */
 /* Ink: the bubble shrinks into a small glass capsule sitting on the underline, then melts away */
 body[data-shape="ink"] .modes.jelly.ink-land .mode-pill {
-  top: calc(100% - 15px) !important; bottom: 6px !important; left: 3px !important; width: calc(var(--w, 0px) - 6px) !important; border-radius: 999px !important;
+  top: calc(100% - 15px) !important; bottom: 5px !important; /* the line's middle is 10px up */ left: calc(var(--land-x, 0px) + 3px) !important; width: calc(var(--land-w, var(--w, 0px)) - 6px) !important; border-radius: 999px !important;
   opacity: 0 !important;
   transition: top .3s cubic-bezier(.3,1.25,.5,1), bottom .3s cubic-bezier(.3,1.25,.5,1), left .3s cubic-bezier(.3,1.25,.5,1), width .3s cubic-bezier(.3,1.25,.5,1),
               border-radius .3s, opacity .22s ease .32s !important; }
 body[data-shape="ink"] .modes.jelly.ink-land .mode-pill .lens { opacity: 0 !important; transition: opacity .1s; }
-body[data-shape="ink"] .modes.jelly.ink-land .mode.active { color: var(--text); transition: color .25s; }
+body[data-shape="ink"] .modes.jelly.ink-land .mode.active { color: var(--text); z-index: 3; /* the line grows on top of the glass, so its edge doesn't catch a copy of it */ transition: color .25s, z-index 0s .2s; }
 body[data-shape="ink"] .modes.jelly.ink-land .mode.active::after { transform: none; transition: transform .32s cubic-bezier(.2,.8,.2,1) .26s; }
 
 /* Pill and Squircle: the glass shrinks to the highlight's exact outline, the color grows inside it from the middle,
