@@ -23,7 +23,18 @@
     return d;
   }
   let st = load();
-  const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+  let saves = 0;
+  const save = () => { saves++; localStorage.setItem(KEY, JSON.stringify(st)); };
+  // minutes logged on one to-do on one day; the sums are only redone after the log changes
+  let sums = null, sumsOf = "";
+  window.todoMins = (id, day) => {
+    const now = `${saves}:${st.log.length}`;
+    if (!sums || sumsOf !== now || sums.log !== st.log) {
+      sumsOf = now; sums = new Map(); sums.log = st.log;
+      for (const e of st.log) if (e.todo) { const k = e.todo + " " + ymd(new Date(e.t)); sums.set(k, (sums.get(k) || 0) + e.min); }
+    }
+    return sums.get(`${id} ${day}`) || 0;
+  };
 
   // Every finished focus session: end time, minutes, task, linked to-do
   function logFocus(e, lap) {

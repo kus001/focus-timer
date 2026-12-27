@@ -162,10 +162,13 @@
     const m = v.match(new RegExp(`^${TIME}$`, "i")), c = v.match(/^(\d+):(\d\d)$/), n = /^\d+(\.\d+)?$/.test(v) ? +v : 0;
     return Math.min(EST_MAX, m ? timeOf(m) : c ? +c[1] * 60 + +c[2] : Math.round(n < 10 ? n * 60 : n));
   }
-  // time done on a to-do out of its time, the session going on now included
+  // Time done out of the time set, for one day only: today, or the day it was finished.
+  // One left over from an earlier date keeps that day's minutes until it's worked on again.
   function timeLeft(t) {
     if (!t.est) return null;
-    const live = window.liveFocus?.(), done = Math.round((t.mins || 0) + (live?.todo === t.id ? live.min : 0));
+    const on = (day) => window.todoMins?.(t.id, day) || 0, live = window.liveFocus?.(), today = todayStr();
+    const now = on(today) + (live?.todo === t.id ? live.min : 0);
+    const done = Math.round(t.done && t.doneOn ? on(t.doneOn) : now || !t.date || t.date >= today ? now : on(t.date));
     return { text: done ? `${fmtMins(done)} / ${fmtMins(t.est)}` : fmtMins(t.est), pct: Math.min(100, (done / t.est) * 100), met: done >= t.est };
   }
   function paintTime(el, t) {
@@ -176,13 +179,16 @@
   // while the timer runs, only the few characters that changed are written, once a minute
   let liveWas = "";
   function followLive() {
-    const l = window.liveFocus?.(), now = l ? l.todo + l.min : "";
+    const l = window.liveFocus?.(), now = todayStr() + (l ? l.todo + l.min : "");
     if (now === liveWas) return;
     liveWas = now;
     for (const el of $$("[data-est]")) { const t = w.todos.find((x) => x.id === el.dataset.est); if (t) paintTime(el, t); }
     renderLink();
   }
   setInterval(followLive, 2000);
+  // the session log (stats.js) loads after this file and can change from another device
+  addEventListener("focus-stats", () => { liveWas = null; followLive(); });
+  addEventListener("DOMContentLoaded", followLive);
   function openTime(anchor, item) {
     openPop(anchor, (menu) => {
       menu.innerHTML = `<div class="task-menu-head">How long?</div><div class="est-opts"></div>`;
@@ -347,7 +353,7 @@
 
     const time = document.createElement("button");
     time.type = "button";
-    if (item.est) { time.className = "chip time"; time.dataset.est = item.id; paintTime(time, item); time.title = `${item.sessions ? `${item.sessions} focus session${item.sessions > 1 ? "s" : ""}. ` : ""}Click to change the time`; }
+    if (item.est) { time.className = "chip time"; time.dataset.est = item.id; paintTime(time, item); time.title = "Counts one day at a time. Click to change"; }
     else { time.className = "subj empty"; time.innerHTML = icon("clock"); time.title = "Add a time"; time.setAttribute("aria-label", "Add a time"); }
     time.onclick = () => openTime(time, item);
 
