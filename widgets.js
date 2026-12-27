@@ -272,6 +272,9 @@
     const open = w.todos.filter((x) => !x.done).length;
     $("#todo-count").textContent = w.todos.length ? `${open} left` : "";
     $$(".todo-filters [data-f]").forEach((b) => b.classList.toggle("active", b.dataset.f === w.filter));
+    const late = lateTodos().length, lateEl = $("#todo-late");
+    lateEl.hidden = !late || w.filter === "done";
+    $("span", lateEl).textContent = `${late} from ${late === 1 ? "an earlier day" : "earlier days"}`;
     list.innerHTML = "";
     if (!items.length) {
       list.innerHTML = `<li class="empty">${w.todos.length ? "Nothing here." : "No tasks yet. Add one above."}</li>`;
@@ -281,14 +284,28 @@
     for (const item of items) list.appendChild(todoRow(item, t));
   }
 
+  // Unfinished ones from earlier days: one tap brings them all into today, with a few seconds to take it back
+  const lateTodos = () => w.todos.filter((x) => !x.done && x.date && x.date < todayStr());
+  $("#todo-late button").onclick = () => {
+    const t = todayStr(), was = lateTodos().map((x) => [x.id, x.date]);
+    if (!was.length) return;
+    const all = () => was.map(([id, date]) => [w.todos.find((x) => x.id === id), date]).filter(([x]) => x);
+    for (const [x] of all()) x.date = t;
+    save(); renderAll();
+    window.toast?.(`Moved ${was.length === 1 ? `"${shortName(all()[0][0])}"` : `${was.length} to-dos`} to today`, { label: "Undo", run() {
+      for (const [x, date] of all()) if (x.date === t) x.date = date; // unless it was changed since
+      save(); renderAll();
+    } });
+  };
+
+  const shortName = (x) => (x.text.length > 32 ? x.text.slice(0, 31).trim() + "\u2026" : x.text);
   // Remove to-dos, with a few seconds to take it back. They return to their old places, even if the list has changed since.
   function dropTodos(items) {
     if (!items.length) return;
     const before = w.todos.map((x) => x.id), ids = new Set(items.map((x) => x.id));
     w.todos = w.todos.filter((x) => !ids.has(x.id));
     save(); renderAll();
-    const name = items[0].text.length > 32 ? items[0].text.slice(0, 31).trim() + "\u2026" : items[0].text;
-    window.toast?.(items.length === 1 ? `Deleted "${name}"` : `Deleted ${items.length} to-dos`, { label: "Undo", run() {
+    window.toast?.(items.length === 1 ? `Deleted "${shortName(items[0])}"` : `Deleted ${items.length} to-dos`, { label: "Undo", run() {
       for (const x of items) {
         if (w.todos.some((y) => y.id === x.id)) continue;
         let i = -1; // right after the closest one above it that is still there

@@ -300,6 +300,11 @@ body.zen .topbar:hover { opacity: 1; }
 .todo-filters button.active { background: rgba(255,255,255,.18); opacity: 1; }
 .todo-filters .clear { margin-left: auto; background: none; }
 .todo-filters .clear:hover { opacity: 1; text-decoration: underline; }
+.todo-late { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 6px; font-size: 12.5px; }
+.todo-late span { opacity: .6; }
+.todo-late button { border: 0; border-radius: 6px; padding: 4px 9px; margin-right: -4px; background: color-mix(in srgb, var(--text) 9%, transparent); color: inherit; font: inherit; font-size: 12px; white-space: nowrap; }
+.todo-late button:hover { background: color-mix(in srgb, var(--text) 16%, transparent); }
+@media (hover: none) { .todo-late button { padding: 9px 13px; } }
 
 .todo-list, .day-tasks { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
 /* the to-do list shrinks to the room that's left, so only it scrolls; in .flow (fitDock) only the dock does */
