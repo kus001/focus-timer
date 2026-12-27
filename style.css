@@ -1423,6 +1423,12 @@ body.lite .bg-gradient { animation: none; }
 /* Background motion runs from app.js at a lower update rate (same paths and curves), see BLOB_KF */
 body.js-motion .bg-gradient, body.js-motion .live-swirl, body.js-motion .live-swirl i { animation: none !important; }
 body.js-motion .bg-gradient, body.js-motion .live-swirl { will-change: transform; }
+
+/* A side menu is sliding (menuGlide in app.js). Blending the grain over the whole screen on every frame was most of the work, and
+   it only changes the picture by 1 to 3 shades out of 255. The dock's glass keeps its color, and its blur comes back once it has
+   landed: gradients are soft already, so only photos and videos need the blur on the way. */
+body.gliding .bg-grain { visibility: hidden; }
+body.glide-soft .dock .widget { -webkit-backdrop-filter: saturate(165%); backdrop-filter: saturate(165%); }
 .bg-live .live-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* ---- Weekly goals (stats) ---- */

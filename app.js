@@ -723,7 +723,7 @@
   function zoomFrame() {
     motion.zoomTimer = 0;
     const g = $("#bg-gradient"), body = document.body;
-    if (!body.classList.contains("live-bg") && !body.classList.contains("lite") && !body.classList.contains("overlay-open") && !document.hidden) {
+    if (!body.classList.contains("live-bg") && !body.classList.contains("lite") && !body.classList.contains("overlay-open") && !body.classList.contains("gliding") && !document.hidden) {
       const sec = (performance.now() - motion.t0) / 1000;
       g.style.transform = `scale(${(1 + .06 * easeInOut(pingPong(sec, 40))).toFixed(5)})`;
     }
@@ -1960,9 +1960,18 @@
   }
 
   // ---------- Panel & inputs ----------
+  // While a side menu slides, skip the drawing work nobody can see, so it stays smooth on built-in graphics too (see body.gliding)
+  let glideEnd = 0;
+  window.menuGlide = () => {
+    const photo = ["#bg-image", "#bg-video"].some((s) => $(s).classList.contains("on"));
+    document.body.classList.add("gliding"); document.body.classList.toggle("glide-soft", !photo); clearTimeout(glideEnd);
+    glideEnd = setTimeout(() => document.body.classList.remove("gliding", "glide-soft"), 500);
+  };
+
   function openPanel(open) {
-    const p = $("#panel");
-    p.classList.toggle("open", open ?? !p.classList.contains("open"));
+    const p = $("#panel"), was = p.classList.contains("open");
+    p.classList.toggle("open", open ?? !was);
+    if (p.classList.contains("open") !== was) window.menuGlide();
     p.setAttribute("aria-hidden", !p.classList.contains("open"));
     if (p.classList.contains("open")) setTimeout(() => loadFonts(Object.keys(FONT_SPECS)), 500); // for the previews; after the slide, so it doesn't stutter
     if (p.classList.contains("open") && $("#live-list")?.dataset.stale) renderLiveList();

@@ -95,13 +95,14 @@
   const showTab = (k) => { if (w.tab === k) return; w.tab = k; dock.scrollTop = 0; save(); applyDock(); };
   $$("#w-tabs [data-dock]").forEach((b) => (b.onclick = () => showTab(b.dataset.dock)));
   $$("#dock-pick [data-layout]").forEach((b) => (b.onclick = () => { w.tabs = b.dataset.layout === "tabs"; dock.scrollTop = 0; save(); applyDock(); renderCalendar(); }));
-  const toggleDock = () => { w.open = !w.open; save(); applyDock(); };
+  const setDock = (open) => { w.open = open; save(); window.menuGlide(); applyDock(); };
+  const toggleDock = () => setDock(!w.open);
   $("#dock-btn").onclick = toggleDock;
   window.addEventListener("toggle-dock", toggleDock);
   // On small screens the dock covers the timer, so a tap outside it closes it
   document.addEventListener("pointerdown", (e) => {
     if (!w.open || innerWidth >= 1000 || dock.contains(e.target) || e.target.closest("#dock-btn, .overlay, .panel, #task-menu, #subj-menu")) return;
-    w.open = false; save(); applyDock();
+    setDock(false);
   });
   $$(".w-toggle").forEach((b) => (b.onclick = () => { w.collapsed[b.dataset.w] = !w.collapsed[b.dataset.w]; save(); applyDock(); }));
 
