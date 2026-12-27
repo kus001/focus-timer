@@ -1,9 +1,9 @@
-/* Time, date and color popups in the app's own look, in place of the browser's.
-   The real <input> stays in charge: it can still be typed in, and picking something here sets its value and
+/* Time, date and color popups and dropdowns in the app's own look, in place of the browser's.
+   The real <input> or <select> stays in charge: it can still be typed in, and picking something here sets its value and
    fires the usual input and change events. Phones and tablets keep their own pickers, made for thumbs. */
 (() => {
   if (matchMedia("(hover: none) and (pointer: coarse)").matches) return;
-  const TYPES = { time: timePick, date: datePick, color: colorPick };
+  const TYPES = { time: timePick, date: datePick, color: colorPick, "select-one": choicePick };
   const pad = (n) => String(n).padStart(2, "0");
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -23,19 +23,25 @@
     if (f.value !== value) { f.value = value; f.dispatchEvent(new Event("input", { bubbles: true })); if (f.type !== "color") f.dispatchEvent(new Event("change", { bubbles: true })); }
     if (done || !f.isConnected) close(); else sync?.();
   }
+  const isSelect = () => field instanceof HTMLSelectElement;
   const top = () => field.getBoundingClientRect().top;
   let at = 0; // where the box was when the popup opened
   function place() {
     at = top();
     const box = field.closest(".chip") || field, r = box.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + "px";
+    if (isSelect()) {
+      pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w + 9)) + "px";
+      const on = pop.querySelector(".pick-list .on");
+      if (on) { const o = on.getBoundingClientRect(), p = pop.getBoundingClientRect(); return void (pop.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - (o.top - p.top) - o.height / 2)) + "px"); } // the list opens right over the word
+    }
     const below = r.bottom + 6, above = r.top - 6 - h;
     pop.style.top = Math.max(8, below + h <= innerHeight - 8 ? below : above >= 8 ? above : innerHeight - 8 - h) + "px";
   }
   function open(input) {
     close(); field = input; field.classList.add("picking");
-    pop.className = "pick pick-" + input.type;
-    pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", { time: "Pick a time", date: "Pick a date", color: "Pick a color" }[input.type]);
+    pop.className = "pick pick-" + (isSelect() ? "choice" : input.type);
+    pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", { time: "Pick a time", date: "Pick a date", color: "Pick a color" }[input.type] || input.closest(".row")?.firstChild.textContent.trim() || "Choose");
     pop.hidden = false; TYPES[input.type](); place(); sync?.(true);
   }
 
@@ -121,7 +127,47 @@
     pop.append(area, hue, row); paint();
   }
 
+  // ---------- Dropdowns ----------
+  // The list opens with the current choice right over the word, and one highlight glides to the mouse or the arrow keys.
+  // back to the closed box, without a focus ring if the mouse did it
+  const back = (sel, mouse) => { sel.classList.toggle("no-ring", !!mouse); sel.focus({ preventScroll: true }); sel.addEventListener("blur", () => sel.classList.remove("no-ring"), { once: true }); };
+  function choicePick() {
+    const sel = field, box = el("div", "pick-list"), glide = el("i", "pick-glide");
+    pop.setAttribute("role", "listbox");
+    const all = [...sel.options].map((o) => {
+      const on = o.index === sel.selectedIndex, b = btn(on ? "on" : "", "", (e) => { set(o.value, true); back(sel, e.detail); });
+      b.setAttribute("role", "option"); b.setAttribute("aria-selected", on);
+      b.append(el("span", "", o.text));
+      b.style.fontFamily = o.style.fontFamily; // font lists: every name in its own font
+      if (on) b.append(el("i", "pick-tick"));
+      b.onpointermove = () => { if (document.activeElement !== b) b.focus({ preventScroll: true }); };
+      b.onfocus = () => { glide.style.translate = `0 ${b.offsetTop}px`; glide.style.height = b.offsetHeight + "px"; };
+      return b;
+    });
+    box.append(glide, ...all); pop.append(box);
+    let word = "", last = 0;
+    pop.onkeydown = (e) => {
+      if (field !== sel) return;
+      const i = all.indexOf(document.activeElement);
+      const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1, PageDown: i + 6, PageUp: i - 6 }[e.key];
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      e.stopPropagation(); // the app's own shortcuts wait
+      if (e.key === "Tab") { e.preventDefault(); close(); sel.focus({ preventScroll: true }); }
+      else if (to !== undefined) { e.preventDefault(); all[Math.max(0, Math.min(all.length - 1, to))].focus(); }
+      else if (e.key.length === 1 && (e.key !== " " || (word && e.timeStamp - last < 700))) { // typing jumps to a name
+        e.preventDefault(); word = (e.timeStamp - last < 700 ? word : "") + e.key.toLowerCase(); last = e.timeStamp;
+        const from = word.length === 1 ? i + 1 : i, hit = all.map((_, k) => all[(from + k) % all.length]).find((b) => b.textContent.toLowerCase().split(/[\s/]+/).some((_, k, a) => a.slice(k).join(" ").startsWith(word)));
+        hit?.focus();
+      }
+    };
+    sync = (first) => { const b = all[sel.selectedIndex]; if (first && b) { glide.style.transition = "none"; box.scrollTop = b.offsetTop - (box.clientHeight - b.offsetHeight) / 2; b.focus({ preventScroll: true }); b.offsetTop; glide.style.transition = ""; } };
+    sync(true);
+  }
+
   // ---------- Opening and closing ----------
+  const dropdown = (t) => t instanceof HTMLSelectElement && !t.multiple && !t.disabled && t;
+  document.addEventListener("mousedown", (e) => { const t = dropdown(e.target); if (!t || e.button) return; e.preventDefault(); if (field === t) { close(); back(t, true); } else open(t); });
+  document.addEventListener("keydown", (e) => { const t = dropdown(e.target); if (t && !e.ctrlKey && !e.metaKey && ["ArrowDown", "ArrowUp", "Enter", " ", "F4"].includes(e.key)) { e.preventDefault(); t.classList.remove("no-ring"); open(t); } });
   const mine = (t) => t instanceof HTMLInputElement && t.type in TYPES && !t.disabled && !t.readOnly && t;
   document.addEventListener("click", (e) => {
     const t = mine(e.target); if (!t) return;

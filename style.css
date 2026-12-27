@@ -2617,6 +2617,22 @@ body.light .pick { box-shadow: 0 14px 30px -14px rgba(0,0,0,.25); }
 .pick button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .pick button:disabled { opacity: .22; cursor: default; }
 .pick button:not(:disabled):hover { background: var(--dd-hover); }
+/* dropdowns */
+.pick button:focus { outline: none; }
+.panel .row select.no-ring { outline: none; }
+.pick-list { position: relative; min-width: 150px; max-height: min(330px, calc(100vh - 32px)); overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.pick-list button { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 26px; width: 100%; height: 32px; padding: 0 10px; white-space: nowrap; text-align: left; opacity: .64; transition: opacity .15s; }
+.pick .pick-list button:hover { background: none; }
+.pick-list button:is(:focus, .on) { opacity: 1; }
+.pick-list button[style*="font-family"] { font-size: 14.5px; }
+.pick-tick { flex: none; width: 5px; height: 9px; margin: -3px 2px 0 0; border: solid var(--accent); border-width: 0 1.8px 1.8px 0; rotate: 42deg; }
+.pick-glide { position: absolute; left: 0; right: 0; top: 0; border-radius: 8px; background: var(--dd-hover); transition: translate .2s cubic-bezier(.32,.72,0,1); }
+@supports (appearance: base-select) { /* closed: just the word and a thin arrow */
+  :is(body, body.light) .panel .row select { border: 0; border-radius: 6px; padding: 5px 0; gap: 8px; background: none; color: inherit; box-shadow: none; }
+  .panel .row select::picker-icon { content: ""; width: 6px; height: 6px; margin: -4px 3px 0 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; opacity: .5; transition: opacity .15s; }
+  .panel .row select:open::picker-icon { rotate: 45deg; }
+  .panel .row select:is(:hover, .picking)::picker-icon { opacity: 1; }
+}
 .pick-time { display: flex; gap: 2px; }
 .pick-col { width: 50px; max-height: 202px; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; font-variant-numeric: tabular-nums; }
 .pick-opt { display: block; width: 100%; height: 32px; padding: 0; border-radius: 8px; opacity: .72; }
