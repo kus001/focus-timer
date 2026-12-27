@@ -508,6 +508,8 @@
   const stack = node("div", "pw-stack");
   $(".app").append(stack);
   const nameOf = (id) => KINDS[kindOf(id)].name;
+  let arranging = false, clickSoon = 0; // see Rearrange
+  const canArrange = () => !phone.matches && !strict() && !body.classList.contains("pw-stacked");
   function iconBtn(icon, label, onclick) { const b = btn("", null, onclick); b.innerHTML = window.icon(icon); b.title = label; b.setAttribute("aria-label", label); return b; }
 
   function build(id) {
@@ -519,7 +521,15 @@
       face.onclick = (e) => { if (!e.target.closest("form, button")) kind.click(id); };
       if (kind.title) { face.tabIndex = 0; face.onkeydown = (e) => { if (e.key === "Enter" && e.target === face) kind.click(id); }; }
     }
+    face.inert = arranging;
     el.append(face, tools);
+    // A double click rearranges, so what one click does on a tile waits a moment to see if a second one comes. Circles and buttons don't wait
+    if (kindOf(id) !== "quote") el.addEventListener("click", (e) => {
+      if (!e.isTrusted || !e.detail || arranging || !canArrange() || e.target.closest("form, input, textarea, .pw-tools, button:not(.pw-todo)")) return;
+      e.stopPropagation(); clearTimeout(clickSoon);
+      if (e.detail > 1) return arrange(true);
+      clickSoon = setTimeout(() => (e.target.isConnected ? e.target : face).dispatchEvent(new MouseEvent("click", { bubbles: true })), 260);
+    }, true);
     el.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch") { for (const o of Object.values(els)) o.classList.toggle("picked", o === el); } // no hover there, so a tap shows the bar
       startDrag(e, id, false);
@@ -546,7 +556,7 @@
     if (kindOf(id) === "quote") { if (!face.firstChild) kind.face(face, {}); return; }
     shown[id] = el.dataset.size = size;
     face.className = "pw-face"; face.replaceChildren();
-    face.title = kind.title && !(kindOf(id) === "countdown" && (editing.has(id) || !dataOf(id).date)) ? kind.title : "";
+    face.title = (kind.title && !(kindOf(id) === "countdown" && (editing.has(id) || !dataOf(id).date)) ? `${kind.title}. ` : "") + (canArrange() ? "Double-click to rearrange" : "");
     kind.face(face, { id, data: dataOf(id), size, preview: false });
   }
   function refresh() {
@@ -622,7 +632,7 @@
     const d = $("#dock"), k = zoom(), open = body.classList.contains("dock-open");
     const cards = open ? [...d.children].filter((c) => c.offsetHeight).map((c) => ({ l: d.offsetLeft * k, r: (d.offsetLeft + d.offsetWidth) * k, t: (d.offsetTop + c.offsetTop - d.scrollTop) * k, b: Math.min(innerHeight, (d.offsetTop + c.offsetTop - d.scrollTop + c.offsetHeight) * k) })) : [];
     for (const id in els) {
-      const p = placed[id], under = !!p && cards.some((c) => covers(c, p.x - 8, p.y - 8, p.w + 16, p.h + 16));
+      const p = placed[id], under = !!p && !arranging && cards.some((c) => covers(c, p.x - 8, p.y - 8, p.w + 16, p.h + 16));
       els[id].classList.toggle("dock-over", under); if (els[id].inert !== under) els[id].inert = under;
     }
   }
@@ -679,7 +689,7 @@
   function beside(on) { if (body.classList.contains("pw-beside") !== !!on) { body.classList.toggle("pw-beside", !!on); window.fitClock?.(); } }
   function layout(glide) {
     if (drag?.moved) return;
-    if (phone.matches || strict()) { body.classList.remove("pw-stacked", "pw-has-focus"); beside(false); return; }
+    if (phone.matches || strict()) { arrange(false); body.classList.remove("pw-stacked", "pw-has-focus"); beside(false); return; }
     const ids = Object.keys(st.on);
     beside(ids.length && innerWidth > 820 && innerHeight > 420);
     const z = window.layout.timerZone();
@@ -687,7 +697,7 @@
     const stacked = ids.some((id) => kindOf(id) !== "quote") && isStacked(z);
     const before = {};
     for (const id of ids) if (els[id]?.isConnected) before[id] = els[id].getBoundingClientRect();
-    body.classList.toggle("pw-stacked", stacked);
+    body.classList.toggle("pw-stacked", stacked); if (stacked) arrange(false);
     placed = stacked ? {} : solve(ids, roomNow());
     const home = stacked ? stack : body;
     for (const id of ids) {
@@ -742,7 +752,7 @@
     delete st.on[id]; delete els[id]; delete shown[id]; delete placed[id]; editing.delete(id); if (keep === id) keep = "";
     if (id.includes("-")) delete st.data[id];
     if (kindOf(id) === "habits") addingHabit = false;
-    save();
+    save(); if (!tileIds().length) arrange(false);
     if (id === "quote") { // switch it off right away and fade out a copy
       const copy = window.quoteBox.el.cloneNode(true); copy.removeAttribute("id");
       discard(id, el); $(".pw-face", el).append(copy); body.append(el);
@@ -767,8 +777,8 @@
   }
 
   // ---------- Drag ----------
-  // The quote moves on its own and the widgets as one block. While the tray is open, or when a widget comes out of it,
-  // a single widget moves instead and the others make room
+  // The quote moves on its own and the widgets as one block. While rearranging or with the tray open, or when a widget comes
+  // out of the tray, a single widget moves instead and the others make room
   const guides = node("div", "pw-guides"), bin = node("div", "pw-bin");
   body.append(guides, bin);
 
@@ -785,7 +795,7 @@
   function lift() {
     if (drag.fromTray && isFull(drag.id)) { stopDrag(); return false; }
     const { id } = drag, k = zoomOf(id), quote = kindOf(id) === "quote", r = roomNow();
-    drag.moved = true;
+    drag.moved = true; clearTimeout(clickSoon);
     let el = els[id];
     if (drag.fromTray) {
       if (quote) window.quoteBox.set(true);
@@ -799,7 +809,7 @@
     if (drag.fromTray) { el.style.left = from.left / k + "px"; el.style.top = from.top / k + "px"; }
     drag.w = el.offsetWidth * k; drag.h = el.offsetHeight * k;
     drag.dx = Math.min(drag.w - 10, drag.sx - from.left); drag.dy = Math.min(drag.h - 6, drag.sy - from.top);
-    drag.room = r; drag.mode = quote ? "quote" : drag.fromTray || tray.classList.contains("open") ? "sort" : "all";
+    drag.room = r; drag.mode = quote ? "quote" : drag.fromTray || tray.classList.contains("open") || (arranging && tileIds().length > 1) ? "sort" : "all";
     drag.order = tileIds().filter((x) => x !== id || drag.mode === "all").sort((a, b) => (placed[a]?.y ?? 1e6) - (placed[b]?.y ?? 1e6) || (placed[a]?.x ?? 1e6) - (placed[b]?.x ?? 1e6)); // as they read on the page
     drag.held = drag.mode === "all" ? drag.order.filter((x) => placed[x]) : [id];
     if (drag.mode === "all") { [drag.cx, drag.cy] = middle(Object.fromEntries(drag.held.map((x) => [x, placed[x]]))); drag.from = Object.fromEntries(drag.held.map((x) => [x, { ...placed[x] }])); }
@@ -814,7 +824,7 @@
       clearTimeout(e.landing); e.classList.remove("landing"); e.classList.add("held");
     }
     follow();
-    drag.bin = drag.fromTray || tray.classList.contains("open");
+    drag.bin = drag.fromTray || arranging || tray.classList.contains("open");
     bin.textContent = drag.fromTray ? "Drop here to cancel" : "Drop here to remove"; bin.hidden = !drag.bin;
     outline([]);
     body.classList.add("pw-drag");
@@ -947,6 +957,28 @@
   function cancelDrag(e) { const d = stopDrag(e?.type === "keydown"); if (d) putBack(d); }
   function escDrag(e) { if (e.key === "Escape") { e.stopPropagation(); cancelDrag(e); } }
 
+  // ---------- Rearrange ----------
+  // Double-click a widget: everything else blurs, and each one can be dragged to another place in the grid, resized or removed
+  const veil = node("div", "pw-veil"), finish = node("div", "pw-finish"), finishBtn = btn("", "Done", () => arrange(false));
+  finish.append(node("span", "", "Drag to rearrange"), finishBtn); body.append(veil, finish);
+  function arrange(on) {
+    if (on === arranging || (on && (!canArrange() || !tileIds().length))) return;
+    if (on) openTray(false);
+    clearTimeout(clickSoon); arranging = on; body.classList.toggle("pw-arrange", on);
+    for (const el of [$(".app"), $("#dock")]) { if (on) el.wasInert = el.inert; el.inert = on || el.wasInert; }
+    for (const id in els) $(".pw-face", els[id]).inert = on;
+    underDock();
+    if (on) finishBtn.focus({ preventScroll: true }); else finishBtn.blur();
+  }
+  veil.onclick = () => arrange(false);
+  document.addEventListener("keydown", (e) => {
+    if (!arranging || drag || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.stopPropagation(); // the timer's shortcuts wait until this is done
+    if (e.key === "Escape") { e.preventDefault(); arrange(false); }
+  }, true);
+  addEventListener("close-overlays", () => arrange(false));
+  addEventListener("overlay-change", () => { if (body.classList.contains("overlay-open")) arrange(false); });
+
   // ---------- Tray ----------
   const tray = node("section", "pw-tray"), cards = node("div", "pw-cards"), opener = $("#widgets-btn");
   tray.setAttribute("aria-label", "Widgets"); tray.inert = true;
@@ -986,7 +1018,7 @@
   function openTray(on = !tray.classList.contains("open")) {
     if (on && phone.matches) return;
     if (on && strict()) return void window.toast?.("Strict mode hides your widgets. Turn it off to see them.");
-    if (on) showAll = false;
+    if (on) { showAll = false; arrange(false); }
     tray.classList.toggle("open", on); tray.inert = !on;
     body.classList.toggle("pw-tray-open", on);
     opener.setAttribute("aria-expanded", on); opener.classList.toggle("open", on);
