@@ -93,13 +93,13 @@
     return b;
   }
   // The last line of the to-do and habits widgets: type and press Enter. Whatever is typed survives the widget being drawn again.
-  const drafts = {};
+  const drafts = {}, adding = new Set(); // adding: habit widgets whose line is open
   function addLine(id, preview, label, max, add, leave) {
     const f = node(preview ? "div" : "form", "pw-add"); f.innerHTML = window.icon("plus");
     if (preview) { f.append(node("span", "", label)); return f; }
     const i = node("input"); i.type = "text"; i.maxLength = max; i.placeholder = label; i.value = drafts[id] || ""; i.autocomplete = "off"; i.setAttribute("aria-label", label);
     i.oninput = () => { drafts[id] = i.value; };
-    i.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); drafts[id] = i.value = ""; i.blur(); } };
+    i.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); drafts[id] = i.value = ""; i.blur(); if (leave) { leave(); render(id); } } };
     i.onblur = () => setTimeout(() => { if (els[id] && !typingIn(els[id])) { leave?.(); render(id); } }, 700); // anything that changed meanwhile; late enough for a click on a circle to land
     f.onsubmit = (e) => {
       e.preventDefault();
@@ -242,6 +242,10 @@
         const today = ymd(new Date()), has = (it, i) => (sample ? it.id === "a" : (data.done?.[ymd(addDays(new Date(), -i))] || []).includes(it.id)), done = items.filter((it) => has(it, 0)).length;
         const ring = items.length && size !== "m" ? todoRing(items.length - done, done, null, "") : null, h = header(box, "Habits", ...(ring ? [ring] : []));
         if (ring) { ring.disabled = true; ring.title = `${done} of ${items.length} today`; }
+        if (!preview && items.length && items.length < MAX_HABITS && !adding.has(id)) { // next to the title, only while the mouse is on the widget
+          const plus = btn("pw-plus", null, () => { adding.add(id); render(id); $(".pw-add input", els[id]).focus({ preventScroll: true }); });
+          plus.innerHTML = window.icon("plus"); plus.title = "Add a habit"; plus.setAttribute("aria-label", "Add a habit"); h.firstChild.after(plus);
+        }
         if (items.length && size !== "s") { // the letters sit right above their column
           const days = node("span", "pw-chain pw-letters"); for (let i = 6; i >= 0; i--) days.append(node("em", i ? "" : "now", dayName(addDays(new Date(), -i), { weekday: "narrow" })));
           (size === "m" ? h : box).append(days);
@@ -267,12 +271,11 @@
           ul.append(li);
         }
         box.append(ul);
-        if (preview || items.length >= MAX_HABITS) return;
-        const add = (text) => { (data.items = data.items || []).push({ id: uid(), text }); save(); renderTray(); };
+        if (preview || items.length >= MAX_HABITS) return void adding.delete(id);
+        if (items.length && !adding.has(id)) return;
+        const add = (text) => { adding.add(id); (data.items = data.items || []).push({ id: uid(), text }); save(); renderTray(); };
         // a habit typed but not entered is kept when you click away
-        const line = addLine(id, false, "Add a habit", 40, add, () => { const text = (drafts[id] || "").trim(); drafts[id] = ""; if (text && (data.items?.length || 0) < MAX_HABITS) add(text); });
-        if (items.length) line.classList.add("quiet"); // next to habits it is just a faint plus until the mouse is on the widget
-        box.append(line);
+        box.append(addLine(id, false, "Add a habit", 40, add, () => { const text = (drafts[id] || "").trim(); drafts[id] = ""; if (text && (data.items?.length || 0) < MAX_HABITS) add(text); adding.delete(id); }));
       },
     },
     goals: {
@@ -747,7 +750,7 @@
     const el = els[id];
     delete st.on[id]; delete els[id]; delete shown[id]; delete placed[id]; editing.delete(id); if (keep === id) keep = "";
     if (id.includes("-")) delete st.data[id];
-    delete drafts[id];
+    delete drafts[id]; adding.delete(id);
     save(); if (!tileIds().length) arrange(false);
     if (id === "quote") { // switch it off right away and fade out a copy
       const copy = window.quoteBox.el.cloneNode(true); copy.removeAttribute("id");

@@ -2165,12 +2165,13 @@ body.light .pw-todo .late { color: #a8661c; }
 .pw-add svg { flex-shrink: 0; width: 10px; height: 10px; margin-left: -2px; }
 .pw-add input { flex: 1; min-width: 0; height: 24px; margin: -3px 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; outline: none; cursor: text; }
 .pw-add input::placeholder { color: inherit; opacity: 1; }
-.pw-add.quiet { opacity: .14; }
-.pw-add.quiet input::placeholder { opacity: 0; transition: opacity .2s; }
-.pw:hover .pw-add.quiet { opacity: .42; }
-.pw-add.quiet:is(:hover, :focus-within, :has(input:not(:placeholder-shown))) { opacity: .85; }
-.pw:hover .pw-add.quiet input::placeholder, .pw-add.quiet input:focus::placeholder { opacity: 1; }
-@media (hover: none) { .pw-add.quiet { opacity: .42; } .pw-add.quiet input::placeholder { opacity: 1; } }
+.pw-plus { flex: none; position: relative; width: 16px; height: 16px; margin: 0 auto 0 -3px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; opacity: 0; transition: opacity .2s; }
+.pw-h:has(> .pw-plus) > span:first-child { flex: 0 1 auto; }
+.pw-plus::after { content: ""; position: absolute; inset: -6px; }
+.pw-plus svg { width: 11px; height: 11px; }
+.pw:hover .pw-plus { opacity: .5; }
+.pw .pw-plus:is(:hover, :focus-visible) { opacity: 1; }
+@media (hover: none) { .pw-plus { opacity: .4; } }
 [data-size="l"] .pw-add { gap: 5px; height: 22px; font-size: 14px; }
 [data-size="l"] .pw-add svg { width: 12px; height: 12px; }
 .pw-ring { flex-shrink: 0; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; position: relative; }
