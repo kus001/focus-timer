@@ -29,7 +29,7 @@
   const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const kind = (id) => id.slice(0, id.indexOf(":"));
   // the app itself drops these after a while, so they simply expire: habit ticks, planned days, reached goals
-  const KEEP = { d: 60, n: 7, k: 28 };
+  const KEEP = { d: 400, n: 7, k: 28 }; // habit ticks last over a year, for the recaps
   const stale = (id) => { const days = KEEP[kind(id)]; return !!days && id.slice(2, 12) < ymd(Date.now() - days * 864e5); };
   const same = (s) => String(s || "").trim().toLowerCase();
 

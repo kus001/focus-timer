@@ -24,6 +24,7 @@
     listH: 0,                  // the to-do list's height once dragged; 0 = as tall as fits
     todos: [],
     focusLog: {},              // { "2026-12-06": minutes }
+    doneLog: {},               // { "2026-12-06": finished to-dos deleted since }, so recaps still count them
   };
   function load() {
     const d = store.like(EMPTY, store.read(KEY) || {});
@@ -305,13 +306,15 @@
     if (!items.length) return;
     const before = w.todos.map((x) => x.id), ids = new Set(items.map((x) => x.id));
     w.todos = w.todos.filter((x) => !ids.has(x.id));
+    const tally = (x, n) => { if (x.done && x.doneOn) w.doneLog[x.doneOn] = Math.max(0, (+w.doneLog[x.doneOn] || 0) + n); };
+    for (const x of items) tally(x, 1);
     save(); renderAll();
     window.toast?.(items.length === 1 ? `Deleted "${shortName(items[0])}"` : `Deleted ${items.length} to-dos`, { label: "Undo", run() {
       for (const x of items) {
         if (w.todos.some((y) => y.id === x.id)) continue;
         let i = -1; // right after the closest one above it that is still there
         for (let k = before.indexOf(x.id) - 1; k >= 0 && i < 0; k--) i = w.todos.findIndex((y) => y.id === before[k]);
-        w.todos.splice(i + 1, 0, x);
+        w.todos.splice(i + 1, 0, x); tally(x, -1);
       }
       save(); renderAll();
     } });

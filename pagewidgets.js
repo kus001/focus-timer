@@ -256,7 +256,7 @@
           const flip = () => {
             data.done = data.done || {}; const list = data.done[today] || [];
             data.done[today] = on ? list.filter((x) => x !== it.id) : [...list, it.id];
-            const old = ymd(addDays(new Date(), -60)); for (const k of Object.keys(data.done)) if (k < old) delete data.done[k];
+            const old = ymd(addDays(new Date(), -400)); for (const k of Object.keys(data.done)) if (k < old) delete data.done[k];
             save(); render(id); renderTray();
           };
           const tick = btn("pw-tick", null, flip); tick.setAttribute("role", "checkbox"); tick.setAttribute("aria-checked", on); tick.setAttribute("aria-label", it.text); if (on) tick.innerHTML = window.icon("check");

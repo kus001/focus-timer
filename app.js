@@ -1902,7 +1902,8 @@
   const lenCache = {};
   const shapeLen = (d) => lenCache[d] ??= (() => { const e = document.createElementNS("http://www.w3.org/2000/svg", "path"); e.setAttribute("d", d); return e.getTotalLength() || 60; })();
   const logoKey = () => { const k = localStorage.getItem("focus-timer:logo"); return LOGOS[k] ? k : "circle"; };
-  window.currentLogo = () => LOGOS[logoKey()]; // the recap image draws the same mark
+  window.currentLogo = () => LOGOS[logoKey()]; // the recap picture draws the same mark
+  window.themeLooks = () => Object.keys(THEMES).filter((k) => THEMES[k].group !== "Retired").map((k) => ({ key: k, name: THEMES[k].name, ...variant(k, state.theme.mode || nativeMode(state.theme)) })); // for it to be saved in another theme
   // the GitHub heatmap animates the same blobs when a live gradient is on
   window.liveInfo = () => {
     if (state.bg.type !== "live" || !LIVE[state.bg.live]) return null;

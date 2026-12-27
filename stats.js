@@ -375,105 +375,10 @@
       </div>
     </section>`;
   }
-  // ---------- Weekly recap image ----------
-  let recapWeek = 0; // 0 = this week, -1 = last week
-  function weekData(offset) {
-    const days = dayTotals(), today = new Date();
-    const mon = addDays(today, -((today.getDay() + 6) % 7) + offset * 7); mon.setHours(0, 0, 0, 0);
-    const sun = addDays(mon, 6); const end = addDays(mon, 7);
-    const list = []; for (let i = 0; i < 7; i++) { const d = addDays(mon, i); list.push({ d, m: days[ymd(d)] || 0 }); }
-    const log = st.log.filter((e) => e.t >= mon.getTime() && e.t < end.getTime());
-    const names = {}; (window.todoStore?.todos || []).forEach((t) => (names[t.id] = t.text));
-    const bySubj = {}, byTask = {};
-    for (const e of log) { const sj = SUBJ(e); if (sj) bySubj[sj] = (bySubj[sj] || 0) + e.min; const tn = taskName(e, names); if (tn !== "Untitled") byTask[tn] = (byTask[tn] || 0) + e.min; }
-    const total = list.reduce((a, x) => a + x.m, 0);
-    const best = list.reduce((a, x) => (x.m > a.m ? x : a), list[0]);
-    const { cur } = streaks(days);
-    return { mon, sun, list, total, best, sessions: log.length, streak: cur, subjects: Object.entries(bySubj).sort((a, b) => b[1] - a[1]).slice(0, 3), topTask: Object.entries(byTask).sort((a, b) => b[1] - a[1])[0], notes: log.filter((e) => e.note).length };
-  }
-  function drawRecap(offset) {
-    const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
-    const g = c.getContext("2d"), cs = getComputedStyle(document.documentElement), bs = getComputedStyle(document.body);
-    const v = (n, f) => (cs.getPropertyValue(n) || bs.getPropertyValue(n)).trim() || f;
-    const bg1 = v("--bg1", "#141414"), bg2 = v("--bg2", "#2b2a28"), text = v("--text", "#f2f0ec"), accent = v("--accent", "#e6e2da");
-    const font = (w, px) => `${w} ${px}px Geist, system-ui, sans-serif`;
-    const d = weekData(offset);
-    const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, bg1); grad.addColorStop(1, bg2);
-    g.fillStyle = grad; g.fillRect(0, 0, W, H);
-    const glow = g.createRadialGradient(W * .8, H * .15, 0, W * .8, H * .15, 700); glow.addColorStop(0, accent + "33"); glow.addColorStop(1, accent + "00");
-    g.fillStyle = glow; g.fillRect(0, 0, W, H);
-    g.fillStyle = text; g.textBaseline = "alphabetic";
-    // header
-    g.globalAlpha = .9; g.strokeStyle = g.fillStyle = accent;
-    const logo = window.currentLogo?.();
-    if (logo) { // the logo shape picked in settings, in a 24-unit box scaled to ~50px around (104, 112)
-      const k = 50 / 18; g.save(); g.translate(104 - 12 * k, 112 - 12 * k); g.scale(k, k);
-      g.lineWidth = 2.2; g.lineJoin = "round"; g.stroke(new Path2D(logo.o)); g.fill(new Path2D(logo.h)); g.restore();
-    } else {
-      g.lineWidth = 5; g.beginPath(); g.arc(104, 112, 22, 0, Math.PI * 2); g.stroke();
-      g.beginPath(); g.arc(104, 112, 22, -Math.PI / 2, Math.PI / 2); g.fill();
-    }
-    g.fillStyle = text; g.font = font(600, 34); g.fillText("focus", 142, 124); g.globalAlpha = 1;
-    g.globalAlpha = .6; g.font = font(500, 30); g.textAlign = "right";
-    const f = (x) => fmtDate(x, { month: "short", day: "numeric" });
-    g.fillText(`${f(d.mon)} to ${f(d.sun)}, ${d.sun.getFullYear()}`, W - 80, 124); g.textAlign = "left"; g.globalAlpha = 1;
-    // headline
-    g.globalAlpha = .65; g.font = font(500, 36); g.fillText(offset ? "Last week you focused for" : "This week you focused for", 80, 280); g.globalAlpha = 1;
-    g.font = font(700, 170); g.fillText(fmtMins(d.total), 72, 440);
-    // stat row
-    const stats = [["Sessions", String(d.sessions)], ["Best day", d.best.m ? fmtDate(d.best.d, { weekday: "long" }) : "None yet"], ["Current streak", `${d.streak} day${d.streak === 1 ? "" : "s"}`]];
-    stats.forEach(([k, val], i) => { const x = 80 + i * 320; g.globalAlpha = .55; g.font = font(500, 28); g.fillText(k, x, 540); g.globalAlpha = 1; g.font = font(600, 44); g.fillText(val, x, 596); });
-    // bars
-    const top = 680, bh = 260, bw = 96, gap = (W - 160 - bw * 7) / 6, mx = Math.max(30, ...d.list.map((x) => x.m));
-    d.list.forEach((x, i) => {
-      const bx = 80 + i * (bw + gap), h = x.m ? Math.max(8, (x.m / mx) * bh) : 4;
-      g.fillStyle = accent; g.globalAlpha = x.m ? (x === d.best ? 1 : .55) : .18;
-      if (g.roundRect) { g.beginPath(); g.roundRect(bx, top + bh - h, bw, h, [12, 12, 4, 4]); g.fill(); } else g.fillRect(bx, top + bh - h, bw, h);
-      g.globalAlpha = .55; g.fillStyle = text; g.font = font(500, 26); g.textAlign = "center";
-      g.fillText(fmtDate(x.d, { weekday: "short" }), bx + bw / 2, top + bh + 44); g.textAlign = "left"; g.globalAlpha = 1;
-    });
-    // subjects + top task
-    let y = 1080;
-    g.globalAlpha = .55; g.font = font(500, 28); g.fillText("Top subjects", 80, y); g.fillText("Top task", 600, y); g.globalAlpha = 1;
-    if (d.subjects.length) d.subjects.forEach(([name, m], i) => { const yy = y + 56 + i * 52; g.fillStyle = window.subjects.color(name); g.beginPath(); g.arc(92, yy - 12, 10, 0, Math.PI * 2); g.fill(); g.fillStyle = text; g.font = font(600, 34); g.fillText(name, 118, yy); g.globalAlpha = .6; g.font = font(500, 30); g.fillText(fmtMins(m), 118 + g.measureText(name).width + 70, yy); g.globalAlpha = 1; });
-    else { g.globalAlpha = .45; g.font = font(500, 30); g.fillText("Add subjects to tasks", 80, y + 56); g.globalAlpha = 1; }
-    g.font = font(600, 34);
-    if (d.topTask) { let t = d.topTask[0]; while (g.measureText(t).width > 400 && t.length > 4) t = t.slice(0, -2); if (t !== d.topTask[0]) t += "…"; g.fillText(t, 600, y + 56); g.globalAlpha = .6; g.font = font(500, 30); g.fillText(fmtMins(d.topTask[1]), 600, y + 104); g.globalAlpha = 1; }
-    else { g.globalAlpha = .45; g.font = font(500, 30); g.fillText("Name your tasks", 600, y + 56); g.globalAlpha = 1; }
-    g.globalAlpha = .35; g.font = font(500, 24); g.fillText("kus001.github.io/focus-timer", 80, H - 64); g.globalAlpha = 1;
-    return c;
-  }
-  const recapCache = { key: "", c: null };
-  function renderRecap() {
-    const box = $("#recap", statsEl); if (!box) return;
-    $$(".seg button", box).forEach((b) => b.classList.toggle("active", +b.dataset.w === recapWeek));
-    // drawn just after the sheet is on screen, and shown as the canvas itself (an image file is only made when you save)
-    const week = recapWeek, cs = getComputedStyle(document.documentElement);
-    const key = [week, amends, st.log.length, st.log.length && st.log[st.log.length - 1].t, cs.getPropertyValue("--accent"), cs.getPropertyValue("--bg1"), document.body.className.includes("light"), localStorage.getItem("focus-timer:logo")].join("|");
-    const place = (c) => { const old = box.querySelector(".recap-img, img"); if (old && old !== c) old.replaceWith(c); };
-    if (recapCache.key === key) return place(recapCache.c);
-    (window.requestIdleCallback || ((f) => setTimeout(f, 60)))(() => {
-      if (week !== recapWeek || !box.isConnected) return;
-      const c = drawRecap(week); c.className = "recap-img"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "Weekly recap image");
-      recapCache.key = key; recapCache.c = c; place(c);
-    }, { timeout: 400 });
-  }
 
   // ---------- Stats page ----------
-  const statsEl = overlay("stats", "Stats", `<button class="recap-btn dv-add-btn" id="add-session" type="button" title="Add a session you did without the timer">${icon("plus")}<span>Add session</span></button><button class="recap-btn" id="recap-btn" type="button" aria-expanded="false">Recap</button><div class="seg" id="stats-mode"><button data-m="simple">Simple</button><button data-m="detailed">Detailed</button></div><div class="seg" id="stats-range"><button data-r="7">7 days</button><button data-r="30">30 days</button></div>`);
+  const statsEl = overlay("stats", "Stats", `<button class="recap-btn dv-add-btn" id="add-session" type="button" title="Add a session you did without the timer">${icon("plus")}<span>Add session</span></button><button class="recap-btn" id="recap-btn" type="button">Recaps</button><div class="seg" id="stats-mode"><button data-m="simple">Simple</button><button data-m="detailed">Detailed</button></div><div class="seg" id="stats-range"><button data-r="7">7 days</button><button data-r="30">30 days</button></div>`);
   statsEl.classList.add("stats");
-  const recapPop = document.createElement("section");
-  recapPop.className = "recap recap-pop"; recapPop.id = "recap"; recapPop.hidden = true;
-  recapPop.innerHTML = `<h3>Weekly recap <span class="seg"><button data-w="0">This week</button><button data-w="-1">Last week</button></span></h3>
-    <div class="recap-img" aria-hidden="true"></div>
-    <div class="row-btns"><button class="btn btn-ic" id="recap-save" type="button">${icon("download")}Save image</button></div>`;
-  $(".sheet", statsEl).appendChild(recapPop);
-  const showRecap = (on) => { recapPop.hidden = !on; $("#recap-btn", statsEl).setAttribute("aria-expanded", on); $("#recap-btn", statsEl).classList.toggle("active", on); if (on) renderRecap(); };
-  statsEl.addEventListener("click", (e) => {
-    if (e.target.closest("#recap-btn")) return showRecap(recapPop.hidden);
-    if (!recapPop.hidden && !e.target.closest("#recap")) showRecap(false);
-  });
-  statsEl.addEventListener("keydown", (e) => { if (e.key === "Escape" && !recapPop.hidden) { e.stopPropagation(); showRecap(false); } }, true);
 
   // ---------- Widgets: drag a title to rearrange; the order is remembered ----------
   const SW_ALL = ["sum", "day", "goals", "hours", "streak", "subjects", "tasks", "notes"];
@@ -511,14 +416,6 @@
     if (!dragW) return;
     dragW.classList.remove("dragging"); dragW.draggable = false; statsEl.classList.remove("sw-moving");
     st.statsOrder = [...dragW.parentElement.children].map((c) => c.dataset.w); save(); dragW = null;
-  });
-  statsEl.addEventListener("click", (e) => {
-    const wb = e.target.closest("#recap [data-w]"); if (wb) { recapWeek = +wb.dataset.w; renderRecap(); return; }
-    if (e.target.closest("#recap-save")) {
-      const d = weekData(recapWeek), a = document.createElement("a");
-      a.href = drawRecap(recapWeek).toDataURL("image/png"); a.download = `focus-recap-${ymd(d.mon)}.png`;
-      document.body.appendChild(a); a.click(); a.remove();
-    }
   });
   statsEl.addEventListener("click", (e) => {
     const dvb = e.target.closest(".dv-switch [data-dv]");
@@ -734,11 +631,10 @@
     const stg = $(".dv-stage", statsEl), v0 = stg.dataset.v;
     stg.dataset.v = ""; stg.classList.add("enter");
     requestAnimationFrame(() => requestAnimationFrame(() => { stg.dataset.v = v0; setTimeout(() => stg.classList.remove("enter"), 400); }));
-    if (!recapPop.hidden) renderRecap();
   }
   function toggleStats() {
     if (!statsEl.hidden) return close(statsEl);
-    showRecap(false); renderStats(); open(statsEl);
+    renderStats(); open(statsEl);
   }
   $("#stats-btn").onclick = toggleStats;
   window.addEventListener("toggle-stats", toggleStats);
