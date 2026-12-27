@@ -61,6 +61,42 @@
     if (!body.classList.contains("dock-open")) fire("toggle-dock");
     setTimeout(() => $("#todo-new")?.focus(), 350);
   }
+  // "Overdue", "Today", "Tomorrow", the weekday for the coming week, then the date
+  function dueName(s) {
+    const days = Math.round((parseYmd(s) - parseYmd(ymd(new Date()))) / 864e5);
+    return days < 0 ? "Overdue" : days === 0 ? "Today" : days === 1 ? "Tomorrow" : days < 7 ? dayName(parseYmd(s), { weekday: "short" }) : shortDate(s);
+  }
+  // A small ring with one piece per to-do: lit when it was finished today, faint when it's still to do. Past 10 pieces it is one line.
+  function todoRing(left, done) {
+    const n = left + done, NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), b = btn("pw-ring", null, openTodos);
+    const arc = (from, len, on) => { const c = document.createElementNS(NS, "circle"); for (const [k, v] of Object.entries({ cx: 10, cy: 10, r: 8, pathLength: 100, "stroke-dasharray": `${len} ${100 - len}`, "stroke-dashoffset": -from })) c.setAttribute(k, v); if (on) c.classList.add("on"); svg.append(c); return c; };
+    svg.setAttribute("viewBox", "0 0 20 20"); svg.setAttribute("aria-hidden", "true"); b.append(svg);
+    let lit;
+    if (n <= 10) { const gap = n > 1 ? 6 : 0; for (let i = 0; i < n; i++) arc((i * 100) / n + gap / 2, 100 / n - gap, i < done); }
+    else { arc(0, 100, false); lit = arc(0, (done / n) * 100, true); }
+    b.fill = () => { if (lit) lit.setAttribute("stroke-dasharray", `${((done + 1) / n) * 100} 100`); else svg.querySelector("circle:not(.on)")?.classList.add("on"); }; // right away, before the list is drawn again
+    b.title = `${left} left${done ? `, ${done} done today` : ""}`; b.setAttribute("aria-label", `${b.title}. Open your to-dos`);
+    return b;
+  }
+  // The last line of the to-do widget: type and press Enter. Whatever is typed survives the widget being drawn again.
+  let typed = "";
+  function addLine(id, preview) {
+    const f = node(preview ? "div" : "form", "pw-add"); f.innerHTML = window.icon("plus");
+    if (preview) { f.append(node("span", "", "Add a to-do")); return f; }
+    const i = node("input"); i.type = "text"; i.maxLength = 140; i.placeholder = "Add a to-do"; i.value = typed; i.autocomplete = "off"; i.setAttribute("aria-label", "Add a to-do");
+    i.oninput = () => { typed = i.value; };
+    i.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); typed = i.value = ""; i.blur(); } };
+    i.onblur = () => setTimeout(() => { if (els[id] && !typingIn(els[id])) render(id); }, 700); // anything that changed meanwhile; late enough for a click on a circle to land
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const text = i.value.trim(); if (!text) return i.blur();
+      typed = i.value = ""; window.todoStore.add(text);
+      const all = window.todoStore.next(), at = all.indexOf(window.todoStore.todos[window.todoStore.todos.length - 1]);
+      i.onblur = null; render(id); $(".pw-add input", els[id])?.focus();
+      if (at >= els[id].querySelectorAll(".pw-todos li").length) window.toast?.("Added to your list"); // it is further down than the widget shows
+    };
+    f.append(i); return f;
+  }
   const subjectColor = (name) => (name ? window.subjects.color(name) : "color-mix(in srgb, var(--text) 35%, transparent)");
 
   // ---------- The widgets ----------
@@ -81,23 +117,31 @@
     },
     todos: {
       name: "Next to-dos", sizes: "msl",
-      face(box, { size }) {
-        const today = ymd(new Date()), rows = { s: 3, m: 4, l: 5 }[size];
-        const next = window.todoStore.next();
-        header(box, "Next up", ...(next.length > rows ? [more(next.length - rows, openTodos)] : []));
-        if (!next.length) { box.append(node("div", "pw-sub", "Nothing on your list"), btn("pw-link", "Add a to-do", openTodos)); return; }
-        const ul = node("ul", "pw-list");
-        for (const t of next.slice(0, rows)) {
-          const li = node("li");
-          const tick = btn("pw-tick", null, () => { li.classList.add("done"); setTimeout(() => window.todoStore.toggle(t.id), 450); });
+      face(box, { id, size, preview }) {
+        const today = ymd(new Date()), next = window.todoStore.next(), finished = window.todoStore.todos.filter((t) => t.done && t.doneOn === today).length;
+        const list = next.slice(0, { s: 2, m: 4, l: 5 }[size]), ring = next.length + finished ? todoRing(next.length, finished) : null;
+        header(box, "To-do", ...(ring ? [ring] : []));
+        if (!next.length) { box.append(node("div", "pw-sub", finished ? "All done" : "Nothing on your list"), addLine(id, preview)); return; }
+        const ul = node("ul", "pw-todos");
+        if (size === "m" && list.length > 2) ul.classList.add("two"); // a second column instead of tiny rows
+        if (list.length > 4) ul.classList.add("tight");
+        for (const t of list) {
+          const li = node("li"), text = btn("pw-todo", null, () => setTask(t.id)), late = t.date && t.date < today;
+          if (t.subject) li.style.setProperty("--c", subjectColor(t.subject));
+          text.title = `Work on this: ${t.text}`;
+          text.append(node("span", "", t.text));
+          if (t.subject || t.date) {
+            const info = node("small");
+            if (t.subject) info.append(t.subject);
+            if (t.subject && t.date) info.append(" \u00b7 ");
+            if (t.date) info.append(node("span", late ? "late" : "", dueName(t.date)));
+            text.append(info);
+          }
+          const tick = btn("pw-tick", null, () => { if (li.classList.contains("done")) return; li.classList.add("done"); ring.fill(); setTimeout(() => window.todoStore.toggle(t.id), 450); });
           tick.setAttribute("aria-label", `Done: ${t.text}`);
-          if (t.subject) tick.style.color = subjectColor(t.subject);
-          const text = btn("pw-text", t.text, () => setTask(t.id)); text.title = `Work on this: ${t.text}`;
-          li.append(tick, text);
-          if (t.date && size !== "s") li.append(node("small", t.date < today ? "late" : "", t.date === today ? "Today" : shortDate(t.date)));
-          ul.append(li);
+          li.append(node("i", "pw-pill"), text, tick); ul.append(li);
         }
-        box.append(ul);
+        box.append(ul, addLine(id, preview));
       },
     },
     countdown: {

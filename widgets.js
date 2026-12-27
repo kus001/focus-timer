@@ -126,6 +126,8 @@
   };
   window.subjects = subjects;
 
+  // doneOn: the day it was finished, for the ring on the to-do widget
+  function setDone(t, on) { t.done = on; if (on) t.doneOn = todayStr(); else delete t.doneOn; }
   function addTodo(text, date = "", subject = "") {
     const parsed = subjects.parse(text.trim());
     text = parsed.text || parsed.subject;
@@ -236,7 +238,7 @@
 
     const cb = document.createElement("input");
     cb.type = "checkbox"; cb.checked = item.done; cb.title = "Mark done";
-    cb.onchange = () => { item.done = cb.checked; save(); renderAll(); };
+    cb.onchange = () => { setDone(item, cb.checked); save(); renderAll(); };
 
     // the name wraps instead of being cut off: a hidden copy of the text (.todo-name::after) sizes the field
     const name = document.createElement("span"), txt = document.createElement("textarea");
@@ -417,7 +419,7 @@
       const li = document.createElement("li");
       li.className = x.done ? "done" : "";
       const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.done;
-      cb.onchange = () => { x.done = cb.checked; save(); renderAll(); };
+      cb.onchange = () => { setDone(x, cb.checked); save(); renderAll(); };
       const span = document.createElement("span"); span.textContent = x.text;
       li.append(cb, span); ul.appendChild(li);
     }
@@ -541,8 +543,9 @@
     // still to do: dated ones first, soonest on top; the rest keep their order
     next() { const open = w.todos.filter((t) => !t.done); return [...open.filter((t) => t.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), ...open.filter((t) => !t.date)]; },
     get linked() { return linkedId(); },
-    toggle(id) { const t = w.todos.find((x) => x.id === id); if (t) { t.done = !t.done; save(); renderAll(); } },
+    toggle(id) { const t = w.todos.find((x) => x.id === id); if (t) { setDone(t, !t.done); save(); renderAll(); } },
     link(id) { const t = w.todos.find((x) => x.id === id); if (t) linkTodo(t); },
+    add: (text) => addTodo(text),
   };
 
   function renderAll() { renderTodos(); renderCalendar(); renderLink(); if (planEl && !planEl.hidden) renderPlan(); window.dispatchEvent(new Event("todos-changed")); }
