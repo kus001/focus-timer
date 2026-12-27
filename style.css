@@ -51,7 +51,6 @@ input, select { font: inherit; }
 .app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
 .topbar { display: flex; justify-content: space-between; align-items: center; padding: 18px 24px; }
 .brand { display: flex; align-items: center; gap: 7px; font-weight: 600; letter-spacing: .04em; opacity: .9; white-space: nowrap; }
-.brand span { font-family: Geist, system-ui, sans-serif; } /* the logo keeps its font, whatever the theme's is */
 .brand .logo { width: 18px; height: 18px; color: var(--accent); flex-shrink: 0; }
 .top-actions { display: flex; gap: 8px; }
 .icon-btn {
@@ -302,7 +301,13 @@ body.zen .topbar:hover { opacity: 1; }
 .todo-filters .clear { margin-left: auto; background: none; }
 .todo-filters .clear:hover { opacity: 1; text-decoration: underline; }
 
-.todo-list, .day-tasks { list-style: none; margin: 0; padding: 0; max-height: 34vh; overflow-y: auto; }
+.todo-list, .day-tasks { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+/* the to-do list shrinks to the room that's left, so only it scrolls; in .flow (fitDock) only the dock does */
+.dock > .widget { flex-shrink: 0; }
+.dock:not(.flow) > #w-todo:not(.collapsed) { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.dock:not(.flow) > #w-todo:not(.collapsed) > .w-body { min-height: 0; display: flex; flex-direction: column; }
+.dock:not(.flow) #w-todo .w-head, .dock:not(.flow) #w-todo .w-body > :not(.todo-list) { flex-shrink: 0; }
+.dock:not(.flow) .todo-list { min-height: 0; }
 .todo { display: flex; align-items: center; gap: 6px; padding: 4px 4px; border-radius: 10px; }
 .todo:hover { background: rgba(255,255,255,.06); }
 .todo.dragging { opacity: .4; }
@@ -326,11 +331,15 @@ body.zen .topbar:hover { opacity: 1; }
 .cal-nav { display: flex; gap: 2px; }
 .cal-nav button { border: 0; background: rgba(255,255,255,.06); border-radius: 8px; padding: 3px 9px; font-size: 13px; }
 .cal-nav button:hover { background: rgba(255,255,255,.15); }
-.cal-title { font-size: 13px; opacity: .75; margin-bottom: 8px; text-align: center; }
+.cal-title { font-size: 13px; opacity: .6; margin-left: auto; margin-right: 10px; white-space: nowrap; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
 .dow { font-size: 11px; opacity: .45; padding: 2px 0 4px; }
 .day { position: relative; border: 0; background: none; aspect-ratio: 1; border-radius: 9px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .day:hover { background: rgba(255,255,255,.1); }
+/* shorter days in the left menu, so the to-dos under the calendar get the room; taller again for thumbs */
+.dock .day { aspect-ratio: auto; height: 32px; }
+.dock .day .dots { bottom: 2px; }
+@media (hover: none) and (pointer: coarse) { .dock .day { height: 38px; } }
 .day.other { opacity: .3; }
 .day.today { color: var(--accent); font-weight: 700; }
 .day.sel { background: var(--accent); color: var(--on-accent); font-weight: 700; }
@@ -344,6 +353,7 @@ body.zen .topbar:hover { opacity: 1; }
 .day-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-bottom: 6px; }
 .focus-stat { font-size: 12px; opacity: .7; }
 .day-tasks { max-height: 18vh; margin-bottom: 8px; }
+.dock.flow .day-tasks { max-height: none; }
 .day-tasks li { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 2px; }
 .day-tasks li.done span { text-decoration: line-through; opacity: .5; }
 @media (max-width: 999px) { .dock .widget { background: rgba(15,15,22,.85); } }
@@ -729,7 +739,6 @@ body.light .my-theme.active .preset { border-color: var(--text); }
   .top-left { gap: 8px; }
   .icon-btn { width: 38px; height: 38px; border-radius: 10px; }
   #help-btn { display: none; }       /* no keyboard or fullscreen on most phones */
-  .brand span { display: none; }
   .center { gap: 20px; padding: 0 14px 96px; }
   .modes .mode { padding: 7px 12px; font-size: 13.5px; }
   .task input { width: min(420px, calc(100vw - 40px)); }
@@ -942,10 +951,8 @@ body.pw-over .quote { opacity: 1 !important; }
 /* logo: links to GitHub; on hover the mark turns a half-turn and the wordmark opens up slightly */
 a.brand { color: inherit; text-decoration: none; cursor: pointer; transition: opacity .3s ease; }
 a.brand .logo { transition: transform .6s cubic-bezier(.3,1.4,.5,1); }
-a.brand span { transition: letter-spacing .4s ease; }
 a.brand:hover { opacity: 1; }
 a.brand:hover .logo { transform: rotate(180deg); }
-a.brand:hover span { letter-spacing: .09em; }
 a.brand:active .logo { transform: rotate(180deg) scale(.88); transition-duration: .15s; }
 a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
 

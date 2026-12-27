@@ -32,7 +32,17 @@
   // ---------- Dock open / collapse ----------
   const dock = $("#dock");
   // When the widgets are taller than the screen the dock itself must catch touches, or it can't be scrolled
-  function markDockScroll() { dock.classList.toggle("scrolls", dock.scrollHeight > dock.clientHeight + 2); }
+  function markDockScroll() { fitDock(); dock.classList.toggle("scrolls", dock.scrollHeight > dock.clientHeight + 2); }
+  // One scrollbar, never two: the to-do list takes the room the calendar leaves and scrolls by itself.
+  // With too little room for that, nothing inside is capped and the whole dock scrolls as one page ("flow").
+  function fitDock() {
+    const todo = $("#w-todo"), ul = $("#todo-list");
+    if (!dock.clientHeight || todo.classList.contains("collapsed")) return;
+    const others = [...dock.children].filter((c) => c !== todo && c.offsetHeight);
+    const gap = parseFloat(getComputedStyle(dock).rowGap) || 0;
+    const room = dock.clientHeight - (todo.offsetHeight - ul.offsetHeight) - others.reduce((sum, c) => sum + c.offsetHeight + gap, 0);
+    dock.classList.toggle("flow", room < (dock.classList.contains("flow") ? 190 : 170)); // the gap between the two stops it flipping back and forth
+  }
   addEventListener("resize", () => markDockScroll());
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => markDockScroll()); ro.observe(dock); [...dock.children].forEach((c) => ro.observe(c)); }
   function applyDock() {
@@ -290,12 +300,14 @@
 
   $("#cal-prev").onclick = () => { const d = monthDate(); setMonth(new Date(d.getFullYear(), d.getMonth() - 1, 1)); };
   $("#cal-next").onclick = () => { const d = monthDate(); setMonth(new Date(d.getFullYear(), d.getMonth() + 1, 1)); };
-  $("#cal-today").onclick = () => { w.selected = todayStr(); setMonth(new Date()); };
+  let dayOpen = false; // a day's own to-dos show once you click it, and hide when you click it again
+  $("#cal-today").onclick = () => { dayOpen = false; w.selected = todayStr(); setMonth(new Date()); };
 
-  const monthName = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }), dayLetter = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
+  const dayLetter = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
   function renderCalendar() {
     const first = monthDate();
-    $("#cal-title").textContent = monthName.format(first);
+    // the year only when it isn't this one, so it fits beside the arrows
+    $("#cal-title").textContent = first.toLocaleDateString(undefined, first.getFullYear() === new Date().getFullYear() ? { month: "long" } : { month: "short", year: "numeric" });
     const grid = $("#cal-grid");
     grid.innerHTML = "";
     // weekday headers, starting Sunday
@@ -311,7 +323,8 @@
     for (const x of w.todos) if (x.date) (byDate[x.date] ||= []).push(x);
     const exams = {};
     for (const x of window.exams?.list() || []) (exams[x.date] ||= []).push(x);
-    for (let i = 0; i < 42; i++) {
+    const cells = Math.ceil((first.getDay() + new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()) / 7) * 7; // no empty last row
+    for (let i = 0; i < cells; i++) {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       const s = ymd(d);
       const b = document.createElement("button");
@@ -340,7 +353,7 @@
         b.dataset.tip = `<b>${esc(day)}</b>` + say.map(([text, c]) => `<br><i class="sdot" style="--c:${esc(c)}"></i>${esc(text)}`).join("");
         b.setAttribute("aria-label", `${day}: ${say.map((x) => x[0]).join(", ")}`);
       }
-      b.onclick = () => { w.selected = s; save(); renderCalendar(); };
+      b.onclick = () => { dayOpen = !(dayOpen && w.selected === s); w.selected = s; save(); renderCalendar(); };
       grid.appendChild(b);
     }
     renderDay();
@@ -349,6 +362,7 @@
   function renderDay() {
     const s = w.selected;
     const box = $("#cal-day");
+    box.hidden = !dayOpen;
     const d = parseYmd(s);
     const mins = w.focusLog[s] || 0;
     const tasks = w.todos.filter((x) => x.date === s);
