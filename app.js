@@ -1299,7 +1299,7 @@
     const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 30));
     const LENS = [["lens-refract", 48, 2], ["lens-refract-sq", 40, 4]];
     const GLASS = [["glass", 33, 2.3, .045], ["glass-sq", 28, 4, .045]];
-    const MENU = [["glass-menu", 17, 3.4, 166, 50, 8.5, 12], ["glass-tab", 17, 3.4, 82, 58, 5, 8]];
+    const MENU = [["glass-menu", 17, 3.4, 166, 50, 8.5, 12], ["glass-tab", 17, 3.4, 82, 58, 5, 8], ["glass-dock", 13, 3.4, 158, 34, 6.7, 9.5]];
     if (!canRefract) LENS.length = 0;
     const maps = {}, jobs = [
       ...GLASS.map(([id, r, p]) => () => (maps[id] = glassMap(r, p))),
@@ -1448,13 +1448,14 @@
 
   // The same glass for the settings menu and the to-do menu's tabs: grab the highlighted one and slide it to another.
   // Works down the side (wide panel) and across the top (small windows).
-  function bindTabGlass(nav, sel) {
+  // PAD: how far the glass reaches past the tab, R: its corners, DIP: how much the words shrink halfway between two tabs
+  function bindTabGlass(nav, sel, PAD = 5, R = 17, DIP = .19) {
     const tabs = $$(sel, nav);
     const g = document.createElement("span"); g.className = "tab-glass"; g.setAttribute("aria-hidden", "true");
     g.innerHTML = `<span class="lens"><span class="warp"><span class="cut"><span class="in"></span></span></span></span><span class="edge"></span>`;
     nav.append(g); g.classList.toggle("refract", canRefract);
     const lens = $(".in", g);
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, PAD = 5;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let drag = null, raf = 0, landT = 0, pos = 0, vel = 0, target = 0, down = true;
     const mid = (t) => down ? t.offsetTop + t.offsetHeight / 2 : t.offsetLeft + t.offsetWidth / 2;
     const near = (p) => tabs.reduce((a, b) => Math.abs(mid(b) - p) < Math.abs(mid(a) - p) ? b : a);
@@ -1470,25 +1471,25 @@
       }
     };
     const cutOut = (x, y, w, h) => {
-      const r = Math.min(17, h / 2, w / 2);
+      const r = Math.min(R, h / 2, w / 2);
       for (const t of tabs) {
         const l = x - t.offsetLeft, o = y - t.offsetTop;
         if (o > t.offsetHeight || o + h < 0 || l > t.offsetWidth || l + w < 0) { t.style.clipPath = ""; continue; }
         t.style.clipPath = `path(evenodd, "M-20 -20H600V200H-20Z M${l + r} ${o}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z")`;
       }
     };
-    const place = (p, pad, t = near(p)) => {
-      const w = t.offsetWidth + pad * 2, h = t.offsetHeight + pad * 2;
+    const place = (p, on, t = near(p)) => {
+      const pad = on ? PAD : 0, w = t.offsetWidth + pad * 2, h = t.offsetHeight + pad * 2;
       g.style.width = w + "px"; g.style.height = h + "px";
       const x = down ? t.offsetLeft - pad : p - w / 2, y = down ? p - h / 2 : t.offsetTop - pad;
       // bigger over a word; between two words it takes in a little more, so neither disappears
-      const off = Math.min(1, Math.abs(p - mid(t)) / ((down ? t.offsetHeight : t.offsetWidth) / 2)), scale = pad ? 1.07 - .19 * off * off * (3 - 2 * off) : 1;
+      const off = Math.min(1, Math.abs(p - mid(t)) / ((down ? t.offsetHeight : t.offsetWidth) / 2)), scale = on ? 1.07 - DIP * off * off * (3 - 2 * off) : 1;
       g.style.transform = `translate(${x}px, ${y}px)`;
       lens.style.transformOrigin = `${x + w / 2}px ${y + h / 2}px`;
       lens.style.transform = `translate(${-x}px, ${-y}px) scale(${scale})`;
-      if (pad) cutOut(x, y, w, h);
+      if (on) cutOut(x, y, w, h);
     };
-    const step = () => { vel = (vel + (target - pos) * .3) * .42; pos += vel; place(pos, PAD); raf = requestAnimationFrame(step); };
+    const step = () => { vel = (vel + (target - pos) * .3) * .42; pos += vel; place(pos, true); raf = requestAnimationFrame(step); };
     nav.addEventListener("pointerdown", (e) => {
       const act = e.target.closest(sel + ".active");
       if (!act || e.button > 0) return;
@@ -1506,12 +1507,12 @@
       if (!drag.moved) {
         drag.moved = true; nav.setPointerCapture(e.pointerId);
         clearTimeout(landT); cancelAnimationFrame(raf); copy(); nav.classList.toggle("down", down);
-        nav.classList.remove("landing"); pos = drag.c0; vel = 0; place(pos, 0); void g.offsetWidth;
+        nav.classList.remove("landing"); pos = drag.c0; vel = 0; place(pos, false); void g.offsetWidth;
         nav.classList.add("jelly");
         if (!reduce) raf = requestAnimationFrame(step);
       }
       target = t;
-      if (reduce) place(pos = t, PAD);
+      if (reduce) place(pos = t, true);
     });
     const end = (e) => {
       if (!drag || e.pointerId !== drag.id) return;
@@ -1519,7 +1520,7 @@
       if (!moved) return;
       cancelAnimationFrame(raf);
       const to = near(target); // where the pointer let go, not where the glass has got to
-      nav.classList.add("landing"); place(mid(to), 0, to); tabs.forEach((x) => (x.style.clipPath = "")); // the glass shrinks onto the highlight and melts into it
+      nav.classList.add("landing"); place(mid(to), false, to); tabs.forEach((x) => (x.style.clipPath = "")); // the glass shrinks onto the highlight and melts into it
       if (!to.classList.contains("active")) to.click();
       landT = setTimeout(() => { nav.classList.remove("jelly", "landing"); }, 340);
     };
@@ -2061,7 +2062,7 @@
     $("#skip-btn").onclick = () => { if (strictBlocks("skip")) return; countEarly(); setMode(nextMode()); renderSessions(); };
     $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; switchMode(b.dataset.mode); }));
     bindPillDrag();
-    bindTabGlass($("#panel .tabs"), ".tab"); bindTabGlass($("#w-tabs"), ".dtab");
+    bindTabGlass($("#panel .tabs"), ".tab"); bindTabGlass($("#w-tabs"), ".dtab", 0, 13, .1);
     bindRare();
     const clearFind = bindFind();
     bindLiveClock();
