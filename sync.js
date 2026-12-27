@@ -53,6 +53,7 @@
       const list = w.todos.filter((t) => isObj(t) && t.id);
       for (const t of list) add("t:" + t.id, t);
       if (list.length) add("x:order", { ids: list.map((t) => t.id) });
+      if (isObj(w.subj?.colors) && Object.keys(w.subj.colors).length) add("x:subjects", { colors: Object.fromEntries(Object.entries(w.subj.colors).map(([k, i]) => [k, i + 1])), off: [].concat(w.subj.off || []) }); // counted from 1: zeros are left out
     },
     [P](p, add, parts) {
       if (!isObj(p?.data)) return;
@@ -200,6 +201,7 @@
         return { done: false, date: "", subject: "", ...clone(val(id)), id: i };
       });
     }
+    if (differs("x:subjects")) { const v = val("x:subjects"); part(W, {}).subj = { colors: Object.fromEntries(Object.entries(v.colors || {}).map(([k, i]) => [k, i - 1])), off: v.off || [] }; }
     if (changed("g")) part(S, {}).weekGoals = of("g").sort().map((id) => clone(val(id)));
     if (changed("e")) part(S, {}).exams = of("e").sort().map((id) => clone(val(id)));
     for (const id of of("n")) if (differs(id)) (part(S, {}).dayGoals ??= {})[id.slice(2)] = +val(id).h || 0;

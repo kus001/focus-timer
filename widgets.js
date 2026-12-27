@@ -25,6 +25,7 @@
     todos: [],
     focusLog: {},              // { "2026-12-06": minutes }
     doneLog: {},               // { "2026-12-06": finished to-dos deleted since }, so recaps still count them
+    subj: { colors: {}, off: [] }, // each subject's own color (a place in SUBJ_COLORS), and the ones taken off the list
   };
   function load() {
     const d = store.like(EMPTY, store.read(KEY) || {});
@@ -32,6 +33,8 @@
     d.focusLog = Object.fromEntries(Object.entries(d.focusLog).filter(([k, m]) => store.isDay(k) && m > 0).map(([k, m]) => [k, +m]));
     if (d.tab !== "cal") d.tab = "todo";
     d.listH = d.listH > 0 ? Math.max(LIST_MIN, d.listH) : 0;
+    const taken = new Set();
+    d.subj = { colors: Object.fromEntries(Object.entries(d.subj.colors).filter(([, i]) => Number.isInteger(i) && i >= 0 && !taken.has(i) && taken.add(i))), off: d.subj.off.map(String) };
     return { ...d, calMonth: null /* "2026-12" */, selected: todayStr() }; // the calendar always opens on today
   }
   let w = load();
@@ -128,14 +131,45 @@
   }
 
   // Subjects: type "#name" in a task ("Essay #english"); it becomes a colored subject chip
-  const SUBJ_COLORS = ["#7aa2f7", "#8cc265", "#b392f0", "#ef7f8f", "#d9b75c", "#e0a458", "#c7a6e8", "#4fc1d6"];
+  // No two subjects share a color. These are picked to look as different as possible, the clearest ones first.
+  const SUBJ_COLORS = ["#7aa2f7", "#8cc265", "#b392f0", "#ef7f8f", "#d9b75c", "#4fc1d6", "#f98a32", "#ee8fd6", "#48987c", "#d75746", "#c4e057", "#b07a00",
+    "#c159ab", "#0091c8", "#5fe3bd", "#8471e2", "#dec8e5", "#86e2f2", "#5f9915", "#8d809c", "#f1a996", "#9d9a7a", "#aac6af", "#bea1b6"];
+  // Colors used to follow from the name alone, from a list of 8: a subject keeps that one if it's still free
+  const OLD_PLACE = [0, 1, 2, 3, 4, null, null, 5];
+  const oldColor = (name) => { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0) % 8; };
+  const logged = () => { const s = store.read("focus-timer:stats:v1") || {}; return { log: [].concat(s.log || []).filter(store.isObj), plans: [...[].concat(s.weekGoals || []), ...[].concat(s.exams || [])].filter(store.isObj) }; };
+  const subjOf = (e) => String(e.subject || subjects.parse(e.task || "").subject || "");
+  // Gives every subject in use a color of its own, the most used first. A color stays once it is given.
+  function giveColors() {
+    const { log, plans } = logged(), n = {}, count = (name, k) => { name = String(name || "").toLowerCase(); if (name) n[name] = (n[name] || 0) + k; };
+    for (const t of w.todos) count(t.subject, 1);
+    for (const e of log) count(subjOf(e), 1);
+    for (const g of plans) count(g.subject || g.name, 1);
+    const map = w.subj.colors, missing = Object.keys(n).filter((k) => !Object.hasOwn(map, k)).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1));
+    if (!missing.length) return;
+    if (Object.keys(map).length + missing.length > SUBJ_COLORS.length) for (const k in map) if (!Object.hasOwn(n, k)) delete map[k]; // make room
+    for (const k of missing) map[k] = nextColor(k);
+    save();
+  }
+  function nextColor(name) {
+    const used = new Set(Object.values(w.subj.colors)), old = OLD_PLACE[oldColor(name)]; let i = 0;
+    if (old != null && !used.has(old)) return old;
+    while (used.has(i)) i++;
+    return i;
+  }
+  const colorAt = (i) => SUBJ_COLORS[i] || `hsl(${Math.round(i * 137.5) % 360} ${i % 2 ? 45 : 70}% ${i % 3 ? 66 : 54}%)`;
   const subjects = {
     parse(text) {
       let subject = "";
       const clean = String(text).replace(/(^|\s)#([\p{L}\p{N}_-]{1,24})/gu, (m, sp, tag) => { if (!subject) subject = tag.toLowerCase(); return sp; }).replace(/\s{2,}/g, " ").trim();
       return { text: clean, subject };
     },
-    color(name) { let h = 2166136261; for (const c of String(name)) h = Math.imul(h ^ c.codePointAt(0), 16777619); return SUBJ_COLORS[(h >>> 0) % SUBJ_COLORS.length]; },
+    color(name) {
+      const k = String(name).toLowerCase(), map = w.subj.colors;
+      if (!Object.hasOwn(map, k)) giveColors();
+      return colorAt(Object.hasOwn(map, k) ? map[k] : nextColor(k)); // not in use yet, like a name being typed: the color it would get
+    },
+    isOff: (name) => w.subj.off.includes(String(name).toLowerCase()),
   };
   window.subjects = subjects;
 
@@ -208,9 +242,27 @@
   function knownSubjects() {
     const n = {};
     for (const t of w.todos) if (t.subject) n[t.subject] = (n[t.subject] || 0) + 1;
-    try { for (const e of JSON.parse(localStorage.getItem("focus-timer:stats:v1") || "{}").log || []) { const sj = e.subject || subjects.parse(e.task || "").subject; if (sj) n[sj] = (n[sj] || 0) + 1; } } catch {}
+    for (const e of logged().log) { const sj = subjOf(e); if (sj && !subjects.isOff(sj)) n[sj] = (n[sj] || 0) + 1; }
     return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b));
   }
+  // Takes a subject off the list and off its to-dos. Time already logged keeps it, and using the name again brings it back.
+  function removeSubj(name) {
+    const had = w.todos.filter((t) => t.subject === name).map((t) => t.id), key = name.toLowerCase();
+    for (const t of w.todos) if (t.subject === name) t.subject = "";
+    if (!subjects.isOff(key)) w.subj.off.push(key);
+    if (newSubj === name) { newSubj = ""; paintSubjBtn(); }
+    save(); renderAll();
+    window.toast?.(`Removed ${name}`, { label: "Undo", run() {
+      w.subj.off = w.subj.off.filter((x) => x !== key);
+      for (const t of w.todos) if (had.includes(t.id) && !t.subject) t.subject = name;
+      save(); renderAll();
+    } });
+  }
+  function backOn(name) { // used again
+    const key = String(name || "").toLowerCase();
+    if (key && subjects.isOff(key)) { w.subj.off = w.subj.off.filter((x) => x !== key); save(); }
+  }
+  window.addEventListener("session-logged", (e) => backOn(e.detail.entry.subject));
   const subjMenu = document.createElement("div");
   subjMenu.id = "subj-menu"; subjMenu.className = "task-menu subj-menu"; subjMenu.hidden = true;
   subjMenu.setAttribute("role", "menu");
@@ -240,7 +292,19 @@
     subjMenu.innerHTML = `<div class="task-menu-head">Subject</div>`;
     const list = knownSubjects();
     if (current && !list.includes(current)) list.unshift(current);
-    for (const n of list) subjMenu.append(opt(n, n));
+    for (const n of list) {
+      const row = document.createElement("div"), x = document.createElement("button"); row.className = "subj-row";
+      x.type = "button"; x.className = "subj-del"; x.innerHTML = icon("close"); x.title = "Remove"; x.setAttribute("aria-label", `Remove ${n}`);
+      x.onclick = () => {
+        const at = list.indexOf(n), wasOn = n === current;
+        removeSubj(n);
+        if (wasOn) { closeSubj(); return onPick(""); }
+        if (subjMenu.hidden) return;
+        fillSubj(current, onPick); // stays open, so several can go in a row
+        (subjMenu.querySelectorAll(".subj-del")[Math.min(at, list.length - 2)] || subjMenu.querySelector("input")).focus({ preventScroll: true });
+      };
+      row.append(opt(n, n), x); subjMenu.append(row);
+    }
     subjMenu.append(opt("", "No subject", " plain"));
     const f = document.createElement("form"); f.className = "subj-new"; f.autocomplete = "off";
     f.innerHTML = `${icon("plus")}<input type="text" maxlength="24" placeholder="New subject" aria-label="New subject" />`;
@@ -650,7 +714,7 @@
     show: () => showTab("todo"),
   };
 
-  function renderAll() { renderTodos(); renderCalendar(); renderLink(); if (planEl && !planEl.hidden) renderPlan(); window.dispatchEvent(new Event("todos-changed")); }
+  function renderAll() { for (const t of w.todos) if (w.subj.off.length) backOn(t.subject); renderTodos(); renderCalendar(); renderLink(); if (planEl && !planEl.hidden) renderPlan(); window.dispatchEvent(new Event("todos-changed")); }
 
   // ---------- Plan tomorrow: pick tomorrow's to-dos and a focus target, all saved as you go ----------
   var planEl = null, planMoved = "";

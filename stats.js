@@ -221,7 +221,7 @@
     const set = new Set();
     (window.todoStore?.todos || []).forEach((t) => t.subject && set.add(t.subject));
     const since = Date.now() - 90 * 864e5;
-    st.log.forEach((e) => { if (e.t > since) { const s = SUBJ(e); if (s) set.add(s); } });
+    st.log.forEach((e) => { if (e.t > since) { const s = SUBJ(e); if (s && !window.subjects.isOff(s)) set.add(s); } });
     st.weekGoals.forEach((g) => g.subject && set.add(g.subject));
     st.exams.forEach((x) => x.subject && set.add(x.subject));
     return [...set].sort();

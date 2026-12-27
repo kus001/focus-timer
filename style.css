@@ -1576,6 +1576,13 @@ body.light .subj-btn.set { color: color-mix(in srgb, var(--c) 70%, #000); backgr
 .subj-menu .task-opt { font-size: 13.5px; padding: 7px 8px; }
 .subj-menu .task-opt svg { width: 14px; height: 14px; opacity: .7; }
 .subj-menu .task-opt.plain .name { opacity: .65; }
+.subj-row { display: flex; align-items: center; border-radius: 8px; }
+.subj-row .task-opt { flex: 1; min-width: 0; }
+.subj-del { flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; margin-right: 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; opacity: 0; cursor: pointer; transition: opacity .15s; }
+.subj-del svg { width: 12px; height: 12px; }
+.subj-row:hover .subj-del, .subj-del:focus-visible { opacity: .5; }
+.subj-row .subj-del:hover { opacity: 1; }
+@media (hover: none) { .subj-del { opacity: .4; } }
 .subj-new { display: flex; align-items: center; gap: 8px; margin: 4px 2px 2px; padding: 6px 8px 2px; border-top: 1px solid rgba(255,255,255,.08); }
 .subj-new svg { width: 14px; height: 14px; opacity: .5; flex-shrink: 0; }
 .subj-new input { flex: 1; min-width: 0; height: 30px; border: 0; background: none; color: inherit; font: inherit; font-size: 13.5px; outline: none; }
