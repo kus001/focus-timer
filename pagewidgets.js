@@ -46,7 +46,6 @@
   let placed = {};           // id -> where it is now
   let keep = "";             // the one whose size was just picked: the others shrink first
   const editing = new Set(); // countdowns whose name and date are being typed
-  let addingHabit = false;
   let drag = null;
   const strict = () => body.classList.contains("strict");
   const phone = matchMedia("(max-width: 600px), (max-height: 500px) and (pointer: coarse)"); // same as "Phones: just the timer" in style.css
@@ -93,25 +92,29 @@
     b.title = `${left} left${done ? `, ${done} done today` : ""}`; b.setAttribute("aria-label", `${b.title}. ${hint}`);
     return b;
   }
-  // The last line of the to-do widget: type and press Enter. Whatever is typed survives the widget being drawn again.
-  let typed = "";
-  function addLine(id, preview) {
+  // The last line of the to-do and habits widgets: type and press Enter. Whatever is typed survives the widget being drawn again.
+  const drafts = {};
+  function addLine(id, preview, label, max, add, leave) {
     const f = node(preview ? "div" : "form", "pw-add"); f.innerHTML = window.icon("plus");
-    if (preview) { f.append(node("span", "", "Add a to-do")); return f; }
-    const i = node("input"); i.type = "text"; i.maxLength = 140; i.placeholder = "Add a to-do"; i.value = typed; i.autocomplete = "off"; i.setAttribute("aria-label", "Add a to-do");
-    i.oninput = () => { typed = i.value; };
-    i.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); typed = i.value = ""; i.blur(); } };
-    i.onblur = () => setTimeout(() => { if (els[id] && !typingIn(els[id])) render(id); }, 700); // anything that changed meanwhile; late enough for a click on a circle to land
+    if (preview) { f.append(node("span", "", label)); return f; }
+    const i = node("input"); i.type = "text"; i.maxLength = max; i.placeholder = label; i.value = drafts[id] || ""; i.autocomplete = "off"; i.setAttribute("aria-label", label);
+    i.oninput = () => { drafts[id] = i.value; };
+    i.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); drafts[id] = i.value = ""; i.blur(); } };
+    i.onblur = () => setTimeout(() => { if (els[id] && !typingIn(els[id])) { leave?.(); render(id); } }, 700); // anything that changed meanwhile; late enough for a click on a circle to land
     f.onsubmit = (e) => {
       e.preventDefault();
       const text = i.value.trim(); if (!text) return i.blur();
-      typed = i.value = ""; window.todoStore.add(text);
-      const all = window.todoStore.next(), at = all.indexOf(window.todoStore.todos[window.todoStore.todos.length - 1]);
+      drafts[id] = i.value = ""; const after = add(text);
       i.onblur = null; render(id); $(".pw-add input", els[id])?.focus();
-      if (at >= els[id].querySelectorAll(".pw-todos li").length) window.toast?.("Added to your list"); // it is further down than the widget shows
+      after?.();
     };
     f.append(i); return f;
   }
+  const addTodo = (id) => (text) => {
+    window.todoStore.add(text);
+    const all = window.todoStore.next(), at = all.indexOf(window.todoStore.todos[window.todoStore.todos.length - 1]);
+    return () => { if (at >= els[id].querySelectorAll(".pw-todos li").length) window.toast?.("Added to your list"); }; // it is further down than the widget shows
+  };
   const subjectColor = (name) => (name ? window.subjects.color(name) : "color-mix(in srgb, var(--text) 35%, transparent)");
 
   // ---------- The widgets ----------
@@ -138,7 +141,7 @@
         const today = ymd(new Date()), next = window.todoStore.next(), finished = window.todoStore.todos.filter((t) => t.done && t.doneOn === today).length;
         const list = next.slice(0, { s: 2, m: 4, l: 5 }[size]), ring = next.length + finished ? todoRing(next.length, finished) : null;
         header(box, "To-do", ...(ring ? [ring] : []));
-        if (!next.length) { box.append(node("div", "pw-sub", finished ? "All done" : "Nothing on your list"), addLine(id, preview)); return; }
+        if (!next.length) { box.append(node("div", "pw-sub", finished ? "All done" : "Nothing on your list"), addLine(id, preview, "Add a to-do", 140, addTodo(id))); return; }
         const ul = node("ul", "pw-todos");
         if (size === "m" && list.length > 2) ul.classList.add("two"); // a second column instead of tiny rows
         if (list.length > 4) ul.classList.add("tight");
@@ -160,7 +163,7 @@
           tick.setAttribute("aria-label", `Done: ${t.text}`);
           li.append(node("i", "pw-pill"), text, tick); ul.append(li);
         }
-        box.append(ul, addLine(id, preview));
+        box.append(ul, addLine(id, preview, "Add a to-do", 140, addTodo(id)));
       },
     },
     countdown: {
@@ -233,7 +236,6 @@
     },
     habits: {
       name: "Daily habits", sizes: "sml",
-      tools: (id, data) => (data.items?.length && data.items.length < MAX_HABITS && sizeOf(id) !== "l" ? [iconBtn("plus", "Add a habit", () => startHabit(id))] : []),
       face(box, { id, data, size, preview }) {
         const sample = preview && !data.items?.length;
         const items = sample ? [{ id: "a", text: "Gym" }, { id: "b", text: "Read 10 pages" }, { id: "c", text: "Sleep by 11" }] : data.items || [];
@@ -265,16 +267,10 @@
           ul.append(li);
         }
         box.append(ul);
-        if (preview) return;
-        if (addingHabit) {
-          const f = node("form", "pw-form"), i = node("input"); i.type = "text"; i.maxLength = 40; i.placeholder = "Read 10 pages"; i.setAttribute("aria-label", "New habit");
-          f.append(i);
-          const take = () => { const text = i.value.trim(); i.onblur = null; if (text) { (data.items = data.items || []).push({ id: uid(), text }); save(); } return text; };
-          f.onsubmit = (e) => { e.preventDefault(); addingHabit = !!take() && data.items.length < MAX_HABITS; render(id); if (addingHabit) $("input", els[id]).focus(); };
-          i.onblur = () => { take(); addingHabit = false; setTimeout(() => { render(id); renderTray(); }, 0); };
-          i.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); i.onblur = null; addingHabit = false; render(id); } };
-          box.append(f); f.scrollIntoView?.({ block: "nearest" });
-        } else if (!items.length || (size === "l" && items.length < MAX_HABITS)) { const a = btn("pw-add", null, () => startHabit(id)); a.innerHTML = window.icon("plus"); a.append("Add a habit"); box.append(a); }
+        if (preview || items.length >= MAX_HABITS) return;
+        const add = (text) => { (data.items = data.items || []).push({ id: uid(), text }); save(); renderTray(); };
+        // a habit typed but not entered is kept when you click away
+        box.append(addLine(id, false, "Add a habit", 40, add, () => { const text = (drafts[id] || "").trim(); drafts[id] = ""; if (text && (data.items?.length || 0) < MAX_HABITS) add(text); }));
       },
     },
     goals: {
@@ -425,7 +421,6 @@
     form.onkeydown = (e) => { if (e.key === "Escape" && data.date) { e.stopPropagation(); editing.delete(id); render(id); } };
     box.append(form);
   }
-  function startHabit(id) { addingHabit = true; render(id); $("input", els[id]).focus({ preventScroll: true }); }
 
   // ---------- Graphs: the same minutes, four ways to look at them ----------
   const STYLES = { bars: ["chart", "Bars"], line: ["trend", "Line"], heat: ["heat", "Heatmap"], rings: ["ring", "Goal rings"] };
@@ -742,8 +737,7 @@
   // ones that start empty: clear the tray out of the way and start typing
   function startTyping(id) {
     const kind = kindOf(id), data = dataOf(id);
-    if (kind === "habits" && !data.items?.length) { addingHabit = true; render(id); }
-    else if (!(kind === "countdown" && !data.date) && !(kind === "note" && !data.text)) return;
+    if (!(kind === "habits" && !data.items?.length) && !(kind === "countdown" && !data.date) && !(kind === "note" && !data.text)) return;
     openTray(false);
     setTimeout(() => { const i = els[id] && $("input, textarea", els[id]); i?.focus({ preventScroll: true }); if (body.classList.contains("pw-stacked")) i?.scrollIntoView({ block: "center" }); }, 60);
   }
@@ -751,7 +745,7 @@
     const el = els[id];
     delete st.on[id]; delete els[id]; delete shown[id]; delete placed[id]; editing.delete(id); if (keep === id) keep = "";
     if (id.includes("-")) delete st.data[id];
-    if (kindOf(id) === "habits") addingHabit = false;
+    delete drafts[id];
     save(); if (!tileIds().length) arrange(false);
     if (id === "quote") { // switch it off right away and fade out a copy
       const copy = window.quoteBox.el.cloneNode(true); copy.removeAttribute("id");
