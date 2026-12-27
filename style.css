@@ -2974,3 +2974,5 @@ body.light .dv-block.hab { background: color-mix(in srgb, var(--c) 6%, #fff); }
   .narrow .hb-dots i { width: 6px; height: 6px; }
   .narrow .tasks.hb li { gap: 6px; }
 }
+.pw-clock { margin-right: -5px; }
+.pw-clock.on { color: var(--accent); opacity: .85; }

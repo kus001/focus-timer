@@ -116,7 +116,18 @@
     return () => { if (at >= els[id].querySelectorAll(".pw-todos li").length) window.toast?.("Added to your list"); }; // it is further down than the widget shows
   };
   // A habit can be timed: a play button takes the place of its color bar, and today's minutes sit after its name
+  // Not every habit takes time ("eat healthy"). Its name gives a first guess, time already put in says yes,
+  // and the little clock on its line changes it. Saved as words, because sync leaves out a plain "false".
+  const DOING = /\b(work|working|workout|works? ?out|gym|train(ing)?|lift(ing)?|exercis\w*|cardio|run(ning)?|jog(ging)?|walk(ing)?|swim(ming)?|bik(e|ing)|cycling|yoga|stretch(ing)?|practi[cs]\w*|read(ing)?|study(ing)?|homework|revis\w*|review|writ(e|ing)|journal(ing)?|meditat\w*|pray(er|ing)?|cod(e|ing)|program(ming)?|draw(ing)?|paint(ing)?|piano|guitar|language)\b|\d\s*(m|h|mins?|minutes?|hrs?|hours?)\b/i;
+  const NOT_DOING = /^\s*(no|not|don'?t|stop|quit|avoid|less|never|without)\b/i;
+  const takesTime = (h) => (h.timed ? h.timed === "yes" : (DOING.test(h.text) && !NOT_DOING.test(h.text)) || (window.habitTime?.sessions(0) || []).some((e) => e.id === h.id));
   function timed(li, it, size) {
+    const can = takesTime(it), running = window.liveFocus?.().habit === it.id;
+    if (size !== "s" && !running) { // small has no room for it next to the name
+      const c = btn("pw-del pw-clock", null, () => { it.timed = can ? "no" : "yes"; save(); render("habits"); window.toast?.(can ? `${it.text}: just a check now` : `${it.text}: you can time it now`); });
+      c.innerHTML = window.icon("clock"); c.title = can ? "Doesn't need time" : "Time this one"; c.setAttribute("aria-label", `${c.title}: ${it.text}`); c.classList.toggle("on", can); li.append(c);
+    }
+    if (!can && !running) return;
     const live = window.liveFocus?.(), mine = live?.habit === it.id && live.on, going = mine && live.running;
     const b = btn("pw-play", null, () => fire("time-habit", { id: it.id, name: it.text, go: true }));
     b.innerHTML = window.icon(going ? "pause" : "play"); b.title = going ? "Pause" : mine ? "Keep going" : "Start the timer on this";
@@ -125,8 +136,8 @@
     const m = window.habitTime?.since(it.id, new Date().setHours(0, 0, 0, 0)) || 0, name = $(".pw-todo > span", li);
     if (m >= 1) { name.textContent = ""; name.classList.add("timed"); name.append(node("span", "", it.text), node("small", "", fmtMins(m))); }
   }
-  // the habits on the page, for the timer's task list
-  window.habitList = () => (phone.matches || !st.on.habits ? [] : (st.data.habits?.items || []).map((h) => ({ id: h.id, name: h.text })));
+  // the habits on the page that take time, for the timer's task list
+  window.habitList = (all) => (phone.matches || !st.on.habits ? [] : (st.data.habits?.items || []).filter((h) => all || takesTime(h)).map((h) => ({ id: h.id, name: h.text })));
   addEventListener("habit-logged", (e) => { // enough time on it ticks it
     const { id, day, done } = e.detail, data = st.data.habits;
     if (!done || !data?.items?.some((h) => h.id === id) || data.done?.[day]?.includes(id)) return;

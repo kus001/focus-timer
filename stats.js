@@ -834,7 +834,7 @@
     dvAdd = { text: "", end: dvDay === ymd(now) ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "18:00" };
     dvSel = null; dvEdit = false; dvGone = null; renderDayView(); $(".dv-new [name=what]", dayEl).focus();
   }
-  const habitNamed = (name) => name && window.habitList?.().find((h) => h.name.trim().toLowerCase() === name.trim().toLowerCase()); // "45 min, workout" is time on that habit
+  const habitNamed = (name) => name && window.habitList?.(true).find((h) => h.name.trim().toLowerCase() === name.trim().toLowerCase()); // "45 min, workout" is time on that habit
   function bindAdd(form) {
     const what = form.elements.what, end = form.elements.end, done = () => { dvAdd = null; renderDayView(); };
     const endAt = () => { const [h, m] = end.value.split(":").map(Number), d = midnight(dvDay); d.setHours(h, m); return Math.min(Date.now(), +d); };
