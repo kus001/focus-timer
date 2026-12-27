@@ -147,6 +147,15 @@
     loadFonts(["Geist", fixFont(state.theme?.font), k.font, k.style === "mono" ? "JetBrains Mono" : "", k.style === "words" ? "Manrope" : "", q && q.classList.contains("quote-mono") ? "JetBrains Mono" : ""]);
   }
   window.syncFonts = () => syncFonts();
+  // Font lists: every name is written in its own font, and so is the closed box
+  function showFonts() {
+    for (const sel of [$("#c-font"), $("#clock-font")]) {
+      for (const o of sel.options) o.style.fontFamily = `"${o.value || state.theme.font}", Geist, sans-serif`;
+      sel.style.fontFamily = sel.selectedOptions[0]?.style.fontFamily || "";
+    }
+  }
+  // Fetch them as the mouse gets there, so the names don't change shape after the list opens
+  for (const id of ["#c-font", "#clock-font"]) for (const ev of ["pointerenter", "focus"]) $(id).addEventListener(ev, () => { loadFonts(Object.keys(FONT_SPECS)); Object.keys(FONT_SPECS).forEach((n) => document.fonts?.load(`14px "${n}"`).catch(() => {})); }, { once: true });
   let state;
   const FRESH = !localStorage.getItem(STORE_KEY); // first visit on this browser
   // someone brand new gets the quick setup (welcome.js), not someone who only reset their settings or opened a theme link
@@ -293,7 +302,7 @@
     $$("#shape-pick [data-shape]").forEach((b) => { b.classList.toggle("active", b.dataset.shape === shp); b.setAttribute("aria-pressed", b.dataset.shape === shp); });
     $("#c-accent").value = t.accent; $("#c-text").value = t.text;
     $("#c-bg1").value = t.bg1; $("#c-bg2").value = t.bg2;
-    $("#c-font").value = t.font; $("#c-blur").value = t.blur;
+    $("#c-font").value = t.font; showFonts(); $("#c-blur").value = t.blur;
     requestAnimationFrame(() => placePill());
     $$(".preset").forEach((p) => p.classList.toggle("active", p.dataset.preset === t.preset));
     markLib();
@@ -879,7 +888,7 @@
   document.fonts?.ready.then(fitSoon);
   function syncClockInputs() {
     const k = state.clock;
-    $("#clock-font").value = k.font; $("#clock-weight").value = k.weight; $("#clock-color").value = k.color;
+    $("#clock-font").value = k.font; showFonts(); $("#clock-weight").value = k.weight; $("#clock-color").value = k.color;
     $("#clock-color-custom").value = k.colorCustom; $("#clock-color-custom").disabled = k.color !== "custom";
     $("#clock-spacing").value = k.spacing;
   }

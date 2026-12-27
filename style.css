@@ -1291,6 +1291,7 @@ body.light { --dd-bg: color-mix(in srgb, var(--accent) 6%, #fbfaf8); --dd-hover:
   .row select:open::picker(select) { opacity: 1; translate: 0 0; }
   @starting-style { .row select:open::picker(select) { opacity: 0; translate: 0 -4px; } }
   .row select option { padding: 6px 10px; border-radius: 6px; background: transparent; cursor: pointer; }
+  :is(#c-font, #clock-font) option { font-size: 14.5px; line-height: 20px; } /* each in its own font: same row height for all */
   .row select option:hover, .row select option:focus-visible { background: var(--dd-hover); outline: none; }
   .row select option:checked { background: transparent; font-weight: 600; color: color-mix(in srgb, var(--accent) 70%, var(--dd-text)); }
   .row select option::checkmark { display: none; }
