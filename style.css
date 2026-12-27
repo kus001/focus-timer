@@ -381,7 +381,7 @@ body.zen .topbar:hover { opacity: 1; }
 .stepper input { width: 56px !important; text-align: center; }
 
 /* Light themes: swap the white glass for dark glass so things stay readable */
-body.light .icon-btn, body.light .modes, body.light .ctrl.secondary { background: rgba(0,0,0,.07); border-color: rgba(0,0,0,.12); }
+body.light .icon-btn, body.light .ctrl.secondary { background: rgba(0,0,0,.07); border-color: rgba(0,0,0,.12); }
 body.light .task input { border-color: rgba(0,0,0,.2); }
 body.light .style-card .time .cell { background: rgba(255,255,255,.55); }
 body.light .style-card .time .cell::after { background: rgba(0,0,0,.12); }
@@ -448,7 +448,6 @@ body.light .todo-form input[type=date] { color-scheme: light; }
 .day { border-radius: 7px; }
 .cal-nav button { border-radius: 6px; }
 .chip { border-radius: 5px; }
-.modes { border-color: rgba(255,255,255,.08); }
 /* light themes keep the same refinements */
 body.light .widget { background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.06); }
 
@@ -838,17 +837,17 @@ body.light .widget { background: rgba(255,255,255,.5); border-color: rgba(255,25
    highlight does it turn into a fully clear crystal lens that moves like
    jelly (squash, stretch and wobble come from a spring in app.js).
    ===================================================================== */
-.modes { background: rgba(8,8,10,.92); border: 1px solid rgba(255,255,255,.06);
-  box-shadow: 0 14px 34px -16px rgba(0,0,0,.6); padding: 7px; gap: 6px;
+/* no bar behind the names (v197): only a soft tint in the button shape behind the one you're on, the same tint as Start */
+:root { --soft: color-mix(in srgb, var(--text) 10%, transparent); }
+.modes { background: none; border: 1px solid transparent; box-shadow: none; padding: 7px; gap: 6px;
   -webkit-backdrop-filter: none; backdrop-filter: none; }
-body.light .modes { background: rgba(8,8,10,.92); border-color: rgba(0,0,0,.2); }
-.modes .mode { color: rgba(255,255,255,.55); opacity: 1; font-weight: 500; }
-.modes .mode:hover { color: rgba(255,255,255,.85); }
-.modes .mode.active { background: #f4f2ee; color: #111; font-weight: 600; cursor: grab; transition: background .25s, color .25s; }
-.modes .mode:focus-visible { outline: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.modes .mode { color: color-mix(in srgb, var(--text) 58%, transparent); opacity: 1; font-weight: 500; }
+.modes .mode:hover { color: var(--text); }
+.modes .mode.active { background: var(--soft); color: var(--text); font-weight: 600; cursor: grab; transition: background .25s, color .25s; }
+.modes .mode:focus-visible { outline: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent); }
 
 /* while dragging or settling, the solid highlight steps aside for the crystal */
-.modes.jelly .mode.active { background: transparent; color: rgba(255,255,255,.55); }
+.modes.jelly .mode.active { background: transparent; color: color-mix(in srgb, var(--text) 58%, transparent); }
 .modes.jelly, .modes.jelly * { cursor: grabbing !important; }
 .modes.jelly .mode-pill {
   opacity: 1; visibility: visible; overflow: hidden;
@@ -876,7 +875,7 @@ body.light .modes { background: rgba(8,8,10,.92); border-color: rgba(0,0,0,.2); 
     0 4px 10px rgba(0,0,0,.2);
 }
 .modes.jelly.landing .mode-pill { opacity: 0; transition: opacity .22s ease !important; }
-.modes.jelly.landing .mode.active { background: #f4f2ee; color: #111; }
+.modes.jelly.landing .mode.active { background: var(--soft); color: var(--text); }
 /* glossy highlight band across the top, soft glow along the bottom */
 .modes.jelly .mode-pill .shine, .modes.jelly .mode-pill .fringe {
   opacity: 1; left: 12%; right: 12%; filter: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
@@ -891,7 +890,7 @@ body.light .modes { background: rgba(8,8,10,.92); border-color: rgba(0,0,0,.2); 
   color: #fff; font-weight: 600; text-shadow: 0 1px 6px rgba(0,0,0,.45);
   transform: scale(calc(1.12 / var(--sx, 1)), calc(1.12 / var(--sy, 1)));
 }
-.mode-pill .lens span { color: #fff; }
+.mode-pill .lens span { color: var(--text); }
 
 
 /* ---- Drag lens, refined: smaller, clear bubble glass (overrides the block above) ---- */
@@ -970,13 +969,6 @@ a.brand:hover { opacity: 1; }
 a.brand:hover .logo { transform: rotate(180deg); }
 a.brand:active .logo { transform: rotate(180deg) scale(.88); transition-duration: .15s; }
 a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
-
-/* ---- Menu: a subtle touch of the theme's accent ---- */
-.modes { border-color: color-mix(in srgb, var(--accent) 22%, rgba(255,255,255,.06)) !important;
-  box-shadow: 0 14px 34px -16px rgba(0,0,0,.6), inset 0 0 18px -6px color-mix(in srgb, var(--accent) 22%, transparent); }
-.modes .mode.active, .modes.jelly.landing .mode.active {
-  background: color-mix(in srgb, var(--accent) 20%, #f4f2ee);
-  box-shadow: 0 0 14px -4px color-mix(in srgb, var(--accent) 55%, transparent); }
 
 /* ---- Light mode drag lens: soap-bubble thin-film rim that swirls like water ---- */
 @property --film-a { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
@@ -1409,11 +1401,6 @@ body.light .style-card .time .cell { --card-bg: rgba(255,255,255,.55); }
 /* ---- To-do picker scrolls inside the screen ---- */
 .task-menu { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 
-/* ---- Mode bar: a deep shade of the theme instead of plain black ---- */
-.modes, body.light .modes {
-  background: color-mix(in srgb, var(--accent) 24%, #0a0a0c) !important;
-  border-color: color-mix(in srgb, var(--accent) 34%, rgba(255,255,255,.06)) !important; }
-
 /* ---- Performance: don't animate layers nobody can see ---- */
 .bg-live:not(.on) .live-swirl { animation-play-state: paused; }
 body.live-bg .bg-gradient { animation-play-state: paused; }
@@ -1765,6 +1752,11 @@ body[data-shape="squircle"] .modes.snapping .mode-pill { border-radius: 15px; }
 body[data-shape="squircle"] .mode-pill .fringe, body[data-shape="squircle"] .mode-pill .shine { corner-shape: squircle; }
 body[data-shape="squircle"] .modes.refract.jelly .mode-pill { -webkit-backdrop-filter: url(#lens-refract-sq); backdrop-filter: url(#lens-refract-sq); }
 body.light[data-shape="squircle"] .modes.refract.jelly .mode-pill { -webkit-backdrop-filter: url(#lens-refract-sq) blur(1.1px) saturate(1.35); backdrop-filter: url(#lens-refract-sq) blur(1.1px) saturate(1.35); }
+/* Start: the same soft tint, fainter once it's running */
+body:not([data-shape="ink"]) .ctrl.primary { background: var(--soft); color: var(--text); border: 1px solid transparent; }
+body:not([data-shape="ink"]) .ctrl.primary:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+body:not([data-shape="ink"]) .ctrl.primary.running { background: color-mix(in srgb, var(--text) 6%, transparent); border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body:not([data-shape="ink"]) .ctrl.primary.running:hover { background: var(--soft); }
 body[data-shape="squircle"] .ctrl { border-radius: 24px; corner-shape: squircle; }
 body[data-shape="squircle"] .ctrl.secondary { border-radius: 20px; }
 body[data-shape="squircle"] .topbar .icon-btn { border-radius: 14px; corner-shape: squircle; }
@@ -1788,7 +1780,7 @@ body[data-shape="ink"] .ctrl.primary, body[data-shape="ink"] .ctrl.primary.runni
   -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text); min-width: 0; padding: 10px 8px; font-size: 22px; position: relative; }
 body[data-shape="ink"] .ctrl.primary::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 3px; height: 3px; border-radius: 3px; background: var(--accent); transition: transform .25s; }
 body[data-shape="ink"] .ctrl.primary.running::after { transform: scaleX(.35); }
-body[data-shape="ink"] .ctrl.secondary { background: none !important; border-color: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body[data-shape] .ctrl.secondary { background: none !important; border-color: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
 body[data-shape="ink"] .controls { gap: 22px; }
 
 /* ---- Letting go of the glass, per button shape ---- */
@@ -1805,57 +1797,29 @@ body[data-shape="ink"] .modes.jelly.ink-land .mode.active::after { transform: no
 /* Pill and Squircle: the glass shrinks to the highlight's exact outline, the color grows inside it from the middle,
    and the glass is gone under it, the same way Ink settles into its underline */
 .mode-pill .fill { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; pointer-events: none;
-  background: color-mix(in srgb, var(--accent) 20%, #f4f2ee); opacity: 0; transform: scale(.45); }
+  background: var(--soft); opacity: 0; transform: scale(.45); }
 .modes { --hl-r: 999px; }
 body[data-shape="squircle"] .modes { --hl-r: 15px; }
 .modes.jelly.fit-land .mode-pill {
   top: 7px !important; bottom: 7px !important; left: 0 !important; width: var(--w, 0px) !important; border-radius: var(--hl-r) !important;
   transition: top .3s cubic-bezier(.25,1.12,.5,1), bottom .3s cubic-bezier(.25,1.12,.5,1), left .3s cubic-bezier(.25,1.12,.5,1),
               width .3s cubic-bezier(.25,1.12,.5,1), border-radius .3s ease !important; }
+/* nothing solid covers the glass while it settles, so only its outline is left, fading out */
+body[data-shape] .modes.jelly.fit-land .mode-pill { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .modes.jelly.fit-land .mode-pill .fill { opacity: 1; transform: none; transition: transform .34s cubic-bezier(.2,1.15,.4,1) .12s, opacity .14s ease .12s; }
-.modes.jelly.fit-land .mode-pill .fringe, .modes.jelly.fit-land .mode-pill .shine { opacity: 0 !important; transition: opacity .15s !important; }
-.modes.jelly.fit-land .mode-pill .lens { top: 0 !important; height: 100% !important; left: calc(0px - var(--x, 0px)) !important; transform: none !important; color: #111 !important; font-weight: 600;
+body[data-shape] .modes.jelly.fit-land .mode-pill :is(.fringe, .shine) { display: none !important; }
+.modes.jelly.fit-land .mode-pill .lens { top: 0 !important; height: 100% !important; left: calc(0px - var(--x, 0px)) !important; transform: none !important; color: var(--text) !important; font-weight: 600;
   transition: top .3s cubic-bezier(.25,1.12,.5,1), height .3s cubic-bezier(.25,1.12,.5,1), left .3s cubic-bezier(.25,1.12,.5,1), transform .3s cubic-bezier(.25,1.12,.5,1), color .12s ease .13s !important; }
-.modes.jelly.fit-land .mode-pill .lens span { color: #111 !important; transition: color .12s ease .13s; }
-/* the real highlight is put in place under the filled glass just before the hand-off, so nothing flickers */
-.modes.jelly.fit-land .mode.active { background: color-mix(in srgb, var(--accent) 20%, #f4f2ee) !important; color: #111 !important;
-  box-shadow: 0 0 14px -4px color-mix(in srgb, var(--accent) 55%, transparent) !important; transition: background 0s linear .44s, color 0s linear .44s, box-shadow 0s linear .44s !important; }
+/* the real highlight waits in place under the glass (masked out until the hand-off), so nothing flickers */
+.modes.jelly.fit-land .mode.active { background: var(--soft) !important; color: var(--text) !important; transition: none !important; }
 
-/* ---- Top bar buttons follow the button shape ---- */
-/* Ink: bare icons, soft until you point at them */
-body[data-shape="ink"] .topbar .icon-btn { background: none !important; border-color: transparent !important; box-shadow: none !important;
+/* ---- Top bar buttons: bare icons in every button shape, soft until you point at them ---- */
+body[data-shape] .topbar .icon-btn { background: none !important; border-color: transparent !important; box-shadow: none !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--text) !important; border-radius: 999px !important; opacity: .62 !important;
   transition: opacity .2s, background .2s !important; }
-body[data-shape="ink"] .topbar .icon-btn:hover, body[data-shape="ink"] .topbar .icon-btn:focus-visible { opacity: 1 !important; background: color-mix(in srgb, var(--text) 9%, transparent) !important; }
-body[data-shape="ink"] .top-actions { gap: 4px; }
-/* Pill and Squircle: the right-hand buttons share one glass capsule with hairline dividers; the menu button is its own small glass shape */
-body:not([data-shape="ink"]) .top-actions { gap: 0; padding: 3px; border-radius: 999px; background: rgba(10,10,14,.3); border: 1px solid rgba(255,255,255,.1);
-  -webkit-backdrop-filter: blur(var(--blur, 14px)); backdrop-filter: blur(var(--blur, 14px)); }
-body:not([data-shape="ink"]) .top-actions .icon-btn, body:not([data-shape="ink"]) #dock-btn { background: none !important; border-color: transparent !important; box-shadow: none !important;
-  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--text) !important; border-radius: 999px !important; width: 36px; height: 36px; opacity: .78 !important; position: relative; }
-body:not([data-shape="ink"]) .top-actions .icon-btn:hover, body:not([data-shape="ink"]) #dock-btn:hover { opacity: 1 !important; background: color-mix(in srgb, var(--text) 10%, transparent) !important; }
-body:not([data-shape="ink"]) .top-actions .icon-btn:not([hidden]) ~ .icon-btn:not([hidden])::before { content: ""; position: absolute; left: -.5px; top: 11px; bottom: 11px; width: 1px; background: rgba(255,255,255,.14); pointer-events: none; }
-body:not([data-shape="ink"]) #dock-btn { width: 44px; height: 44px; background: rgba(10,10,14,.3) !important; border: 1px solid rgba(255,255,255,.1) !important;
-  -webkit-backdrop-filter: blur(var(--blur, 14px)) !important; backdrop-filter: blur(var(--blur, 14px)) !important; }
-body:not([data-shape="ink"]) #dock-btn:hover { background: rgba(10,10,14,.42) !important; }
-body.light:not([data-shape="ink"]) .top-actions, body.light:not([data-shape="ink"]) #dock-btn { background: rgba(255,255,255,.45) !important; border-color: rgba(0,0,0,.08) !important; }
-body.light:not([data-shape="ink"]) .top-actions .icon-btn:not([hidden]) ~ .icon-btn:not([hidden])::before { background: rgba(0,0,0,.12); }
-body[data-shape="squircle"] .top-actions { border-radius: 16px; corner-shape: squircle; }
-body[data-shape="squircle"] .top-actions .icon-btn { border-radius: 12px !important; corner-shape: squircle; }
-body[data-shape="squircle"] #dock-btn { border-radius: 16px !important; corner-shape: squircle; }
-@media (max-width: 600px) { body:not([data-shape="ink"]) .top-actions .icon-btn { width: 32px; height: 32px; } body:not([data-shape="ink"]) #dock-btn { width: 38px; height: 38px; } }
-/* capsule hover: a smaller, softer chip with room around it; the dividers next to it step aside */
-body:not([data-shape="ink"]) .top-actions { padding: 4px; gap: 2px; }
-body:not([data-shape="ink"]) .top-actions .icon-btn { width: 38px; height: 34px; }
-body:not([data-shape="ink"]) .top-actions .icon-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent) content-box !important; }
-body:not([data-shape="ink"]) .top-actions .icon-btn:not([hidden]) ~ .icon-btn:not([hidden])::before { left: -1.5px; top: 10px; bottom: 10px; transition: opacity .15s; }
-body:not([data-shape="ink"]) .top-actions .icon-btn:hover::before,
-body:not([data-shape="ink"]) .top-actions .icon-btn:hover + .icon-btn::before,
-body:not([data-shape="ink"]) .top-actions .icon-btn:hover + [hidden] + .icon-btn::before { opacity: 0; }
-body[data-shape="squircle"] .top-actions { border-radius: 18px; }
-body[data-shape="squircle"] .top-actions .icon-btn { border-radius: 13px !important; }
-@media (max-width: 600px) { body:not([data-shape="ink"]) .top-actions .icon-btn { width: 34px; height: 30px; } }
-body:not([data-shape="ink"]) .top-actions .icon-btn { padding: 3px 2px !important; background-clip: content-box !important; }
+body[data-shape] .topbar .icon-btn:hover, body[data-shape] .topbar .icon-btn:focus-visible { opacity: 1 !important; background: color-mix(in srgb, var(--text) 9%, transparent) !important; }
+body[data-shape] .top-actions { gap: 4px; }
+body[data-shape="squircle"] .topbar .icon-btn { border-radius: 13px !important; }
 
 /* ---- Focus per day: by-subject stacked bars (replaces the heatmap) ---- */
 :root { --untagged: rgba(255,255,255,.2); }
@@ -1911,20 +1875,10 @@ body[data-shape="squircle"] .modes.refract.jelly:not(.ink-land, .fit-land) .mode
 body.light .mode-pill .edge { --e: 118,124,134; background: conic-gradient(from 20deg, rgba(var(--e),.3), rgba(var(--e),.58) 25%, rgba(var(--e),.36) 45%, rgba(var(--e),.68) 62%, rgba(var(--e),.58) 80%, rgba(var(--e),.3)); }
 .modes.jelly:not(.ink-land, .fit-land) .mode-pill .edge { opacity: 1; }
 
-/* Safari: the glass bends its own copy of the bar and the labels, and the real bar has a hole there (carryBar in app.js) */
+/* Safari: the glass bends its own copy of the labels (carryLabels in app.js) */
 .warp, .warp .cut { position: absolute; inset: 0; }
 .warp .cut { clip-path: inset(0); } /* without this Safari stretches the filter over everything that sticks out of the glass */
 .page-color { flood-color: var(--bg1); }
-.glass-bar { display: none; position: absolute; inset: -1px; box-sizing: border-box; pointer-events: none; border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 34%, rgba(255,255,255,.06)); background: color-mix(in srgb, var(--accent) 24%, #0a0a0c);
-  box-shadow: inset 0 0 18px -6px color-mix(in srgb, var(--accent) 22%, transparent); }
-/* the bar's shadow, drawn whole so it also shows through the glass */
-body:not([data-shape="ink"]) .modes.carry.jelly:not(.ink-land, .fit-land)::before { content: ""; position: absolute; inset: 29px 15px 1px; border-radius: 9px; background: rgba(0,0,0,.6); filter: blur(17px); pointer-events: none; }
-body[data-shape="squircle"] .glass-bar { border-radius: 22px; }
-body:not([data-shape="ink"]) .modes.carry.jelly:not(.ink-land, .fit-land) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
-body:not([data-shape="ink"]) .modes.carry.jelly:not(.ink-land, .fit-land) .glass-bar { display: block; }
-.warp .glass-bar { inset: 7px auto 7px calc(7px - var(--x, 0px)); width: var(--bar, 100%);
-  transform-origin: calc(var(--x, 0px) + var(--w, 0px) / 2 + 1px) 50%; transform: scale(calc(1 / var(--sx, 1)), calc(1 / var(--sy, 1))); }
 .modes.carry.jelly:not(.ink-land, .fit-land) .warp { filter: url(#glass); }
 body[data-shape="squircle"] .modes.carry.jelly:not(.ink-land, .fit-land) .warp { filter: url(#glass-sq); }
 @supports not (corner-shape: squircle) { body[data-shape="squircle"] .modes.jelly:not(.ink-land, .fit-land) .mode-pill { border-radius: 20px; } }
@@ -2532,10 +2486,8 @@ body.light .ex-add .ex-date, body.light .dv-form input { color-scheme: light; }
 
 /* ---- Top bar buttons stay faint until the mouse is near the top (v166) ---- */
 @media (hover: hover) {
-  body[data-shape="ink"] .topbar .icon-btn, body[data-shape] .topbar #dock-btn { opacity: .3 !important; transition: opacity .25s, background .2s !important; }
-  body:not([data-shape="ink"]) .top-actions { opacity: .4; transition: opacity .25s; }
-  body[data-shape="ink"] .topbar:is(:hover, :has(:focus-visible)) .icon-btn, body[data-shape="ink"] .topbar .icon-btn[aria-expanded="true"], body[data-shape] .topbar:is(:hover, :has(:focus-visible)) #dock-btn, body.dock-open[data-shape] .topbar #dock-btn { opacity: .75 !important; }
-  body:not([data-shape="ink"]) .top-actions:has([aria-expanded="true"]), body:not([data-shape="ink"]) .topbar:is(:hover, :has(:focus-visible)) .top-actions { opacity: 1; }
+  body[data-shape] .topbar .icon-btn { opacity: .3 !important; transition: opacity .25s, background .2s !important; }
+  body[data-shape] .topbar:is(:hover, :has(:focus-visible)) .icon-btn, body[data-shape] .topbar .icon-btn[aria-expanded="true"], body.dock-open[data-shape] .topbar #dock-btn { opacity: .75 !important; }
   body[data-shape] .topbar .icon-btn:is(:hover, :focus-visible), body[data-shape] .topbar #dock-btn:is(:hover, :focus-visible) { opacity: 1 !important; }
 }
 

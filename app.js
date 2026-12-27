@@ -1252,7 +1252,6 @@
       sp.style.fontSize = getComputedStyle(b).fontSize;
     });
     $("#lens").style.paddingLeft = modeBtns()[0].offsetLeft + "px";
-    navEl().style.setProperty("--bar", navEl().offsetWidth + "px");
     $("#lens").style.gap = getComputedStyle(navEl()).columnGap; // same spacing as the real labels, so nothing shifts at the hand-off
   }
   // width of the lens at a given center: blends between the widths of the neighbouring modes
@@ -1277,7 +1276,6 @@
     // hide the real labels under the crystal; the magnified copy inside it takes their place
     const pad = document.body.dataset.shape === "ink" ? 18 : 8; // how far the glass reaches past the label
     const half = (w / 2 + pad) * sx - 1, L = center - half, R = center + half;
-    if (barCopy) cutBar(center, (w / 2 + pad) * sx, 32 * sy);
     modeBtns().forEach((btn) => {
       const l = L - btn.offsetLeft, r = R - btn.offsetLeft;
       btn.style.webkitMaskImage = btn.style.maskImage =
@@ -1285,19 +1283,12 @@
     });
   }
   const clearMasks = () => modeBtns().forEach((btn) => (btn.style.webkitMaskImage = btn.style.maskImage = ""));
-  // Safari can't bend what's behind an element, only the element itself. So there the glass carries its own
-  // copy of the bar and the labels to bend, and the real bar gets a hole where the glass is.
-  let barCopy = null;
-  function carryBar() {
-    const nav = navEl(), pill = pillEl(), warp = document.createElement("span"), cut = document.createElement("span");
-    barCopy = document.createElement("span"); barCopy.className = "glass-bar"; barCopy.setAttribute("aria-hidden", "true");
-    warp.className = "warp"; cut.className = "cut"; warp.append(cut); cut.append(barCopy.cloneNode(), $("#lens")); // cut keeps the filter to the glass
-    pill.insertBefore(warp, $(".bend", pill)); nav.prepend(barCopy);
-    nav.classList.add("carry");
-  }
-  function cutBar(cx, hw, hh) {
-    const r = Math.min(document.body.dataset.shape === "squircle" ? 20 : 33, hw, hh), x = cx - hw + 1, y = navEl().clientHeight / 2 - hh + 1; // +1: the bar's border
-    barCopy.style.clipPath = `path(evenodd, "M-60 -60H900V200H-60Z M${x + r} ${y}h${2 * (hw - r)}a${r} ${r} 0 0 1 ${r} ${r}v${2 * (hh - r)}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * (r - hw)}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * (r - hh)}a${r} ${r} 0 0 1 ${r} ${-r}z")`;
+  // Safari can't bend what's behind an element, only the element itself. So there the glass bends its own copy of the labels.
+  function carryLabels() {
+    const pill = pillEl(), warp = document.createElement("span"), cut = document.createElement("span");
+    warp.className = "warp"; cut.className = "cut"; warp.append(cut); cut.append($("#lens")); // cut keeps the filter to the glass
+    pill.insertBefore(warp, $(".bend", pill));
+    navEl().classList.add("carry");
   }
   function placePill() { /* nothing to place at rest: the solid highlight is the .active button */ }
 
@@ -1451,7 +1442,7 @@
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
   }
-  // only Chromium browsers draw SVG filters behind an element; Safari (every iPhone browser) bends a copy instead (carryBar), Firefox keeps plain clear glass
+  // only Chromium browsers draw SVG filters behind an element; Safari (every iPhone browser) bends a copy instead (carryLabels), Firefox keeps plain clear glass
   const canRefract = /Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
   const canBend = canRefract || /AppleWebKit\//.test(navigator.userAgent);
 
@@ -1540,7 +1531,7 @@
   function bindPillDrag() {
     const nav = navEl();
     if (canBend) (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => buildRefraction(() => {
-      if (canRefract) nav.classList.add("refract"); else { carryBar(); $$(".tab-glass").forEach((g) => g.classList.add("refract")); }
+      if (canRefract) nav.classList.add("refract"); else { carryLabels(); $$(".tab-glass").forEach((g) => g.classList.add("refract")); }
     }), { timeout: 2500 });
     $("#lens").innerHTML = modeBtns().map((b) => `<span>${b.textContent}</span>`).join("");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
