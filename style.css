@@ -200,12 +200,12 @@ input, select { font: inherit; }
 .style-words .time b { color: var(--accent); font-weight: 700; }
 
 /* ---------- Panel ---------- */
+:root { --slide: .45s cubic-bezier(.32,.72,0,1); } /* how both side menus open and close */
 .panel {
   position: fixed; z-index: 10; top: 12px; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px));
   background: rgba(20,20,28,.72); backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,.12); border-radius: 20px;
   color: #fff; font-family: Geist, system-ui, sans-serif; display: flex; flex-direction: column;
   transform: translateX(110%); transition: transform var(--slide); will-change: transform; box-shadow: 0 20px 60px rgba(0,0,0,.4);
-  --slide: .45s cubic-bezier(.32,.72,0,1);
 }
 /* the content (.panel-in) is always laid out at its final width, so nothing re-wraps when the panel changes width */
 .panel-clip { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: flex-end; overflow: hidden; overflow: clip; }
@@ -270,7 +270,7 @@ body.zen .topbar:hover { opacity: 1; }
 .dock {
   position: fixed; z-index: 5; top: 72px; left: 12px; bottom: 12px; width: min(330px, calc(100vw - 24px));
   display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
-  transform: translateX(calc(-100% - 24px)); transition: transform .3s ease; scrollbar-width: thin;
+  transform: translateX(calc(-100% - 24px)); transition: transform var(--slide), opacity .2s ease; will-change: transform; scrollbar-width: thin;
 }
 .dock.open { transform: none; }
 .widget {
@@ -744,6 +744,7 @@ body.light .my-theme.active .preset { border-color: var(--text); }
 @media (max-width: 999px) {
   .dock { z-index: 9; }
   .dock.open { box-shadow: 0 30px 80px -10px rgba(0,0,0,.6); } /* only when open: closed, it leaked in at the left edge */
+  .dock:not(.open) { transition: transform var(--slide), opacity .2s ease, box-shadow 0s .45s; } /* leaves with it, not before */
 }
 
 /* Phones */
@@ -1508,7 +1509,7 @@ body.light .wg-step:hover { background: rgba(0,0,0,.05); }
    Now the page's controls fade away and the (already soft) background sits dimmed behind the sheet;
    photo and video backgrounds get a one-time blur. Same feel, a fraction of the work. */
 body.overlay-open .overlay, body.overlay-open .overlay .sheet { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-body > main.app, body > #dock, body > .quote, body > .note-card { transition: opacity .2s ease; }
+body > main.app, body > .quote, body > .note-card { transition: opacity .2s ease; } /* the dock's is in .dock, with its slide */
 body.overlay-open > :not(#bg):not(.overlay):not(.chart-tip):not(#toast):not(#subj-menu):not(.pick):not(script):not(svg) { opacity: 0 !important; pointer-events: none !important; }
 body.overlay-open #bg-image, body.overlay-open #bg-video { filter: blur(14px); transform: scale(1.06); }
 

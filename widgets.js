@@ -754,6 +754,7 @@
     applyDock(); renderAll();
   });
 
-  applyDock();
+  // left open last time: it's just there, only opening it slides
+  dock.style.transition = "none"; applyDock(); dock.getBoundingClientRect(); dock.style.transition = "";
   renderAll();
 })();
