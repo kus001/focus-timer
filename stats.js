@@ -423,10 +423,17 @@
   statsEl.classList.add("stats");
 
   // ---------- Widgets: drag a title to rearrange; the order is remembered ----------
-  const SW_ALL = ["sum", "day", "goals", "hours", "streak", "subjects", "tasks", "notes"];
+  const SW_ALL = ["sum", "day", "goals", "hours", "streak", "subjects", "tasks", "habits", "notes"];
   const swOrder = () => { const o = (Array.isArray(st.statsOrder) ? st.statsOrder : []).filter((k) => SW_ALL.includes(k)); return [...new Set([...o, ...SW_ALL])]; };
   const statsMode = () => (st.statsMode === "detailed" ? "detailed" : "simple");
   const SW_SIMPLE = ["sum", "goals", "day"];
+  // Nine places fill three rows. With both habits and notes there is one card more, so the last row holds four narrower ones.
+  function spread(grid) {
+    const full = grid.children.length === SW_ALL.length; grid.classList.toggle("four", full);
+    if (!full) return;
+    const day = $(".sw-day", grid), rest = [...grid.children].filter((c) => c !== day), low = [...grid.children].indexOf(day) > 4; // low: the chart itself is in the last row
+    day.classList.toggle("narrow", low); rest.forEach((c, i) => c.classList.toggle("narrow", i >= (low ? 6 : 4)));
+  }
   let dragW = null, flipUntil = 0;
   const flip = (grid, change) => {
     const kids = [...grid.children], before = new Map(kids.map((k) => [k, k.getBoundingClientRect()]));
@@ -451,7 +458,7 @@
     if (!dragW) return; e.preventDefault(); e.dataTransfer.dropEffect = "move";
     const over = e.target.closest(".sw"); if (!over || over === dragW || performance.now() < flipUntil) return;
     const grid = dragW.parentElement, kids = [...grid.children], a = kids.indexOf(dragW), b = kids.indexOf(over);
-    flip(grid, () => grid.insertBefore(dragW, a < b ? over.nextSibling : over));
+    flip(grid, () => { grid.insertBefore(dragW, a < b ? over.nextSibling : over); spread(grid); });
   });
   statsEl.addEventListener("drop", (e) => { if (dragW) e.preventDefault(); });
   statsEl.addEventListener("dragend", () => {
@@ -628,6 +635,14 @@
     const notesHtml = notes.length ? notes.map((s) => { const sj = SUBJ(s); return `<li><div class="n-meta">${esc(fmtDate(s.t, { weekday: "short", month: "short", day: "numeric" }))} · ${esc(fmtDate(s.t, { hour: "numeric", minute: "2-digit" }))} · ${fmtMins(s.min)}${sj ? ` · <span class="sdot-t" style="--c:${window.subjects.color(sj)}">${esc(sj)}</span>` : ""}</div><div class="n-text">${esc(s.note)}</div><div class="n-task">${esc(taskName(s, names))}</div></li>`; }).join("")
       : `<li class="none">After each focus session you can jot down what you got done. Your notes show up here.</li>`;
 
+    // habits: a dot for each of the last 7 days, and the time put into them
+    const habits = store.read("focus-timer:page-widgets:v1")?.data?.habits, ticks = store.isObj(habits?.done) ? habits.done : {};
+    const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)), from7 = new Date(last7[0]).setHours(0, 0, 0, 0), times = window.habitTime.sessions(from7);
+    const habitsHtml = (Array.isArray(habits?.items) ? habits.items : []).filter((h) => store.isObj(h) && h.id && h.text).slice(0, 5).map((h) => {
+      const m = times.reduce((a, x) => a + (x.id === h.id ? x.min : 0), 0);
+      return `<li><span class="t-name" title="${esc(h.text)}">${esc(h.text)}</span><span class="hb-dots">${last7.map((d) => { const on = Array.isArray(ticks[ymd(d)]) && ticks[ymd(d)].includes(h.id); return `<i class="${on ? "on" : ""}" title="${esc(fmtDate(d, { weekday: "long" }))}${on ? ", done" : ""}"></i>`; }).join("")}</span><span class="t-val">${m >= 1 ? fmtMins(m) : ""}</span></li>`;
+    }).join("");
+
     // streak grid: last 16 weeks, Monday first
     const weeks = 16;
     const gridStart = addDays(weekStart, -(weeks - 1) * 7);
@@ -668,8 +683,12 @@
       subjects: `<section class="card sw" data-w="subjects"><h3>By subject <small>${per}</small></h3><div class="sw-body"><ul class="tasks">${subjHtml}</ul></div></section>`,
       tasks: `<section class="card sw" data-w="tasks"><h3>By task <small>${per}</small></h3><div class="sw-body"><ul class="tasks">${tasksHtml}</ul></div></section>`,
       notes: `<section class="card sw" data-w="notes"><h3>Session notes <small>${notes.length ? `Latest ${notes.length}` : ""}</small></h3><div class="sw-body"><ul class="notes">${notesHtml}</ul></div></section>`,
+      habits: `<section class="card sw" data-w="habits"><h3>Habits <small>Last 7 days</small></h3><div class="sw-body"><ul class="tasks hb">${habitsHtml}</ul></div></section>`,
     };
-    $(".sheet-body", statsEl).innerHTML = `<div class="sw-grid">${(mode === "simple" ? SW_SIMPLE : swOrder()).map((k) => W[k]).join("")}</div>`;
+    // no habits, no card; and until there is a first note, habits take that empty card's place
+    const hasCard = (k) => (k === "habits" ? !!habitsHtml : k === "notes" ? !habitsHtml || notes.length > 0 : true);
+    $(".sheet-body", statsEl).innerHTML = `<div class="sw-grid">${(mode === "simple" ? SW_SIMPLE : swOrder().filter(hasCard)).map((k) => W[k]).join("")}</div>`;
+    spread($(".sw-grid", statsEl));
     // play the chart's entrance each time it's drawn (open, range switch)
     const stg = $(".dv-stage", statsEl), v0 = stg.dataset.v;
     stg.dataset.v = ""; stg.classList.add("enter");
@@ -978,6 +997,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     status(`Backup saved (${Object.keys(data).length} sections).`, "ok");
   };
+  store.onOtherTab("focus-timer:page-widgets:v1", () => { if (isOpen("stats") && !dragW) renderStats(); });
   store.onOtherTab(KEY, () => {
     st = load();
     if (noteFor) noteFor = st.log.find((e) => e.t === noteFor.t) || noteFor; // a note being typed still lands on its session

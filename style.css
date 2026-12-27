@@ -2947,3 +2947,30 @@ body.light .dv-block.hab { background: color-mix(in srgb, var(--c) 6%, #fff); }
 .tall .rc-both h1.huge { font-size: 62px; }
 .tall .rc-both p { max-width: 160px; }
 .tall .rc-habs.times > div { grid-template-columns: 96px auto 44px 46px; gap: 7px; }
+/* Stats: the habits card, and four cards in the last row when there are notes too */
+.tasks.hb { gap: 9px; }
+.tasks.hb li { grid-template-columns: minmax(0, 1fr) auto auto; }
+.tasks.hb .t-val { min-width: 56px; opacity: .75; }
+.hb-dots { display: flex; gap: 8px; }
+.hb-dots i { width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.hb-dots i.on { background: var(--accent); }
+@media (min-width: 981px) and (min-height: 621px) {
+  .sw-grid.four { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .four > .sw { grid-column: span 4; }
+  .four > .sw-day { grid-column: span 8; }
+  .four > .narrow { grid-column: span 3; }
+  .four > .sw-day.narrow { grid-column: span 6; }
+  .narrow .hb-dots { gap: 5px; }
+  .narrow .hb-dots i { width: 8px; height: 8px; }
+  .narrow .tasks li { gap: 9px; }
+  .narrow .tasks .t-val { min-width: 0; }
+  .narrow .tasks.hb .t-val { min-width: 48px; }
+}
+@media (min-width: 981px) and (max-width: 1180px) {
+  .sw-body.sum.hab .s-today b, .sw-body.sum.hab b { font-size: 20px; }
+  .sw-body.sum.hab small { margin-left: 4px; white-space: nowrap; }
+  .sw-body.sum.hab > div:last-child small { display: none; }
+  .narrow .hb-dots { gap: 3px; }
+  .narrow .hb-dots i { width: 6px; height: 6px; }
+  .narrow .tasks.hb li { gap: 6px; }
+}
