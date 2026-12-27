@@ -621,6 +621,7 @@
 
   // ---------- To-do sessions: link the timer's task to a to-do ----------
   const linkedId = () => { try { return JSON.parse(localStorage.getItem("focus-timer:v1"))?.taskTodo || ""; } catch { return ""; } };
+  const linkedHabit = () => window.liveFocus?.().habit || "";
   function linkTodo(item) {
     window.dispatchEvent(new CustomEvent("link-todo", { detail: { id: item.id, text: item.text } }));
     closeMenu(); renderAll();
@@ -659,13 +660,31 @@
       b.onclick = () => linkTodo(item);
       menu.append(b);
     }
-    if (typed && !open.some((x) => x.text === typed) && !exams.some((x) => x.name === typed)) {
+    if (typed && !linkedHabit() && !open.some((x) => x.text === typed) && !exams.some((x) => x.name === typed)) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "task-opt add";
       b.innerHTML = icon("plus");
       const name = document.createElement("span"); name.className = "name"; name.textContent = `Add \u201c${typed}\u201d to the list`;
       b.append(name);
       b.onclick = () => { addTodo(typed); linkTodo(w.todos[w.todos.length - 1]); };
+      menu.append(b);
+    }
+    const habits = window.habitList?.() || [], timing = linkedHabit();
+    if (habits.length) menu.insertAdjacentHTML("beforeend", `<div class="task-menu-head or">Or a habit</div>`);
+    for (const h of habits) {
+      const b = document.createElement("button"), name = document.createElement("span"), info = document.createElement("span"), day = new Date(), today = window.habitTime.since(h.id, day.setHours(0, 0, 0, 0));
+      day.setDate(day.getDate() - 1); const before = window.habitTime.on(h.id, ymd(day));
+      b.type = "button"; b.className = "task-opt" + (h.id === timing ? " on" : "");
+      name.className = "name"; name.textContent = h.name;
+      info.className = "info"; info.textContent = today >= 1 ? `${fmtMins(today)} today` : before >= 1 ? `${fmtMins(before)} yesterday` : "";
+      b.append(name, info);
+      b.onclick = () => { window.dispatchEvent(new CustomEvent("time-habit", { detail: h })); closeMenu(); renderAll(); };
+      menu.append(b);
+    }
+    if (timing) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "task-opt unlink"; b.textContent = "Stop counting it as a habit";
+      b.onclick = () => { window.dispatchEvent(new Event("time-habit")); closeMenu(); renderAll(); };
       menu.append(b);
     }
     if (id) {

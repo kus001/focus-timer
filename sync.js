@@ -38,6 +38,7 @@
   const TAKE = {
     [S](s, add, parts) {
       if (Array.isArray(s?.log)) { parts.add("s"); for (const e of s.log.slice(-LOG_MAX)) if (isObj(e) && e.t > 0) add("s:" + e.t, e); }
+      if (Array.isArray(s?.habitLog)) { parts.add("b"); for (const e of s.habitLog.slice(-LOG_MAX)) if (isObj(e) && e.t > 0) add("b:" + e.t, e); }
       if (Array.isArray(s?.weekGoals)) { parts.add("g"); for (const g of s.weekGoals) if (isObj(g) && g.id) add("g:" + g.id, g); }
       if (Array.isArray(s?.exams)) { parts.add("e"); for (const x of s.exams) if (isObj(x) && x.id) add("e:" + x.id, x); }
       if (isObj(s?.dayGoals)) for (const [d, h] of Object.entries(s.dayGoals)) add("n:" + d, { h: h || "none" });
@@ -125,7 +126,7 @@
 
   // The first time on a device, both sides may already have things. Keep both, without doubles.
   function join(cfg, now, theirs) {
-    const t = (cfg.clock = Math.max(Date.now(), cfg.clock + 1)), mine = {}, moved = {};
+    const t = (cfg.clock = Math.max(Date.now(), cfg.clock + 1)), mine = {}, moved = {}, habit = {};
     const live = (k) => Object.entries(theirs).filter(([id, e]) => kind(id) === k && e.length > 1);
     const w = store.read(W), linked = store.read("focus-timer:v1")?.taskTodo || "";
     // day totals older than the session log exist only as totals
@@ -141,7 +142,8 @@
         if (twin) { moved[id.slice(2)] = twin[0].slice(2); continue; }
         if (k === "g" && live("g").some(([, e]) => same(e[1].subject) === same(v.subject))) continue;
         if (k === "e" && live("e").some(([, e]) => same(e[1].name) === same(v.name) && e[1].date === v.date)) continue;
-        if (k === "h" && live("h").some(([, e]) => same(e[1].text) === same(v.text))) continue;
+        const twinHabit = k === "h" && live("h").find(([, e]) => same(e[1].text) === same(v.text));
+        if (twinHabit) { habit[id.slice(2)] = twinHabit[0].slice(2); continue; }
         if (k === "l" && live("l").some(([, e]) => JSON.stringify(e[1].p) === JSON.stringify(v.p))) continue;
         if (id === "x:goal" && v.h === 2 && !v.hide) { mine[id] = [0, v]; continue; } // the untouched default must not beat a goal set elsewhere
         mine[id] = [t, v]; continue;
@@ -158,6 +160,7 @@
       if (k !== "l") m = tidy(m);
       mine[id] = hash(m) === hash(other) ? r : [t, m];
     }
+    for (const id in mine) if (kind(id) === "b" && habit[mine[id][1].id]) mine[id] = [mine[id][0], { ...mine[id][1], id: habit[mine[id][1].id] }];
     // sessions that pointed at a double follow the to-do that stays
     for (const id in mine) if (kind(id) === "s" && moved[mine[id][1].todo]) mine[id] = [mine[id][0], { ...mine[id][1], todo: moved[mine[id][1].todo] }];
     return mine;
@@ -202,6 +205,7 @@
       });
     }
     if (differs("x:subjects")) { const v = val("x:subjects"); part(W, {}).subj = { colors: Object.fromEntries(Object.entries(v.colors || {}).map(([k, i]) => [k, i - 1])), off: v.off || [] }; }
+    if (changed("b")) part(S, {}).habitLog = of("b").map((id) => ({ min: 0, id: "", name: "", ...clone(val(id)), t: +id.slice(2) })).sort((a, b) => a.t - b.t);
     if (changed("g")) part(S, {}).weekGoals = of("g").sort().map((id) => clone(val(id)));
     if (changed("e")) part(S, {}).exams = of("e").sort().map((id) => clone(val(id)));
     for (const id of of("n")) if (differs(id)) (part(S, {}).dayGoals ??= {})[id.slice(2)] = +val(id).h || 0;

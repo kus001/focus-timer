@@ -16,8 +16,9 @@
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   function load() {
-    const d = store.like({ log: [], abandoned: 0, range: 7, goal: 2, goalShow: true, goalHit: "", weekGoals: [], exams: [], dayGoals: {}, weekGoalHit: {} }, store.read(KEY) || {});
+    const d = store.like({ log: [], habitLog: [], abandoned: 0, range: 7, goal: 2, goalShow: true, goalHit: "", weekGoals: [], exams: [], dayGoals: {}, weekGoalHit: {} }, store.read(KEY) || {});
     d.log = d.log.filter((e) => store.isObj(e) && e.t > 0 && e.t < 8e15 && e.min >= 0).map((e) => { e.t = +e.t; e.min = +e.min; if ("leaves" in e) e.leaves = +e.leaves || 0; for (const k of ["task", "subject", "note"]) if (k in e && typeof e[k] !== "string") e[k] = String(e[k] ?? ""); return e; });
+    d.habitLog = d.habitLog.filter((e) => store.isObj(e) && e.t > 0 && e.t < 8e15 && e.min > 0 && e.id).map((e) => ({ t: +e.t, min: +e.min, id: String(e.id), name: String(e.name ?? "") }));
     d.weekGoals = d.weekGoals.filter((g) => store.isObj(g) && g.hours > 0).map((g) => ({ ...g, id: String(g.id), subject: String(g.subject || ""), hours: +g.hours }));
     d.exams = d.exams.filter((x) => store.isObj(x) && x.id && store.isDay(x.date) && x.hours > 0).map((x) => ({ id: String(x.id), name: String(x.name || "Exam"), subject: String(x.subject || ""), date: x.date, hours: +x.hours, from: store.isDay(x.from) ? x.from : ymd(new Date()) }));
     return d;
@@ -56,10 +57,45 @@
   }
   window.addEventListener("focus-complete", (e) => logFocus(e, false));
   window.addEventListener("focus-lap", (e) => logFocus(e, true));
+  // Time on a habit has its own log: { t, min, id, name }. Nothing about focus counts it.
+  const isHab = (e) => "id" in e;
+  window.addEventListener("habit-time", (e) => {
+    const { minutes, at, id, name, early, lap } = e.detail;
+    if (!(minutes > 0)) return;
+    const entry = { t: at || Date.now(), min: minutes, id, name };
+    restore(entry);
+    const day = ymd(new Date(entry.t));
+    window.dispatchEvent(new CustomEvent("habit-logged", { detail: { id, day, done: (!early && !lap) || window.habitTime.on(id, day) >= 5 } }));
+    window.toast?.(`${fmtMins(minutes)} on ${name}`);
+    if (isOpen("stats")) renderStats();
+  });
+  window.habitTime = {
+    // minutes on one habit since a moment, the session going on now included
+    since(id, from) {
+      const l = window.liveFocus?.();
+      return st.habitLog.reduce((a, e) => a + (e.id === id && e.t >= from ? e.min : 0), l?.habit === id ? l.min : 0);
+    },
+    on: (id, day) => st.habitLog.reduce((a, e) => a + (e.id === id && ymd(new Date(e.t)) === day ? e.min : 0), 0),
+    sessions: (from, to = Infinity) => st.habitLog.filter((e) => e.t >= from && e.t < to),
+  };
+  // the line under the timer and the habits widget follow a habit being timed, once a minute
+  let habitWas = "";
+  function followHabit() {
+    const l = window.liveFocus?.(), now = l?.habit ? JSON.stringify([l.habit, l.name, l.min, l.on, l.running]) : "";
+    if (now !== habitWas) { habitWas = now; renderBadge(); }
+  }
+  setInterval(followHabit, 2000);
+  for (const ev of ["timer-state", "habit-now"]) window.addEventListener(ev, () => setTimeout(followHabit, 0));
   // Change or delete a logged session (day view). The calendar, to-dos, Google Calendar and GitHub follow along.
   let amends = 0;
   const glimpse = (e) => ({ t: e.t, min: e.min, todo: e.todo || "", lap: !!e.lap });
   function amend(entry, change) {
+    if (isHab(entry)) {
+      const e = st.habitLog.find((x) => x.t === entry.t); if (!e) return null;
+      st.habitLog.splice(st.habitLog.indexOf(e), 1);
+      if (change) restore(Object.assign(e, change)); else { save(); renderBadge(); }
+      return e;
+    }
     const i = st.log.findIndex((x) => x.t === entry.t && x.min === entry.min), e = st.log[i];
     if (!e) return null;
     const from = glimpse(e);
@@ -70,7 +106,13 @@
     amended(from, change ? e : null);
     return e;
   }
-  function restore(e) { st.log.push(e); amended(null, e); }
+  function restore(e) {
+    if (!isHab(e)) { st.log.push(e); return amended(null, e); }
+    while (st.habitLog.some((x) => x.t === e.t)) e.t--;
+    st.habitLog.push(e); st.habitLog.sort((a, b) => a.t - b.t);
+    if (st.habitLog.length > 5000) st.habitLog = st.habitLog.slice(-5000);
+    save(); renderBadge();
+  }
   function amended(from, e) {
     st.log.sort((a, b) => a.t - b.t); amends++; save();
     window.dispatchEvent(new CustomEvent("focus-amended", { detail: { from, to: e && glimpse(e), entry: e } }));
@@ -601,8 +643,9 @@
     const per = range === 7 ? "Last 7 days" : "Last 30 days";
     const W = {
       sum: `<section class="card sw sw-sum" data-w="sum"><h3>Overview <small>${fmtMins(total)} all time</small></h3>
-        <div class="sw-body sum">
+        <div class="sw-body sum${st.habitLog.length ? " hab" : ""}">
           <div class="s-today"><span>Today</span><b>${fmtMins(sum(1))}</b>${goalFor(ymd(today)) > 0 ? `<small>of ${fmtMins(goalFor(ymd(today)) * 60)}</small>` : ""}</div>
+          ${st.habitLog.length ? `<div class="s-hab"><span>Habits this week</span><b>${fmtMins(window.habitTime.sessions(+weekStartOf()).reduce((a, e) => a + e.min, 0))}</b></div>` : ""}
           <div><span>This week</span><b>${fmtMins(week)}</b></div>
           <div><span>Streak</span><b>${cur} day${cur === 1 ? "" : "s"}</b><small>best ${best}</small></div>
         </div></section>`,
@@ -654,15 +697,17 @@
   const clockAt = (ms) => fmtDate(ms, { hour: "numeric", minute: "2-digit" });
   function dayEntries(day) {
     const [y, m, d] = day.split("-").map(Number), from = new Date(y, m - 1, d).getTime(), to = new Date(y, m - 1, d + 1).getTime();
-    return st.log.filter((e) => e.t - e.min * 60000 < to && e.t > from)
+    return [...st.log, ...st.habitLog].filter((e) => e.t - e.min * 60000 < to && e.t > from)
       .map((e) => ({ e, start: Math.max(from, e.t - e.min * 60000), end: Math.min(to, e.t) }))
       .sort((a, b) => a.start - b.start);
   }
+  const dvKey = (e) => (isHab(e) ? "h" : "") + e.t;
   function renderDayView() {
     const [y, m, d] = dvDay.split("-").map(Number), day0 = new Date(y, m - 1, d), from = day0.getTime();
-    const items = dayEntries(dvDay), isToday = dvDay === ymd(new Date());
+    const items = dayEntries(dvDay), study = items.filter((x) => !isHab(x.e)), habits = items.filter((x) => isHab(x.e)), isToday = dvDay === ymd(new Date());
     const names = {}; (window.todoStore?.todos || []).forEach((t) => (names[t.id] = t.text));
-    const total = items.reduce((a, x) => a + (x.end - x.start) / 60000, 0);
+    const mins = (l) => l.reduce((a, x) => a + (x.end - x.start) / 60000, 0), total = mins(study);
+    const nameOf = (e) => (isHab(e) ? e.name || "Habit" : taskName(e, names)), subjOf = (e) => (isHab(e) ? "" : SUBJ(e));
     $("h2", dayEl).textContent = isToday ? "Today" : fmtDate(day0, { weekday: "long", month: "long", day: "numeric" });
     // hours shown: 7 AM to 10 PM, stretched to fit any session outside that
     let h0 = 7, h1 = 22;
@@ -678,13 +723,13 @@
     const colorOf = (sj) => (sj ? window.subjects.color(sj) : "var(--accent)");
     const blocks = items.map((x, i) => {
       const top = ((x.start - from) / 36e5 - h0) * HOUR, hgt = Math.max(20, (x.end - x.start) / 36e5 * HOUR - 2);
-      const sj = SUBJ(x.e);
-      return `<button class="dv-block${hgt < 40 ? " short" : ""}${dvSel === x.e.t ? " sel" : ""}" data-i="${i}" style="--c:${colorOf(sj)};top:${top}px;height:${hgt}px;left:calc(${x.lane} * 100% / ${nl});width:calc(100% / ${nl} - 4px)">
-        <b>${dvEsc(taskName(x.e, names))}${x.e.lap ? " <i>lap</i>" : ""}</b><small>${clockAt(x.start)} – ${clockAt(x.end)}${sj ? " · " + dvEsc(sj) : ""}</small></button>`;
+      const sj = subjOf(x.e);
+      return `<button class="dv-block${isHab(x.e) ? " hab" : ""}${hgt < 40 ? " short" : ""}${dvSel === dvKey(x.e) ? " sel" : ""}" data-i="${i}" style="--c:${colorOf(sj)};top:${top}px;height:${hgt}px;left:calc(${x.lane} * 100% / ${nl});width:calc(100% / ${nl} - 4px)">
+        <b>${dvEsc(nameOf(x.e))}${x.e.lap ? " <i>lap</i>" : ""}</b><small>${clockAt(x.start)} – ${clockAt(x.end)}${isHab(x.e) ? " · Habit" : sj ? " · " + dvEsc(sj) : ""}</small></button>`;
     }).join("");
     const now = isToday ? `<div class="dv-now" style="top:${((Date.now() - from) / 36e5 - h0) * HOUR}px"></div>` : "";
     const todos = (window.todoStore?.todos || []).filter((t) => t.date === dvDay);
-    const sel = items.find((x) => x.e.t === dvSel);
+    const sel = items.find((x) => dvKey(x.e) === dvSel);
     let detail = "";
     $(".dv-add-btn", dayEl).hidden = !!dvAdd || dvDay > ymd(new Date());
     if (dvAdd) detail = `<form class="dv-detail dv-form dv-new" autocomplete="off" style="--c:var(--accent)">
@@ -692,29 +737,29 @@
         <label><span>Ended at</span><input type="time" name="end" required value="${dvAdd.end}" /></label>
         <div class="dv-form-btns"><span class="dv-reads"></span><button class="btn dv-cancel" type="button">Cancel</button><button class="btn primary">Add</button></div></form>`;
     else if (sel) {
-      const e = sel.e, sj = SUBJ(e);
+      const e = sel.e, sj = subjOf(e), hab = isHab(e);
       detail = dvEdit ? `<form class="dv-detail dv-form" autocomplete="off" style="--c:${colorOf(sj)}">
-        <label><span>Task</span><input type="text" name="task" maxlength="140" value="${dvEsc(plainName(e, names))}" placeholder="Untitled" /></label>
-        <label><span>Subject</span><input type="text" name="subject" maxlength="24" value="${dvEsc(sj)}" placeholder="None" /></label>
+        ${hab ? "" : `<label><span>Task</span><input type="text" name="task" maxlength="140" value="${dvEsc(plainName(e, names))}" placeholder="Untitled" /></label>
+        <label><span>Subject</span><input type="text" name="subject" maxlength="24" value="${dvEsc(sj)}" placeholder="None" /></label>`}
         <label><span>Minutes</span><input type="number" name="min" min="1" max="720" step="1" required value="${Math.max(1, Math.round(e.min))}" /></label>
-        <label><span>Note</span><input type="text" name="note" maxlength="200" value="${dvEsc(e.note || "")}" placeholder="None" /></label>
+        ${hab ? "" : `<label><span>Note</span><input type="text" name="note" maxlength="200" value="${dvEsc(e.note || "")}" placeholder="None" /></label>`}
         <div class="dv-form-btns"><button class="btn dv-cancel" type="button">Cancel</button><button class="btn primary">Save</button></div></form>`
       : `<div class="dv-detail" style="--c:${colorOf(sj)}">
-        <div class="dv-d-head"><b>${dvEsc(taskName(e, names))}</b><button class="icon-btn dv-d-edit" title="Edit">${icon("edit")}</button><button class="icon-btn dv-d-del" title="Delete">${icon("trash")}</button><button class="icon-btn dv-d-close" title="Close">${icon("close")}</button></div>
+        <div class="dv-d-head"><b>${dvEsc(nameOf(e))}</b><button class="icon-btn dv-d-edit" title="Edit">${icon("edit")}</button><button class="icon-btn dv-d-del" title="Delete">${icon("trash")}</button><button class="icon-btn dv-d-close" title="Close">${icon("close")}</button></div>
         <dl><dt>Time</dt><dd>${clockAt(sel.start)} – ${clockAt(sel.end)}</dd>
-        <dt>Focused</dt><dd>${fmtMins(e.min)}${e.lap ? " (lap)" : ""}</dd>
+        <dt>${hab ? "Habit" : "Focused"}</dt><dd>${fmtMins(e.min)}${e.lap ? " (lap)" : ""}</dd>
         ${sj ? `<dt>Subject</dt><dd><span class="subj" style="--c:${colorOf(sj)}">${dvEsc(sj)}</span></dd>` : ""}
         ${e.leaves ? `<dt>Tab switches</dt><dd>${+e.leaves || 0}</dd>` : ""}
-        <dt>Note</dt><dd class="dv-note">${e.note ? dvEsc(e.note) : '<span class="dv-muted">No note</span>'}</dd></dl></div>`;
-    } else if (dvGone) detail = `<div class="dv-detail dv-gone"><span>Deleted ${dvEsc(taskName(dvGone, names))}, ${fmtMins(dvGone.min)}</span><button class="btn dv-undo" type="button">Undo</button></div>`;
+        ${hab ? "" : `<dt>Note</dt><dd class="dv-note">${e.note ? dvEsc(e.note) : '<span class="dv-muted">No note</span>'}</dd>`}</dl></div>`;
+    } else if (dvGone) detail = `<div class="dv-detail dv-gone"><span>Deleted ${dvEsc(nameOf(dvGone))}, ${fmtMins(dvGone.min)}</span><button class="btn dv-undo" type="button">Undo</button></div>`;
     $(".sheet-body", dayEl).innerHTML = `
-      <div class="dv-sum"><span><b>${fmtMins(total)}</b> focused</span><span><b>${items.length}</b> session${items.length === 1 ? "" : "s"}</span>${todos.length ? `<span><b>${todos.filter((t) => t.done).length}/${todos.length}</b> tasks done</span>` : ""}</div>
+      <div class="dv-sum"><span><b>${fmtMins(total)}</b> focused</span><span><b>${study.length}</b> session${study.length === 1 ? "" : "s"}</span>${habits.length ? `<span><b>${fmtMins(mins(habits))}</b> on habits</span>` : ""}${todos.length ? `<span><b>${todos.filter((t) => t.done).length}/${todos.length}</b> tasks done</span>` : ""}</div>
       ${detail}
       ${items.length ? "" : `<p class="dv-empty">No focus sessions on this day.</p>`}
       <div class="dv-grid" style="height:${(h1 - h0) * HOUR}px">${hours.join("")}<div class="dv-lanes">${blocks}</div>${now}</div>`;
-    dvAll(".dv-block").forEach((b) => (b.onclick = () => { const t = items[+b.dataset.i].e.t; dvSel = dvSel === t ? null : t; dvEdit = false; dvGone = null; renderDayView(); }));
+    dvAll(".dv-block").forEach((b) => (b.onclick = () => { const k = dvKey(items[+b.dataset.i].e); dvSel = dvSel === k ? null : k; dvEdit = false; dvGone = null; renderDayView(); }));
     const dc = $(".dv-d-close", dayEl); if (dc) dc.onclick = () => { dvSel = null; renderDayView(); };
-    const undo = $(".dv-undo", dayEl); if (undo) undo.onclick = () => { const e = dvGone; dvGone = null; restore(e); dvSel = e.t; renderDayView(); };
+    const undo = $(".dv-undo", dayEl); if (undo) undo.onclick = () => { const e = dvGone; dvGone = null; restore(e); dvSel = dvKey(e); renderDayView(); };
     if (dvAdd) return bindAdd($(".dv-new", dayEl));
     if (!sel) return;
     const form = $(".dv-form", dayEl);
@@ -731,16 +776,17 @@
     form.onkeydown = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); done(); } };
     form.onsubmit = (ev) => {
       ev.preventDefault();
-      const v = (k) => form.elements[k].value.trim(), typed = window.subjects.parse(v("task")), change = { note: v("note") };
-      const sj = window.subjects.parse("#" + v("subject").replace(/^#/, "").replace(/\s+/g, "-")).subject;
-      change.subject = typed.subject || sj;
-      change.task = typed.text;
-      if (typed.text !== plainName(e, names)) change.todo = ""; // it's about something else now
+      const v = (k) => form.elements[k].value.trim(), change = {};
+      if (!isHab(e)) {
+        const typed = window.subjects.parse(v("task")), sj = window.subjects.parse("#" + v("subject").replace(/^#/, "").replace(/\s+/g, "-")).subject;
+        Object.assign(change, { note: v("note"), subject: typed.subject || sj, task: typed.text });
+        if (typed.text !== plainName(e, names)) change.todo = ""; // it's about something else now
+      }
       const min = Math.max(1, Math.min(720, Math.round(+v("min")) || e.min));
       // it keeps its start, so a timer left running can be cut back to when you really stopped
       if (min !== Math.round(e.min)) { change.min = min; change.t = Math.min(Date.now(), e.t - e.min * 60000 + min * 60000); }
       const saved = amend(e, change);
-      if (saved) dvSel = saved.t;
+      if (saved) dvSel = dvKey(saved);
       done();
     };
   }
@@ -769,14 +815,15 @@
     dvAdd = { text: "", end: dvDay === ymd(now) ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "18:00" };
     dvSel = null; dvEdit = false; dvGone = null; renderDayView(); $(".dv-new [name=what]", dayEl).focus();
   }
+  const habitNamed = (name) => name && window.habitList?.().find((h) => h.name.trim().toLowerCase() === name.trim().toLowerCase()); // "45 min, workout" is time on that habit
   function bindAdd(form) {
     const what = form.elements.what, end = form.elements.end, done = () => { dvAdd = null; renderDayView(); };
     const endAt = () => { const [h, m] = end.value.split(":").map(Number), d = midnight(dvDay); d.setHours(h, m); return Math.min(Date.now(), +d); };
     const show = () => {
       dvAdd.text = what.value; dvAdd.end = end.value;
-      const s = readSession(what.value), t = end.value && endAt(), sj = s?.subject;
+      const s = readSession(what.value), t = end.value && endAt(), hab = s && habitNamed(s.task), sj = hab ? "" : s?.subject;
       form.style.setProperty("--c", sj ? window.subjects.color(sj) : "var(--accent)");
-      $(".dv-reads", form).textContent = s && t ? [fmtMins(s.min), sj, `${clockAt(t - s.min * 60000)} \u2013 ${clockAt(t)}`].filter(Boolean).join(" \u00b7 ") : "";
+      $(".dv-reads", form).textContent = s && t ? [fmtMins(s.min), hab ? "Habit" : sj, `${clockAt(t - s.min * 60000)} \u2013 ${clockAt(t)}`].filter(Boolean).join(" \u00b7 ") : "";
       $(".primary", form).disabled = !s || !t;
     };
     show(); form.oninput = show;
@@ -785,8 +832,8 @@
     form.onsubmit = (ev) => {
       ev.preventDefault();
       const s = readSession(what.value); if (!s || !end.value) return;
-      const e = { t: endAt(), min: s.min, task: s.task, todo: s.todo, leaves: 0, subject: s.subject };
-      while (st.log.some((x) => x.t === e.t)) e.t--; // the end time is what identifies a session
+      const hab = habitNamed(s.task), e = hab ? { t: endAt(), min: s.min, id: hab.id, name: hab.name } : { t: endAt(), min: s.min, task: s.task, todo: s.todo, leaves: 0, subject: s.subject };
+      if (!hab) while (st.log.some((x) => x.t === e.t)) e.t--; // the end time is what identifies a session
       restore(e); done();
       window.toast?.(`${fmtMins(e.min)} added`, { label: "Undo", run: () => { amend(e, null); if (!dayEl.hidden) renderDayView(); else if (isOpen("stats")) renderStats(); } });
     };
@@ -886,6 +933,15 @@
     window.dispatchEvent(new Event("focus-stats"));
     const el = $("#goal");
     const goalMin = Math.round(goalFor(ymd(new Date())) * 60);
+    const live = window.liveFocus?.(), habit = !!live?.habit && st.goalShow;
+    el.classList.toggle("habit", habit);
+    if (live?.habit) $("#goal-streak").hidden = true; // renderBadge brings it back
+    if (habit) {
+      const m = window.habitTime.since(live.habit, +weekStartOf()), name = live.name.charAt(0).toUpperCase() + live.name.slice(1);
+      el.hidden = false; el.classList.remove("no-goal");
+      $("#goal-text").textContent = m >= 1 ? `${name}, ${fmtMins(m)} this week` : name;
+      return;
+    }
     const showGoal = goalMin > 0 && st.goalShow;
     el.hidden = !showGoal && $("#goal-streak").hidden;
     el.classList.toggle("no-goal", !showGoal);
@@ -977,7 +1033,10 @@
     const log = [...(a.log || [])], seen = new Set(log.map(sig));
     for (const e of b.log || []) if (e && e.t && !seen.has(sig(e))) { seen.add(sig(e)); log.push(e); added.sessions++; }
     log.sort((x, y) => x.t - y.t);
-    if (a.log || b.log) put(S, { ...b, ...a, log, abandoned: Math.max(a.abandoned || 0, b.abandoned || 0) });
+    const habitLog = [...(a.habitLog || [])], had = new Set(habitLog.map((e) => e.t));
+    for (const e of b.habitLog || []) if (e && e.t && !had.has(e.t)) habitLog.push(e);
+    habitLog.sort((x, y) => x.t - y.t);
+    if (a.log || b.log) put(S, { ...b, ...a, log, habitLog, abandoned: Math.max(a.abandoned || 0, b.abandoned || 0) });
 
     // to-dos by id (or same text when both are still open); day totals rebuilt from the joined sessions
     const W = PREFIX + "widgets:v1", wa = here(W), wb = parse(inc[W] || "null");

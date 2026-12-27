@@ -65,15 +65,19 @@
     // only next to a whole period before it: half of one would make this one look bigger than it was
     const prev = period(p.kind, p.back + 1), first = firstDay(by), was = !p.now && first && first <= ymd(prev.from) ? totalOf(prev, by) : 0;
     const habits = store.read("focus-timer:page-widgets:v1")?.data?.habits, done = store.isObj(habits?.done) ? habits.done : {}, ticks = Object.keys(done).filter((k) => store.isDay(k) && Array.isArray(done[k])).sort();
+    // time on habits, next to the hours studied and never in them
+    const timeOn = {};
+    for (const e of window.habitTime.sessions(+p.from, +p.to)) { const x = (timeOn[e.id] ??= { m: 0, n: e.name }); x.m += e.min; }
+    const hab = { m: sum(Object.values(timeOn), (x) => x.m), n: Object.keys(timeOn).length === 1 ? Object.values(timeOn)[0].n : "" };
     const habs = (Array.isArray(habits?.items) ? habits.items : []).slice(0, 5).map((h) => {
       const start = ticks.find((k) => done[k].includes(h.id)); if (!start) return null; // counted from the first time it was ticked
       const on = list.map((x) => !!done[x.k]?.includes?.(h.id)), c = on.filter(Boolean).length, of = p.kind === "week" ? list.length : gone.filter((x) => x.k >= start).length;
-      return c ? { n: String(h.text || ""), on, c, of, pct: Math.min(100, Math.round((c / Math.max(1, of)) * 100)) } : null;
+      return c ? { n: String(h.text || ""), m: timeOn[h.id]?.m || 0, on, c, of, pct: Math.min(100, Math.round((c / Math.max(1, of)) * 100)) } : null;
     }).filter(Boolean);
     const w = store.read("focus-timer:widgets:v1") || {}, from = ymd(p.from), to = ymd(p.to), within = (k) => k >= from && k < to;
     const todo = (Array.isArray(w.todos) ? w.todos : []).filter((t) => t?.done && store.isDay(t.doneOn) && within(t.doneOn)).length
       + sum(Object.entries(store.isObj(w.doneLog) ? w.doneLog : {}), ([k, n]) => (within(k) ? +n || 0 : 0));
-    return { p, kind: p.kind, days: list, gone, tot, was, act: gone.filter((x) => x.m > 0).length, best, top, subs, habs, ses, todo, max: Math.max(1, ...list.map((x) => x.m)) };
+    return { p, kind: p.kind, days: list, gone, tot, was, act: gone.filter((x) => x.m > 0).length, best, top, subs, habs, hab, ses, todo, max: Math.max(1, ...list.map((x) => x.m)) };
   }
   const WAS = (f) => { const q = period(f.kind, f.p.back + 1); return { week: "the week before", month: MON[q.from.getMonth()], quarter: "the quarter before", half: "the 6 months before", year: q.title }[f.kind]; };
   // less than last time is said without a minus
@@ -114,7 +118,7 @@
     const out = []; for (let i = 0; i < h.on.length; i += 7) { const l = h.on.slice(i, i + 7); out.push(l.filter(Boolean).length / l.length); } return out;
   }
   const habitScore = (f, h) => (f.kind === "week" ? `${h.c} of ${h.of}` : `${h.pct}%`);
-  const habitList = (f) => (f.habs.length ? `<div class="rc-habs ${f.kind}">${f.habs.map((h) => `<div><span title="${esc(h.n)}">${esc(h.n)}</span><span class="rc-dots">${dots(f, h).map((v) => `<i style="background:${v ? fill(Math.round(v === 1 ? 100 : 12 + 88 * v)) : "var(--z)"}"></i>`).join("")}</span><span class="rc-n">${habitScore(f, h)}</span></div>`).join("")}</div>` : "");
+  const habitList = (f, times) => (f.habs.length ? `<div class="rc-habs ${f.kind}${times && f.habs.some((h) => h.m >= 1) ? " times" : ""}">${f.habs.map((h) => `<div><span title="${esc(h.n)}">${esc(h.n)}</span><span class="rc-dots">${dots(f, h).map((v) => `<i style="background:${v ? fill(Math.round(v === 1 ? 100 : 12 + 88 * v)) : "var(--z)"}"></i>`).join("")}</span><span class="rc-n">${habitScore(f, h)}</span>${times && f.habs.some((x) => x.m >= 1) ? `<span class="rc-n rc-t">${h.m >= 1 ? hrs(h.m) : ""}</span>` : ""}</div>`).join("")}</div>` : "");
   // every day is a line around the circle: the longer, the more focus
   function rays(f) {
     const n = f.days.length, r0 = .25, wide = Math.min(.03, Math.max(.0036, ((2 * Math.PI * r0) / n) * .62));
@@ -143,10 +147,11 @@
     const size = tall ? { week: 38, month: 40, wide: 340 } : { week: 84, month: 46, wide: 760 };
     return [
       page(`<p>${mine}</p><h1${f.p.title.length > 18 ? ' class="long"' : ""}>${f.p.title}</h1>`),
-      page(`<p>You focused for</p><h1 class="huge">${hrs(f.tot)}</h1>${vs ? `<p>${vs}</p>` : ""}`),
+      f.hab.m >= 1 ? page(`<p>You put in</p><div class="rc-both"><div><h1 class="huge">${hrs(f.tot)}</h1><p>studying</p></div><div><h1 class="huge">${f.hab.m < 180 ? hm(f.hab.m) : `${Math.round(f.hab.m / 60)}h`}</h1><p>${esc(f.hab.n || "on habits")}</p></div></div>${vs ? `<p>${vs}</p>` : ""}`)
+        : page(`<p>You focused for</p><h1 class="huge">${hrs(f.tot)}</h1>${vs ? `<p>${vs}</p>` : ""}`),
       page(`<p>On ${f.act} of ${f.days.length} days</p><div class="rc-mid">${calendar(f, size)}</div><p>Longest streak, ${days(f.best)}</p>`),
       f.subs.length && page(`<p>Mostly</p><h1${f.subs[0].n.length > 14 ? ' class="long"' : ""}>${esc(cap(f.subs[0].n))}</h1><div class="rc-col">${subjectList(f)}</div>`),
-      f.habs.length && page(`<p>Your habits</p><div class="rc-mid">${habitList(f)}</div>`),
+      f.habs.length && page(`<p>Your habits</p><div class="rc-mid">${habitList(f, true)}</div>`),
       page(`<p>Best day</p><h1>${f.kind === "week" ? WD[f.top.d.getDay()] : `${MON[f.top.d.getMonth()]} ${f.top.d.getDate()}`}</h1><p>${hm(f.top.m)}${f.top.n ? ` in ${f.top.n} session${f.top.n === 1 ? "" : "s"}` : ""}</p><p class="rc-end">That's your ${THE[f.kind]}.</p>`),
       `<div class="rc-page rc-last">${ringBox(f, f.p.title)}<div>${vs ? `<p>${vs}</p>` : ""}${subjectList(f)}${factRow(f)}<div class="rc-btns"><button type="button" data-do="pic">Save picture</button><button type="button" class="quiet" data-do="close">Done</button></div></div></div>`,
     ].filter(Boolean);

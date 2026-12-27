@@ -115,6 +115,24 @@
     const all = window.todoStore.next(), at = all.indexOf(window.todoStore.todos[window.todoStore.todos.length - 1]);
     return () => { if (at >= els[id].querySelectorAll(".pw-todos li").length) window.toast?.("Added to your list"); }; // it is further down than the widget shows
   };
+  // A habit can be timed: a play button takes the place of its color bar, and today's minutes sit after its name
+  function timed(li, it, size) {
+    const live = window.liveFocus?.(), mine = live?.habit === it.id && live.on, going = mine && live.running;
+    const b = btn("pw-play", null, () => fire("time-habit", { id: it.id, name: it.text, go: true }));
+    b.innerHTML = window.icon(going ? "pause" : "play"); b.title = going ? "Pause" : mine ? "Keep going" : "Start the timer on this";
+    b.setAttribute("aria-label", `${b.title}: ${it.text}`);
+    li.prepend(b); li.classList.toggle("timing", mine);
+    const m = window.habitTime?.since(it.id, new Date().setHours(0, 0, 0, 0)) || 0, name = $(".pw-todo > span", li);
+    if (m >= 1) { name.textContent = ""; name.classList.add("timed"); name.append(node("span", "", it.text), node("small", "", fmtMins(m))); }
+  }
+  // the habits on the page, for the timer's task list
+  window.habitList = () => (phone.matches || !st.on.habits ? [] : (st.data.habits?.items || []).map((h) => ({ id: h.id, name: h.text })));
+  addEventListener("habit-logged", (e) => { // enough time on it ticks it
+    const { id, day, done } = e.detail, data = st.data.habits;
+    if (!done || !data?.items?.some((h) => h.id === id) || data.done?.[day]?.includes(id)) return;
+    data.done = data.done || {}; data.done[day] = [...(data.done[day] || []), id];
+    save(); render("habits"); renderTray();
+  });
   const subjectColor = (name) => (name ? window.subjects.color(name) : "color-mix(in srgb, var(--text) 35%, transparent)");
 
   // ---------- The widgets ----------
@@ -264,7 +282,8 @@
           const week = Array.from({ length: 7 }, (_, i) => has(it, i)).filter(Boolean).length;
           const li = row("", it.text, size === "l" ? (run > 1 ? `${run} days in a row` : `${week} of the last 7 days`) : "", null, flip); if (on) li.classList.add("on");
           $(".pw-todo", li).title = it.text;
-          const x = btn("pw-del", null, () => { data.items = data.items.filter((i) => i.id !== it.id); save(); render(id); renderTray(); });
+          if (!preview) timed(li, it, size);
+          const x = btn("pw-del", null, () => { if (window.liveFocus?.().habit === it.id && !window.liveFocus().on) fire("time-habit"); data.items = data.items.filter((i) => i.id !== it.id); save(); render(id); renderTray(); });
           x.innerHTML = window.icon("close"); x.title = "Remove"; x.setAttribute("aria-label", `Remove ${it.text}`); li.append(x);
           if (size === "s") li.append(tick);
           else { const chain = node("span", "pw-chain"); chain.title = "Last 7 days"; for (let i = 6; i > 0; i--) chain.append(node("i", has(it, i) ? "on" : "")); chain.append(tick); li.append(chain); }

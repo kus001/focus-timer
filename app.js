@@ -110,6 +110,7 @@
     timer: { mode: "focus", remaining: null, endAt: null, completed: 0 },
     task: "",
     taskTodo: "",   // id of the linked to-do, if the task came from the list
+    habit: { id: "", name: "", task: "", todo: "" }, // the habit being timed, and the task to go back to after it
   };
 
   // ---------- State ----------
@@ -1666,6 +1667,7 @@
       giveUpArmed = 0;
       window.dispatchEvent(new CustomEvent("focus-abandoned", { detail: { minutes: Math.round((sessionLen() - currentRemaining()) / 60) } }));
       timer.endAt = null; timer.remaining = planned("focus") * 60; timer.lapped = 0; timer.len = 0;
+      dropHabit(true);
       save(); stopLoop(); renderControls(); renderClock();
       toast("Session given up. It won't count toward your stats.");
       return;
@@ -1718,23 +1720,66 @@
   // Giving up in strict mode is the exception: that session doesn't count.
   function countEarly() {
     if (timer.mode !== "focus" || !timer.len) return; // no length yet: nothing was started, so a new length has nothing to save
-    const done = (sessionLen() - currentRemaining()) / 60 - (timer.lapped || 0);
-    if (done < 1) return;
-    const at = isRunning() ? Math.min(Date.now(), timer.endAt) : timer.stopped || Date.now();
-    window.dispatchEvent(new CustomEvent("focus-complete", { detail: { minutes: Math.round(done), at, task: state.task.trim(), todoId: state.taskTodo || "", leaves, early: true } }));
+    if (undone() >= 1) logTime(Math.round(undone()), { at: lastAt(), leaves, early: true });
+    dropHabit(true);
   }
+  const undone = () => (sessionLen() - currentRemaining()) / 60 - (timer.lapped || 0); // minutes of this session that aren't logged yet
+  const lastAt = () => (isRunning() ? Math.min(Date.now(), timer.endAt) : timer.stopped || Date.now());
+  // where minutes go: to focus, or to the habit being timed (stats.js keeps those apart, so the goal, streak and charts stay about focus)
+  function logTime(minutes, more, lap = false) {
+    const h = state.habit;
+    if (h.id) window.dispatchEvent(new CustomEvent("habit-time", { detail: { minutes, id: h.id, name: h.name, lap, ...more } }));
+    else window.dispatchEvent(new CustomEvent(lap ? "focus-lap" : "focus-complete", { detail: { minutes, task: state.task.trim(), todoId: state.taskTodo || "", ...more } }));
+  }
+
+  // ---------- Timing a habit ----------
+  // It takes the task's place for one session. After that the task from before comes back, so the next session isn't counted as the habit.
+  function putTask(text, todo) { state.task = text; state.taskTodo = todo; $("#task-input").value = text; }
+  function takeHabit(id, name) {
+    if (state.habit.id === id) return;
+    bankSession();
+    const { task, todo } = state.habit.id ? state.habit : { task: state.task, todo: state.taskTodo };
+    state.habit = { id, name, task, todo };
+    putTask(name, ""); save(); window.dispatchEvent(new Event("habit-now"));
+  }
+  function dropHabit(back) {
+    const { id, task, todo } = state.habit;
+    if (!id) return;
+    state.habit = { id: "", name: "", task: "", todo: "" };
+    if (back) putTask(task, todo);
+    save(); window.dispatchEvent(new Event("habit-now"));
+  }
+  // switching between a habit and a task halfway: what's done so far stays with the one it was done on
+  function bankSession() {
+    if (timer.mode !== "focus" || !timer.len || undone() < 1) return;
+    const minutes = Math.round(undone()), at = lastAt();
+    timer.lapped = (timer.lapped || 0) + minutes;
+    logTime(minutes, { at, leaves, early: true });
+  }
+  // { id, name }: make a habit the task, or with go, start or pause it. No id: back to the task from before
+  window.addEventListener("time-habit", (e) => {
+    const { id = "", name = "", go } = e.detail || {};
+    if (!id) { if (state.habit.id) { bankSession(); dropHabit(true); } return; }
+    if (!go) return takeHabit(id, name);
+    if (state.habit.id === id && timer.mode === "focus") return isRunning() ? pause() : start();
+    if (strictBlocks("switch")) return;
+    countEarly(); setMode("focus"); takeHabit(id, name); start();
+  });
   // the focus session going on now (or paused): its to-do and the whole minutes that aren't logged yet
-  window.liveFocus = () => ({ todo: state.taskTodo || "", min: timer.mode === "focus" && timer.len ? Math.max(0, Math.floor((sessionLen() - currentRemaining()) / 60 + .001) - (timer.lapped || 0)) : 0 });
+  window.liveFocus = () => {
+    const on = timer.mode === "focus" && !!timer.len;
+    return { todo: state.taskTodo || "", habit: state.habit.id, name: state.habit.name, on, running: on && isRunning(), min: on ? Math.max(0, Math.floor((sessionLen() - currentRemaining()) / 60 + .001) - (timer.lapped || 0)) : 0 };
+  };
   function switchMode(mode) { countEarly(); setMode(mode); }
   // Lap: log the part of the focus session done so far (e.g. before switching subjects)
   // and keep the clock running. The rest of the session is logged when it ends.
   function lap() {
     if (timer.mode !== "focus") return;
-    const done = (sessionLen() - currentRemaining()) / 60 - (timer.lapped || 0);
+    const done = undone();
     if (done < 1) { toast("Too short to lap. Give it at least a minute."); return; }
     const minutes = Math.round(done);
     timer.lapped = (timer.lapped || 0) + minutes; save();
-    window.dispatchEvent(new CustomEvent("focus-lap", { detail: { minutes, task: state.task.trim(), todoId: state.taskTodo || "" } }));
+    logTime(minutes, {}, true);
   }
   function setMode(mode, autostart = false) {
     timer.warned = false;
@@ -1758,14 +1803,16 @@
     if (saved && saved.endAt !== timer.endAt) return adopt(localStorage.getItem(STORE_KEY));
     const was = timer.mode, at = Math.min(Date.now(), timer.endAt || Date.now());
     const late = Date.now() - at > 120e3; // it ended while the app was closed or the computer slept: don't roll into the next one
-    if (was === "focus") window.dispatchEvent(new CustomEvent("focus-complete", { detail: { minutes: Math.max(0, sessionLen() / 60 - (timer.lapped || 0)), at, task: state.task.trim(), todoId: state.taskTodo || "", leaves, strict: !!state.behavior.strict } }));
+    const habit = was === "focus" ? state.habit.name : "";
+    if (was === "focus") logTime(Math.max(0, sessionLen() / 60 - (timer.lapped || 0)), { at, leaves, strict: !!state.behavior.strict });
+    dropHabit(true);
     if (state.behavior.chime) chime();
-    notify(was === "focus" ? "Focus session done" : "Break's over", was === "focus" ? "Nice work. Take a break." : "Time to focus again.");
+    notify(habit ? `Done: ${habit}` : was === "focus" ? "Focus session done" : "Break's over", was === "focus" ? "Nice work. Take a break." : "Time to focus again.");
     window.dispatchEvent(new Event("session-end"));
     const next = nextMode();
     renderSessions();
     setMode(next, state.behavior.autoStart && !late);
-    toast(was === "focus" ? "Session done. Take a break." : "Break's over.");
+    toast(habit ? `Done: ${habit}. Take a break.` : was === "focus" ? "Session done. Take a break." : "Break's over.");
   }
   // With the app open in two tabs, the one that started the timer ends it. The others wait a moment for that,
   // and only end it themselves if that tab is gone.
@@ -2154,6 +2201,7 @@
     const task = $("#task-input");
     task.value = state.task;
     task.oninput = () => {
+      if (state.habit.id) { bankSession(); dropHabit(false); }
       state.task = task.value;
       if (state.taskTodo && !task.dataset.linking) { state.taskTodo = ""; window.dispatchEvent(new Event("task-unlinked")); }
       save();
@@ -2161,6 +2209,7 @@
     // the to-do list links a task: { id, text }
     window.addEventListener("link-todo", (e) => {
       const { id = "", text = "" } = e.detail || {};
+      if (state.habit.id) { bankSession(); dropHabit(false); }
       task.dataset.linking = "1"; task.value = text; state.task = text; delete task.dataset.linking;
       state.taskTodo = id; save();
     });

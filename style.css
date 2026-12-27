@@ -2909,3 +2909,41 @@ body.light #recaps { --t: #23211e; --b: #fbfaf7; }
 }
 /* phones: only the timer on the page; recaps are in Stats */
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { #recap-line { display: none; } }
+
+/* timing a habit: play sits where the color bar is, only while the mouse is on that line or it is being timed */
+.pw-habits li { position: relative; }
+.pw-play { position: absolute; left: -6px; top: 50%; translate: 0 -50%; width: 15px; height: 18px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: var(--accent); opacity: 0; cursor: pointer; }
+.pw-play::after { content: ""; position: absolute; inset: -4px -1px -4px -10px; }
+.pw-play .ic { width: 14px; height: 14px; fill: currentColor; stroke-width: 2.6; }
+.pw-habits li:hover .pw-play, .pw-habits li.timing .pw-play, .pw-play:focus-visible { opacity: 1; }
+.pw-habits li:hover .pw-play ~ .pw-pill, .pw-habits li.timing .pw-pill, .pw-play:focus-visible ~ .pw-pill { visibility: hidden; }
+@media (hover: none) { .pw-play { opacity: .8; } .pw-play ~ .pw-pill { visibility: hidden; } }
+.pw-todo > span.timed { display: flex; align-items: baseline; gap: 7px; }
+.timed > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-todo .timed small { flex: none; font-variant-numeric: tabular-nums; }
+[data-size="s"] li:hover .timed small { display: none; } /* the remove button needs that room */
+[data-size="l"] .timed > span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.goal.habit svg, .goal.habit #goal-streak { display: none; }
+.goal.habit { padding-left: 10px; }
+body.zen .goal.habit { opacity: .45; }
+body.zen .goal.habit:hover { opacity: 1; }
+body.pw-has-focus #goal.habit { visibility: visible; }
+body.pw-stacked.pw-has-focus:not(.live-clock) #goal.habit:not([hidden]) { display: inline-flex; }
+.task-menu-head.or { margin-top: 4px; border-top: 1px solid rgba(127,127,127,.16); padding-top: 9px; }
+.sw-body.sum.hab .s-today { grid-column: auto; }
+.sw-body.sum.hab > .s-hab, .sw-body.sum.hab > div:last-child { padding-left: 14px; border-left: 1px solid rgba(127,127,127,.18) !important; }
+.sw-body.sum.hab > .s-hab { align-self: end; }
+.sw-body.sum.hab > .s-hab + div { padding-left: 0; border-left: 0 !important; }
+.dv-block.hab, body.light .dv-block.hab { background: color-mix(in srgb, var(--c) 7%, rgb(24,24,27)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
+body.light .dv-block.hab { background: color-mix(in srgb, var(--c) 6%, #fff); }
+.dv-block.hab.sel { box-shadow: 0 0 0 1.5px var(--c); }
+/* recap: studying and habits side by side */
+.rc-both { display: flex; justify-content: center; gap: 84px; margin: 8px 0 24px; }
+.rc-both p { font-size: 18px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-both > div + div h1 { opacity: .62; }
+.rc-habs.times > div { grid-template-columns: 174px auto 48px 62px; }
+.rc-habs .rc-t { opacity: .6; }
+.tall .rc-both { gap: 34px; }
+.tall .rc-both h1.huge { font-size: 62px; }
+.tall .rc-both p { max-width: 160px; }
+.tall .rc-habs.times > div { grid-template-columns: 96px auto 44px 46px; gap: 7px; }
