@@ -61,7 +61,7 @@
     add("start", $("#start-btn"), ink ? "text" : "box", (ink ? 2 : 4) * ui, $("#start-btn").textContent);
     document.querySelectorAll(".pw").forEach((e) => { if (e.dataset.w !== "quote" && getComputedStyle(e).visibility !== "hidden" && !e.closest(".pw-tray, .dock-over")) out.push(["pw" + e.dataset.w, e, "box", 7.5 * ui, ""]); });
     // the quote stays clear, snow on its letters makes it hard to read
-    if (body.classList.contains("dock-open")) document.querySelectorAll("#dock > .widget").forEach((e) => add(e.id, e, "box", 7 * ui));
+    if (body.classList.contains("dock-open")) document.querySelectorAll("#dock > .widget").forEach((e) => e.offsetHeight && add(e.id, e, "box", 7 * ui));
     return out;
   }
   function scan() {

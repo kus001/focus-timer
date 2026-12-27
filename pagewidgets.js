@@ -58,6 +58,7 @@
   const more = (n, open) => btn("pw-link", `${n} more`, open);
   const setTask = (todoId, text) => { if (todoId) window.todoStore.link(todoId); else fire("link-todo", { id: "", text }); window.toast?.("Set as your task"); };
   function openTodos() {
+    window.todoStore.show();
     if (!body.classList.contains("dock-open")) fire("toggle-dock");
     setTimeout(() => $("#todo-new")?.focus(), 350);
   }
@@ -538,7 +539,7 @@
   // Everywhere else the dock opens over the page and moves nothing. Tiles it touches blur until it closes
   function underDock() {
     const d = $("#dock"), k = zoom(), open = body.classList.contains("dock-open");
-    const cards = open ? [...d.children].map((c) => ({ l: d.offsetLeft * k, r: (d.offsetLeft + d.offsetWidth) * k, t: (d.offsetTop + c.offsetTop - d.scrollTop) * k, b: Math.min(innerHeight, (d.offsetTop + c.offsetTop - d.scrollTop + c.offsetHeight) * k) })) : [];
+    const cards = open ? [...d.children].filter((c) => c.offsetHeight).map((c) => ({ l: d.offsetLeft * k, r: (d.offsetLeft + d.offsetWidth) * k, t: (d.offsetTop + c.offsetTop - d.scrollTop) * k, b: Math.min(innerHeight, (d.offsetTop + c.offsetTop - d.scrollTop + c.offsetHeight) * k) })) : [];
     for (const id in els) {
       const p = placed[id], under = !!p && cards.some((c) => covers(c, p.x - 8, p.y - 8, p.w + 16, p.h + 16));
       els[id].classList.toggle("dock-over", under); if (els[id].inert !== under) els[id].inert = under;

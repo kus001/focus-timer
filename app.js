@@ -1446,10 +1446,10 @@
   const canRefract = /Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
   const canBend = canRefract || /AppleWebKit\//.test(navigator.userAgent);
 
-  // The same glass for the settings menu: grab the highlighted section and slide it to another one.
+  // The same glass for the settings menu and the to-do menu's tabs: grab the highlighted one and slide it to another.
   // Works down the side (wide panel) and across the top (small windows).
-  function bindTabGlass() {
-    const nav = $("#panel .tabs"), tabs = $$(".tab", nav);
+  function bindTabGlass(nav, sel) {
+    const tabs = $$(sel, nav);
     const g = document.createElement("span"); g.className = "tab-glass"; g.setAttribute("aria-hidden", "true");
     g.innerHTML = `<span class="lens"><span class="warp"><span class="cut"><span class="in"></span></span></span></span><span class="edge"></span>`;
     nav.append(g); g.classList.toggle("refract", canRefract);
@@ -1490,7 +1490,7 @@
     };
     const step = () => { vel = (vel + (target - pos) * .3) * .42; pos += vel; place(pos, PAD); raf = requestAnimationFrame(step); };
     nav.addEventListener("pointerdown", (e) => {
-      const act = e.target.closest(".tab.active");
+      const act = e.target.closest(sel + ".active");
       if (!act || e.button > 0) return;
       down = getComputedStyle(nav).flexDirection === "column";
       drag = { id: e.pointerId, from: down ? e.clientY : e.clientX, c0: mid(act), moved: false };
@@ -1530,7 +1530,7 @@
   function bindPillDrag() {
     const nav = navEl();
     if (canBend) (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => buildRefraction(() => {
-      if (canRefract) nav.classList.add("refract"); else { carryBar(); $(".tab-glass")?.classList.add("refract"); }
+      if (canRefract) nav.classList.add("refract"); else { carryBar(); $$(".tab-glass").forEach((g) => g.classList.add("refract")); }
     }), { timeout: 2500 });
     $("#lens").innerHTML = modeBtns().map((b) => `<span>${b.textContent}</span>`).join("");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1987,7 +1987,7 @@
     "Time style": "clock face look flip ring analog digital words", "clock-size": "bigger smaller time", "clock-font": "typeface numbers", "clock-weight": "bold thin", "clock-color": "custom time", "pb-color": "custom", "pb-h": "height thin thick", "pb-w": "length", "pb-dir": "fill drain countdown", "live-on": "time of day current", "live-tz": "country city", "live-24": "12 24 hour am pm",
     "Presets": "theme colors dark light", "c-bg1": "background color", "c-bg2": "background color", "c-font": "typeface text", "shape-pick": "shape pill squircle ink rounded", "c-blur": "glass", "My themes": "saved save", "Share / import theme": "link copy friend",
     "Live gradients": "moving background wallpaper animated", "live-speed": "speed animation", "bg-dim-range": "dark brightness", "yt-volume": "sound music", "YouTube background": "video link", "Your scenes": "saved videos", "Image background": "photo picture wallpaper link",
-    "q-show": "quote", "q-sets": "gita kobe", "q-every": "how often change", "Your own quotes": "add write custom", "logo-pick": "icon", "ui-task": "task", "ui-zen": "clean minimal focus", "ui-opacity": "transparent faint",
+    "q-show": "quote", "q-sets": "gita kobe", "q-every": "how often change", "Your own quotes": "add write custom", "logo-pick": "icon", "dock-pick": "calendar tabs layout left list", "ui-task": "task", "ui-zen": "clean minimal focus", "ui-opacity": "transparent faint",
     "Google Calendar": "events", "Sync devices": "phone chromebook computer share data", "GitHub profile": "heatmap readme", "Backup": "export import save file data", "Start fresh": "reset erase delete clear", "App": "install desktop",
   };
   function bindFind() {
@@ -2061,7 +2061,7 @@
     $("#skip-btn").onclick = () => { if (strictBlocks("skip")) return; countEarly(); setMode(nextMode()); renderSessions(); };
     $$(".mode").forEach((b) => (b.onclick = () => { if (suppressClick || b.dataset.mode === timer.mode || strictBlocks("switch modes")) return; switchMode(b.dataset.mode); }));
     bindPillDrag();
-    bindTabGlass();
+    bindTabGlass($("#panel .tabs"), ".tab"); bindTabGlass($("#w-tabs"), ".dtab");
     bindRare();
     const clearFind = bindFind();
     bindLiveClock();

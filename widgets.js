@@ -18,6 +18,8 @@
     open: false,               // closed on a first visit so the timer sits centered; the menu button opens it
     collapsed: { todo: false, cal: false },
     filter: "all",
+    tabs: false,               // the menu shows to-do or calendar, one at a time (settings: To-do menu)
+    tab: "todo",
     listH: 0,                  // the to-do list's height once dragged; 0 = as tall as fits
     todos: [],
     focusLog: {},              // { "2026-12-06": minutes }
@@ -26,6 +28,7 @@
     const d = store.like(EMPTY, store.read(KEY) || {});
     d.todos = d.todos.filter((t) => store.isObj(t) && (t.text || t.text === 0)).map((t) => ({ ...t, id: String(t.id || uid()), text: String(t.text), done: !!t.done, date: store.isDay(t.date) ? t.date : "", subject: typeof t.subject === "string" ? t.subject : "" }));
     d.focusLog = Object.fromEntries(Object.entries(d.focusLog).filter(([k, m]) => store.isDay(k) && m > 0).map(([k, m]) => [k, +m]));
+    if (d.tab !== "cal") d.tab = "todo";
     d.listH = d.listH > 0 ? Math.max(LIST_MIN, d.listH) : 0;
     return { ...d, calMonth: null /* "2026-12" */, selected: todayStr() }; // the calendar always opens on today
   }
@@ -40,6 +43,7 @@
   // With too little room for that, nothing inside is capped and the whole dock scrolls as one page ("flow").
   function fitDock() {
     const todo = $("#w-todo"), ul = $("#todo-list");
+    if (todo.classList.contains("tab-off")) return void dock.classList.add("flow"); // the calendar tab scrolls as one page
     if (!dock.clientHeight || todo.classList.contains("collapsed")) return;
     ul.style.setProperty("--list-h", w.listH ? w.listH + "px" : "none");
     const others = [...dock.children].filter((c) => c !== todo && c.offsetHeight);
@@ -81,9 +85,15 @@
     window.dispatchEvent(new Event("dock-changed"));
     for (const k of ["todo", "cal"]) {
       const sec = k === "todo" ? $("#w-todo") : $("#w-cal");
-      sec.classList.toggle("collapsed", w.collapsed[k]);
+      sec.classList.toggle("collapsed", w.collapsed[k] && !w.tabs);
+      sec.classList.toggle("tab-off", w.tabs && w.tab !== k);
     }
+    dock.classList.toggle("tabbed", w.tabs);
+    for (const [sel, on] of [["#w-tabs [data-dock]", w.tab], ["#dock-pick [data-layout]", w.tabs ? "tabs" : "both"]]) $$(sel).forEach((b) => { const is = (b.dataset.dock || b.dataset.layout) === on; b.classList.toggle("active", is); b.setAttribute("aria-pressed", is); });
   }
+  const showTab = (k) => { if (w.tab === k) return; w.tab = k; dock.scrollTop = 0; save(); applyDock(); };
+  $$("#w-tabs [data-dock]").forEach((b) => (b.onclick = () => showTab(b.dataset.dock)));
+  $$("#dock-pick [data-layout]").forEach((b) => (b.onclick = () => { w.tabs = b.dataset.layout === "tabs"; dock.scrollTop = 0; save(); applyDock(); renderCalendar(); }));
   const toggleDock = () => { w.open = !w.open; save(); applyDock(); };
   $("#dock-btn").onclick = toggleDock;
   window.addEventListener("toggle-dock", toggleDock);
@@ -393,7 +403,7 @@
   function renderDay() {
     const s = w.selected;
     const box = $("#cal-day");
-    box.hidden = !dayOpen;
+    box.hidden = !dayOpen && !w.tabs; // its own tab has the room to always show it
     const d = parseYmd(s);
     const mins = w.focusLog[s] || 0;
     const tasks = w.todos.filter((x) => x.date === s);
@@ -546,6 +556,7 @@
     toggle(id) { const t = w.todos.find((x) => x.id === id); if (t) { setDone(t, !t.done); save(); renderAll(); } },
     link(id) { const t = w.todos.find((x) => x.id === id); if (t) linkTodo(t); },
     add: (text) => addTodo(text),
+    show: () => showTab("todo"),
   };
 
   function renderAll() { renderTodos(); renderCalendar(); renderLink(); if (planEl && !planEl.hidden) renderPlan(); window.dispatchEvent(new Event("todos-changed")); }
@@ -651,9 +662,9 @@
   setInterval(() => { if (todayStr() !== lastDay) { if (w.selected === lastDay) { w.selected = todayStr(); w.calMonth = null; } lastDay = todayStr(); renderAll(); } }, 60000);
 
   store.onOtherTab(KEY, () => {
-    const { open, collapsed, filter, listH, selected, calMonth } = w; // each tab keeps its own view
-    w = { ...load(), open, collapsed, filter, listH, selected, calMonth };
-    renderAll();
+    const { open, collapsed, filter, listH, selected, calMonth, tab } = w; // each tab keeps its own view
+    w = { ...load(), open, collapsed, filter, listH, selected, calMonth, tab };
+    applyDock(); renderAll();
   });
 
   applyDock();

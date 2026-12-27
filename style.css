@@ -2035,35 +2035,61 @@ body:has(.panel.open.wide) .plan-nudge { opacity: 0 !important; pointer-events: 
 body.light .style-card .hf i { background: none; }
 
 /* ---- Settings menu: the drag glass, sliding between sections. Always a squircle, and the same clear glass in dark and light ---- */
-.tabs { position: relative; }
+:is(.tabs, .dock-tabs) { position: relative; }
 .tab { user-select: none; }
-.tab.active { cursor: grab; touch-action: none; }
-.tabs.jelly, .tabs.jelly * { cursor: grabbing !important; }
+:is(.tab, .dtab).active { cursor: grab; touch-action: none; }
+:is(.tabs, .dock-tabs).jelly, :is(.tabs, .dock-tabs).jelly * { cursor: grabbing !important; }
 .tab-glass { --r: 17px; position: absolute; left: 0; top: 0; pointer-events: none; visibility: hidden; border-radius: 8px; box-shadow: 0 10px 24px -14px rgba(0,0,0,.45); }
 .tab-glass > span { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; }
 .tab-glass { corner-shape: squircle; }
-.tabs.jelly .tab-glass { visibility: visible; border-radius: var(--r); transition: border-radius .16s ease-out; }
-.tabs.jelly .tab.active { background: none !important; box-shadow: none; opacity: .6; }
+:is(.tabs, .dock-tabs).jelly .tab-glass { visibility: visible; border-radius: var(--r); transition: border-radius .16s ease-out; }
+:is(.tabs, .dock-tabs).jelly :is(.tab, .dtab).active { background: none !important; box-shadow: none; opacity: .6; }
 .tab-glass .lens, .tab-glass .warp { overflow: hidden; }
 .tab-glass .warp { position: absolute; inset: 0; }
 .tab-glass .in, .tab-glass .in > span { position: absolute; left: 0; top: 0; }
 .tab-glass .in > span { display: flex; box-sizing: border-box; color: #fff; white-space: nowrap; }
 .tab-glass .in > span > span { display: flex; }
 .tab-glass.refract .warp { filter: url(#glass-tab); }
-.tabs.down .tab-glass.refract .warp { filter: url(#glass-menu); }
+:is(.tabs, .dock-tabs).down .tab-glass.refract .warp { filter: url(#glass-menu); }
 body.light .tab-glass.refract .warp { filter: url(#glass-tab-light); }
-body.light .tabs.down .tab-glass.refract .warp { filter: url(#glass-menu-light); }
+body.light :is(.tabs, .dock-tabs).down .tab-glass.refract .warp { filter: url(#glass-menu-light); }
 body.light .tab-glass:not(.refract) .in > span { color: #1f1d1a; }
 .tab-glass .edge { padding: 1px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 .tab-glass .edge { --e: 255,255,255; background: conic-gradient(from 20deg, rgba(var(--e),.16), rgba(var(--e),.36) 25%, rgba(var(--e),.2) 45%, rgba(var(--e),.42) 62%, rgba(var(--e),.34) 80%, rgba(var(--e),.16)); }
 body.light .tab-glass .edge { --e: 118,124,134; background: conic-gradient(from 20deg, rgba(var(--e),.3), rgba(var(--e),.58) 25%, rgba(var(--e),.36) 45%, rgba(var(--e),.68) 62%, rgba(var(--e),.58) 80%, rgba(var(--e),.3)); }
 /* letting go: shrink onto the highlight, which fills in underneath */
-.tabs.jelly.landing .tab-glass { border-radius: 8px; box-shadow: none; transition: transform .26s cubic-bezier(.2,.8,.2,1), width .26s cubic-bezier(.2,.8,.2,1), height .26s cubic-bezier(.2,.8,.2,1), border-radius .26s ease; }
-.tabs.jelly.landing .tab-glass > span { opacity: 0; transition: opacity .2s ease .08s; }
-.tabs.jelly.landing .tab-glass .lens { transition: none; }
-.tabs.jelly.landing .tab.active { background: rgba(255,255,255,.1) !important; opacity: 1; box-shadow: 0 1px 2px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.05); transition: background .2s ease, box-shadow .2s ease; }
-body.light .panel .tabs.jelly:not(.landing) .tab.active { background: none !important; box-shadow: none; }
-body.light .panel .tabs.jelly.landing .tab.active { background: #fff !important; box-shadow: 0 1px 3px rgba(0,0,0,.12), inset 0 0 0 1px rgba(0,0,0,.04); }
+:is(.tabs, .dock-tabs).jelly.landing .tab-glass { border-radius: 8px; box-shadow: none; transition: transform .26s cubic-bezier(.2,.8,.2,1), width .26s cubic-bezier(.2,.8,.2,1), height .26s cubic-bezier(.2,.8,.2,1), border-radius .26s ease; }
+:is(.tabs, .dock-tabs).jelly.landing .tab-glass > span { opacity: 0; transition: opacity .2s ease .08s; }
+:is(.tabs, .dock-tabs).jelly.landing .tab-glass .lens { transition: none; }
+:is(.tabs, .dock-tabs).jelly.landing :is(.tab, .dtab).active { background: rgba(255,255,255,.1) !important; opacity: 1; box-shadow: 0 1px 2px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.05); transition: background .2s ease, box-shadow .2s ease; }
+body.light :is(.panel .tabs, .dock-tabs).jelly:not(.landing) :is(.tab, .dtab).active { background: none !important; box-shadow: none; }
+body.light :is(.panel .tabs, .dock-tabs).jelly.landing :is(.tab, .dtab).active { background: #fff !important; box-shadow: 0 1px 3px rgba(0,0,0,.12), inset 0 0 0 1px rgba(0,0,0,.04); }
+/* to-do menu, tabs layout: To-do or Calendar, each with the whole height */
+.dock:not(.tabbed) > .dock-tabs, .dock > .tab-off { display: none !important; }
+.dock-tabs { display: flex; gap: 2px; padding: 5px; border-radius: 14px; }
+.dtab { flex: 1; display: flex; align-items: center; justify-content: center; border: 0; background: none; padding: 7px 10px; border-radius: 9px; font-size: 13.5px; line-height: 20px; opacity: .6; transition: background .2s, opacity .2s, box-shadow .2s; }
+.dtab:hover { opacity: .85; }
+.dtab.active { opacity: 1; background: rgba(255,255,255,.1); box-shadow: 0 1px 2px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.05); }
+body.light .dtab.active { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12), inset 0 0 0 1px rgba(0,0,0,.04); }
+body:not(.light) .dock-tabs .tab-glass .in > span { color: var(--text); }
+.dock-tabs .tab-glass.refract .warp { filter: url(#glass-menu); }
+body.light .dock-tabs .tab-glass.refract .warp { filter: url(#glass-menu-light); }
+.dock.tabbed .w-toggle { display: none; }
+.dock.tabbed .w-head-r { flex: 1; justify-content: space-between; }
+.dock.tabbed .cal-title { margin-left: 0; font-size: 14px; font-weight: 600; opacity: 1; }
+.dock.tabbed .day { height: 40px; }
+/* its setting: a small picture of each layout */
+.dock-pick button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 7px 12px 5px; }
+.dock-pick svg { width: 32px; height: 35px; }
+.dock-pick .c { fill: currentColor; fill-opacity: .06; stroke: currentColor; stroke-opacity: .32; }
+.dock-pick .d { fill: currentColor; opacity: .4; }
+.dock-pick .l { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; opacity: .4; }
+.dock-pick .a { fill: currentColor; opacity: .55; }
+.dock-pick .active .a { fill: var(--accent); opacity: 1; }
+.simple-page .dock-pick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 0; background: none; }
+.simple-page .dock-pick button { gap: 8px; padding: 12px 0 9px; border: 1px solid transparent; border-radius: 10px; background: color-mix(in srgb, currentColor 5%, transparent); box-shadow: none; opacity: 1; font-size: 11.5px; }
+.simple-page .dock-pick button.active { border-color: var(--accent); }
+.simple-page .dock-pick svg { width: 40px; height: 44px; }
 
 /* ---- Widgets on the main page: small, medium and large tiles beside the timer ---- */
 .pw { --tile: rgba(16,16,20,.34); --line: rgba(255,255,255,.08); position: fixed; z-index: 3; width: 156px; height: 156px; zoom: var(--ui); border-radius: 22px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--tile); box-shadow: inset 0 0 0 1px var(--line); }
