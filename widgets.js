@@ -13,10 +13,12 @@
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+  const LIST_MIN = 104; // the to-do list is never dragged shorter than about three to-dos
   const EMPTY = {
     open: false,               // closed on a first visit so the timer sits centered; the menu button opens it
     collapsed: { todo: false, cal: false },
     filter: "all",
+    listH: 0,                  // the to-do list's height once dragged; 0 = as tall as fits
     todos: [],
     focusLog: {},              // { "2026-12-06": minutes }
   };
@@ -24,6 +26,7 @@
     const d = store.like(EMPTY, store.read(KEY) || {});
     d.todos = d.todos.filter((t) => store.isObj(t) && (t.text || t.text === 0)).map((t) => ({ ...t, id: String(t.id || uid()), text: String(t.text), done: !!t.done, date: store.isDay(t.date) ? t.date : "", subject: typeof t.subject === "string" ? t.subject : "" }));
     d.focusLog = Object.fromEntries(Object.entries(d.focusLog).filter(([k, m]) => store.isDay(k) && m > 0).map(([k, m]) => [k, +m]));
+    d.listH = d.listH > 0 ? Math.max(LIST_MIN, d.listH) : 0;
     return { ...d, calMonth: null /* "2026-12" */, selected: todayStr() }; // the calendar always opens on today
   }
   let w = load();
@@ -38,10 +41,36 @@
   function fitDock() {
     const todo = $("#w-todo"), ul = $("#todo-list");
     if (!dock.clientHeight || todo.classList.contains("collapsed")) return;
+    ul.style.setProperty("--list-h", w.listH ? w.listH + "px" : "none");
     const others = [...dock.children].filter((c) => c !== todo && c.offsetHeight);
     const gap = parseFloat(getComputedStyle(dock).rowGap) || 0;
     const room = dock.clientHeight - (todo.offsetHeight - ul.offsetHeight) - others.reduce((sum, c) => sum + c.offsetHeight + gap, 0);
-    dock.classList.toggle("flow", room < (dock.classList.contains("flow") ? 190 : 170)); // the gap between the two stops it flipping back and forth
+    const need = Math.min(170, w.listH || 170);
+    dock.classList.toggle("flow", room < need + (dock.classList.contains("flow") ? 20 : 0)); // the extra 20 stops it flipping back and forth
+    listMax = Math.min(ul.scrollHeight, Math.floor(room));
+    const grip = $("#list-grip");
+    grip.hidden = dock.classList.contains("flow") || listMax < LIST_MIN + 12; // nothing to resize
+    grip.setAttribute("aria-valuemin", LIST_MIN); grip.setAttribute("aria-valuemax", Math.max(LIST_MIN, listMax)); grip.setAttribute("aria-valuenow", ul.offsetHeight);
+  }
+  // Drag the bottom edge of the to-do card: from LIST_MIN up to the height it has on its own
+  let listMax = 0;
+  function setListH(h) { w.listH = h >= listMax - 4 ? 0 : Math.max(LIST_MIN, Math.round(h)); fitDock(); }
+  {
+    const grip = $("#list-grip"), ul = $("#todo-list");
+    let from = null; // { y, h, k }: k = screen pixels per CSS pixel (the menu is zoomed on big screens)
+    grip.onpointerdown = (e) => {
+      if (e.button) return;
+      e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add("on");
+      from = { y: e.clientY, h: ul.offsetHeight, k: ul.getBoundingClientRect().height / ul.offsetHeight || 1 };
+    };
+    grip.onpointermove = (e) => { if (from) setListH(from.h + (e.clientY - from.y) / from.k); };
+    grip.onpointerup = grip.onpointercancel = () => { if (!from) return; from = null; grip.classList.remove("on"); save(); };
+    grip.ondblclick = () => { w.listH = 0; fitDock(); save(); };
+    grip.onkeydown = (e) => {
+      const step = { ArrowUp: -34, ArrowDown: 34 }[e.key];
+      if (!step) return;
+      e.preventDefault(); e.stopPropagation(); setListH(ul.offsetHeight + step); save();
+    };
   }
   addEventListener("resize", () => markDockScroll());
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => markDockScroll()); ro.observe(dock); [...dock.children].forEach((c) => ro.observe(c)); }
@@ -619,8 +648,8 @@
   setInterval(() => { if (todayStr() !== lastDay) { if (w.selected === lastDay) { w.selected = todayStr(); w.calMonth = null; } lastDay = todayStr(); renderAll(); } }, 60000);
 
   store.onOtherTab(KEY, () => {
-    const { open, collapsed, filter, selected, calMonth } = w; // each tab keeps its own view
-    w = { ...load(), open, collapsed, filter, selected, calMonth };
+    const { open, collapsed, filter, listH, selected, calMonth } = w; // each tab keeps its own view
+    w = { ...load(), open, collapsed, filter, listH, selected, calMonth };
     renderAll();
   });
 

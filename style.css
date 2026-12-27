@@ -307,7 +307,16 @@ body.zen .topbar:hover { opacity: 1; }
 .dock:not(.flow) > #w-todo:not(.collapsed) { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .dock:not(.flow) > #w-todo:not(.collapsed) > .w-body { min-height: 0; display: flex; flex-direction: column; }
 .dock:not(.flow) #w-todo .w-head, .dock:not(.flow) #w-todo .w-body > :not(.todo-list) { flex-shrink: 0; }
-.dock:not(.flow) .todo-list { min-height: 0; }
+.dock:not(.flow) .todo-list { min-height: 0; max-height: var(--list-h, none); }
+/* its bottom edge drags to resize the list (computers and tablets; phones keep the full height) */
+.dock #w-todo { position: relative; }
+.list-grip { position: absolute; left: 0; right: 0; bottom: 0; height: 13px; cursor: ns-resize; touch-action: none; outline: none; }
+.list-grip::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 32px; height: 3px; margin-left: -16px; border-radius: 3px; background: var(--text); opacity: 0; transition: opacity .2s, width .2s, margin .2s; }
+#w-todo:hover .list-grip::after { opacity: .22; }
+.list-grip:is(:hover, .on, :focus-visible)::after { opacity: .6 !important; width: 44px; margin-left: -22px; }
+.list-grip[hidden], .widget.collapsed .list-grip { display: none; }
+@media (hover: none) { .list-grip::after { opacity: .22; } }
+@media (max-width: 600px) { .list-grip { display: none; } .dock:not(.flow) .todo-list { max-height: none; } }
 .todo { display: flex; align-items: center; gap: 6px; padding: 4px 4px; border-radius: 10px; }
 .todo:hover { background: rgba(255,255,255,.06); }
 .todo.dragging { opacity: .4; }
