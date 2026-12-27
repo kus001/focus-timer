@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src https://api.github.com https://gist.githubusercontent.com https://hackatime.hackclub.com; base-uri 'none'; form-action 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My hours</title>
+  <meta name="description" content="My focus time and coding hours, day by day." />
+  <link rel="icon" href="../icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&display=swap" />
+  <link rel="stylesheet" href="hours.css?v=1" />
+</head>
+<body>
+  <main>
+    <section class="card" aria-label="Focus and coding hours">
+      <header>
+        <p><b id="year">&nbsp;</b> <span>focused this year</span></p>
+        <p><b id="total">&nbsp;</b> <span>coded, all time</span></p>
+      </header>
+      <div id="scroll"><div id="heat"></div></div>
+      <div id="langs"></div>
+      <p id="week" hidden></p>
+      <p id="note" role="status" hidden></p>
+    </section>
+    <footer><span id="hint">Hover a day to see what I did</span><a href="../">Open the focus timer</a></footer>
+  </main>
+  <div id="tip" role="tooltip" hidden></div>
+  <script src="hours.js?v=1"></script>
+</body>
+</html>
