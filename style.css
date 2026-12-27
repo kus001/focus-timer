@@ -1587,7 +1587,7 @@ body.light .subj-btn.set { color: color-mix(in srgb, var(--c) 70%, #000); backgr
 .subj-new input::placeholder { color: inherit; opacity: .45; }
 body.light .subj-new { border-top-color: rgba(0,0,0,.08); }
 /* each to-do: an empty tag appears on hover so you can add a subject later */
-.subj.empty { --c: currentColor; display: inline-grid; place-items: center; padding: 2px 5px; background: none; opacity: 0; transition: opacity .15s; }
+.subj.empty { --c: currentColor; display: inline-grid; place-items: center; padding: 2px 4px; background: none; opacity: 0; transition: opacity .15s; }
 .subj.empty svg { width: 13px; height: 13px; }
 .todo:hover .subj.empty, .subj.empty.open, .subj.empty:focus-visible { opacity: .45; }
 .subj.empty:hover { opacity: .8; background: rgba(127,127,127,.12); }
@@ -2610,6 +2610,16 @@ body.light .pick { box-shadow: 0 14px 30px -14px rgba(0,0,0,.25); }
 .pick-chip { width: 28px; height: 28px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--dd-border); flex-shrink: 0; }
 .pick-hex { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--dd-border); background: color-mix(in srgb, var(--dd-text) 5%, transparent); color: inherit; font: inherit; }
 .chip.empty:has(.picking) { opacity: .6; }
+/* a to-do's optional time: the chip fills faintly as you work on it */
+.chip.time { border: 0; color: inherit; font-family: inherit; line-height: inherit; font-variant-numeric: tabular-nums; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 15%, transparent) var(--p, 0%), transparent var(--p, 0%)) rgba(255,255,255,.07); }
+body.light .chip.time { background-color: rgba(0,0,0,.06); }
+.chip.time.met { color: var(--accent); }
+.pw-time { font-variant-numeric: tabular-nums; }
+.pw-time.met { color: var(--accent); }
+.est-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px 6px 6px; }
+.est-opts button { border: 0; border-radius: 8px; padding: 7px 0; background: color-mix(in srgb, currentColor 7%, transparent); color: inherit; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; }
+.est-opts button:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
+.est-opts button.on { background: var(--accent); color: var(--on-accent); }
 /* Chrome's bright blue on the part being typed can't be recolored, only toned down to a neutral grey */
 input::-webkit-datetime-edit-year-field, input::-webkit-datetime-edit-month-field, input::-webkit-datetime-edit-day-field, input::-webkit-datetime-edit-hour-field, input::-webkit-datetime-edit-minute-field, input::-webkit-datetime-edit-ampm-field { filter: grayscale(1); border-radius: 4px; }
 /* the clock and calendar icons only show: the whole box opens our popup, and Chrome's "Show time picker" note stays away */

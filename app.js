@@ -1723,6 +1723,8 @@
     const at = isRunning() ? Math.min(Date.now(), timer.endAt) : timer.stopped || Date.now();
     window.dispatchEvent(new CustomEvent("focus-complete", { detail: { minutes: Math.round(done), at, task: state.task.trim(), todoId: state.taskTodo || "", leaves, early: true } }));
   }
+  // the focus session going on now (or paused): its to-do and the whole minutes that aren't logged yet
+  window.liveFocus = () => ({ todo: state.taskTodo || "", min: timer.mode === "focus" && timer.len ? Math.max(0, Math.floor((sessionLen() - currentRemaining()) / 60 + .001) - (timer.lapped || 0)) : 0 });
   function switchMode(mode) { countEarly(); setMode(mode); }
   // Lap: log the part of the focus session done so far (e.g. before switching subjects)
   // and keep the clock running. The rest of the session is logged when it ends.

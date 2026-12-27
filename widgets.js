@@ -13,6 +13,7 @@
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+  const EST_MAX = 6000; // a to-do's optional time, in minutes
   const LIST_MIN = 104; // the to-do list is never dragged shorter than about three to-dos
   const EMPTY = {
     open: false,               // closed on a first visit so the timer sits centered; the menu button opens it
@@ -26,7 +27,7 @@
   };
   function load() {
     const d = store.like(EMPTY, store.read(KEY) || {});
-    d.todos = d.todos.filter((t) => store.isObj(t) && (t.text || t.text === 0)).map((t) => ({ ...t, id: String(t.id || uid()), text: String(t.text), done: !!t.done, date: store.isDay(t.date) ? t.date : "", subject: typeof t.subject === "string" ? t.subject : "" }));
+    d.todos = d.todos.filter((t) => store.isObj(t) && (t.text || t.text === 0)).map((t) => ({ ...t, id: String(t.id || uid()), text: String(t.text), done: !!t.done, date: store.isDay(t.date) ? t.date : "", subject: typeof t.subject === "string" ? t.subject : "", est: t.est > 0 ? Math.min(EST_MAX, Math.round(t.est)) : undefined }));
     d.focusLog = Object.fromEntries(Object.entries(d.focusLog).filter(([k, m]) => store.isDay(k) && m > 0).map(([k, m]) => [k, +m]));
     if (d.tab !== "cal") d.tab = "todo";
     d.listH = d.listH > 0 ? Math.max(LIST_MIN, d.listH) : 0;
@@ -142,8 +143,57 @@
     const parsed = subjects.parse(text.trim());
     text = parsed.text || parsed.subject;
     if (!text) return;
-    w.todos.push({ id: uid(), text, done: false, date, subject: parsed.subject || subject || "" });
+    const timed = endTime(text);
+    w.todos.push({ id: uid(), text: timed.text, done: false, date, subject: parsed.subject || subject || "", ...(timed.est ? { est: timed.est } : {}) });
     save(); renderAll();
+  }
+
+  // ---------- Optional time: "24m / 1h" on a to-do ----------
+  const TIME = "(?:(\\d+(?:\\.\\d+)?) ?(?:h|hrs?|hours?)(?: ?(\\d{1,2}) ?(?:m|mins?|minutes?)?)?|(\\d{1,3}) ?(?:m|mins?|minutes?))";
+  const timeOf = (m) => Math.min(EST_MAX, Math.round(m[3] ? +m[3] : +m[1] * 60 + (+m[2] || 0)));
+  // A length at the very end of a new to-do becomes its time: "math 1h", "read for 45 min". Ranges like "1-2 hrs" and "swim 100 m" stay in the name.
+  function endTime(text) {
+    const m = text.match(new RegExp(`\\s${TIME}$`, "i")), name = m && text.slice(0, m.index).replace(/\s+for$/i, "").trim();
+    return !name || /\d m$/i.test(text) || /(^|\s)(to|or|at|in)$|[-\u2013+x]$/i.test(name) || timeOf(m) < 1 ? { text } : { text: name, est: timeOf(m) };
+  }
+  // what's typed in the time box: "1h 20m", "45 min", "1:30", or just a number (up to 9 is hours, the rest minutes)
+  function readTime(v) {
+    v = v.trim();
+    const m = v.match(new RegExp(`^${TIME}$`, "i")), c = v.match(/^(\d+):(\d\d)$/), n = /^\d+(\.\d+)?$/.test(v) ? +v : 0;
+    return Math.min(EST_MAX, m ? timeOf(m) : c ? +c[1] * 60 + +c[2] : Math.round(n < 10 ? n * 60 : n));
+  }
+  // time done on a to-do out of its time, the session going on now included
+  function timeLeft(t) {
+    if (!t.est) return null;
+    const live = window.liveFocus?.(), done = Math.round((t.mins || 0) + (live?.todo === t.id ? live.min : 0));
+    return { text: done ? `${fmtMins(done)} / ${fmtMins(t.est)}` : fmtMins(t.est), pct: Math.min(100, (done / t.est) * 100), met: done >= t.est };
+  }
+  function paintTime(el, t) {
+    const x = timeLeft(t); if (!x) return;
+    if (el.textContent !== x.text) el.textContent = x.text;
+    el.style.setProperty("--p", x.pct.toFixed(1) + "%"); el.classList.toggle("met", x.met);
+  }
+  // while the timer runs, only the few characters that changed are written, once a minute
+  let liveWas = "";
+  function followLive() {
+    const l = window.liveFocus?.(), now = l ? l.todo + l.min : "";
+    if (now === liveWas) return;
+    liveWas = now;
+    for (const el of $$("[data-est]")) { const t = w.todos.find((x) => x.id === el.dataset.est); if (t) paintTime(el, t); }
+    renderLink();
+  }
+  setInterval(followLive, 2000);
+  function openTime(anchor, item) {
+    openPop(anchor, (menu) => {
+      menu.innerHTML = `<div class="task-menu-head">How long?</div><div class="est-opts"></div>`;
+      const set = (m) => { closeSubj(); if (m) item.est = m; else delete item.est; save(); renderAll(); };
+      for (const m of [15, 30, 45, 60, 90, 120]) { const b = document.createElement("button"); b.type = "button"; b.textContent = fmtMins(m); b.className = m === item.est ? "on" : ""; b.onclick = () => set(m); $(".est-opts", menu).append(b); }
+      if (item.est) { const b = document.createElement("button"); b.type = "button"; b.className = "task-opt plain"; b.innerHTML = `<span class="name">No time</span>`; b.onclick = () => set(0); menu.append(b); }
+      const f = document.createElement("form"); f.className = "subj-new"; f.autocomplete = "off";
+      f.innerHTML = `${icon("clock")}<input type="text" maxlength="12" placeholder="Other, like 1h 20m" aria-label="Other time" />`;
+      f.onsubmit = (e) => { e.preventDefault(); const m = readTime(f.querySelector("input").value); if (m) set(m); else f.querySelector("input").select(); };
+      menu.append(f);
+    });
   }
 
   // ---------- Subject picker: click instead of typing #name ----------
@@ -159,9 +209,17 @@
   document.body.appendChild(subjMenu);
   let subjAnchor = null;
   function closeSubj() { subjMenu.hidden = true; subjAnchor?.classList.remove("open"); subjAnchor = null; }
-  function openSubj(anchor, current, onPick) {
+  function openPop(anchor, fill) {
     if (subjAnchor === anchor) return closeSubj();
     closeSubj(); subjAnchor = anchor; anchor.classList.add("open");
+    fill(subjMenu);
+    subjMenu.hidden = false;
+    const r = anchor.getBoundingClientRect(), mw = subjMenu.offsetWidth, mh = subjMenu.offsetHeight;
+    subjMenu.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.left)) + "px";
+    subjMenu.style.top = (r.bottom + 6 + mh > innerHeight - 8 && r.top - 6 - mh > 8 ? r.top - 6 - mh : r.bottom + 6) + "px";
+  }
+  function openSubj(anchor, current, onPick) { openPop(anchor, () => fillSubj(current, onPick)); if (subjAnchor && !knownSubjects().length && !current) subjMenu.querySelector("input").focus(); }
+  function fillSubj(current, onPick) {
     const opt = (name, label, extra = "") => {
       const b = document.createElement("button");
       b.type = "button"; b.className = "task-opt" + (name === current ? " on" : "") + extra; b.setAttribute("role", "menuitem");
@@ -184,11 +242,6 @@
       if (v) { closeSubj(); onPick(v); }
     };
     subjMenu.append(f);
-    subjMenu.hidden = false;
-    const r = anchor.getBoundingClientRect(), mw = subjMenu.offsetWidth, mh = subjMenu.offsetHeight;
-    subjMenu.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.left)) + "px";
-    subjMenu.style.top = (r.bottom + 6 + mh > innerHeight - 8 && r.top - 6 - mh > 8 ? r.top - 6 - mh : r.bottom + 6) + "px";
-    if (!list.length) f.querySelector("input").focus();
   }
   subjects.pick = openSubj;
   document.addEventListener("pointerdown", (e) => { if (!subjMenu.hidden && !subjMenu.contains(e.target) && !subjAnchor?.contains(e.target)) closeSubj(); }, true);
@@ -259,7 +312,8 @@
       const pr = subjects.parse(txt.value.trim()), v = pr.text || pr.subject;
       if (pr.subject) item.subject = pr.subject;
       if (!v) return dropTodos([item]);
-      item.text = v; save(); renderAll();
+      const timed = endTime(v); if (timed.est) item.est = timed.est;
+      item.text = timed.text; save(); renderAll();
     };
     txt.onkeydown = (e) => { if (e.key === "Escape") { txt.value = item.text; txt.oninput(); } if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); txt.blur(); } };
 
@@ -291,11 +345,17 @@
     else { subj.classList.add("empty"); subj.innerHTML = icon("tag"); subj.title = "Add a subject"; }
     subj.onclick = () => openSubj(subj, item.subject || "", (v) => { item.subject = v; save(); renderAll(); });
 
+    const time = document.createElement("button");
+    time.type = "button";
+    if (item.est) { time.className = "chip time"; time.dataset.est = item.id; paintTime(time, item); time.title = `${item.sessions ? `${item.sessions} focus session${item.sessions > 1 ? "s" : ""}. ` : ""}Click to change the time`; }
+    else { time.className = "subj empty"; time.innerHTML = icon("clock"); time.title = "Add a time"; time.setAttribute("aria-label", "Add a time"); }
+    time.onclick = () => openTime(time, item);
+
     // what is set sits beside the name, or under it when there's no room; what isn't waits with the buttons
     const body = document.createElement("div"), tags = document.createElement("span"), acts = document.createElement("span");
     body.className = "todo-body"; tags.className = "todo-tags"; acts.className = "todo-acts";
     (item.subject ? tags : acts).append(subj);
-    if (item.sessions) tags.append(meta);
+    if (item.est) tags.append(time); else { acts.append(time); if (item.sessions) tags.append(meta); }
     (item.date ? tags : acts).append(date);
     acts.append(focusBtn, del);
     body.append(name); if (tags.childElementCount) body.append(tags);
@@ -451,6 +511,7 @@
     const t = e.detail?.todoId && w.todos.find((x) => x.id === e.detail.todoId);
     if (t) { if (!lap) t.sessions = (t.sessions || 0) + 1; t.mins = (t.mins || 0) + mins; }
     save(); renderAll();
+    liveWas = null; setTimeout(followLive, 0); // the timer clears its own count right after this
   };
   window.addEventListener("focus-complete", (e) => addFocus(e, false));
   window.addEventListener("focus-lap", (e) => addFocus(e, true));
@@ -544,7 +605,8 @@
     pick.title = !t ? "Pick from your to-do list" : t.sessions ? `Linked to your to-do list: ${t.sessions} session${t.sessions > 1 ? "s" : ""}, ${fmtMins(t.mins || 0)}` : "Linked to your to-do list";
     if (!t) { el.hidden = true; return; }
     el.hidden = false;
-    el.textContent = t.sessions ? `From your list \u00b7 ${t.sessions} session${t.sessions > 1 ? "s" : ""}, ${fmtMins(t.mins || 0)}` : "From your list \u00b7 no sessions yet";
+    const time = timeLeft(t);
+    el.textContent = time ? `From your list \u00b7 ${time.text}` : t.sessions ? `From your list \u00b7 ${t.sessions} session${t.sessions > 1 ? "s" : ""}, ${fmtMins(t.mins || 0)}` : "From your list \u00b7 no sessions yet";
   }
   window.addEventListener("task-unlinked", () => renderAll());
   window.addEventListener("exams-changed", () => renderCalendar());
@@ -556,6 +618,8 @@
     toggle(id) { const t = w.todos.find((x) => x.id === id); if (t) { setDone(t, !t.done); save(); renderAll(); } },
     link(id) { const t = w.todos.find((x) => x.id === id); if (t) linkTodo(t); },
     add: (text) => addTodo(text),
+    // fills an element with a to-do's time and keeps it up to date
+    time(el, t) { el.dataset.est = t.id; paintTime(el, t); return el; },
     show: () => showTab("todo"),
   };
 

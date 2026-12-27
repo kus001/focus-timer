@@ -131,11 +131,13 @@
           if (t.subject) li.style.setProperty("--c", subjectColor(t.subject));
           text.title = `Work on this: ${t.text}`;
           text.append(node("span", "", t.text));
-          if (t.subject || t.date) {
-            const info = node("small");
-            if (t.subject) info.append(t.subject);
-            if (t.subject && t.date) info.append(" \u00b7 ");
-            if (t.date) info.append(node("span", late ? "late" : "", dueName(t.date)));
+          if (t.subject || t.date || t.est) {
+            const info = node("small"), time = t.est && window.todoStore.time(node("span", "pw-time"), t), due = t.date && node("span", late ? "late" : "", dueName(t.date));
+            // the narrow ones start with the time and leave out the subject, its color is on the bar
+            const second = due ? due.textContent : t.subject || "", room = time && time.textContent.length + second.length <= 13;
+            if (time && !room && late && size !== "l") time.classList.add("late");
+            const parts = (size === "l" ? [t.subject, due, time] : time ? [time, room && (due || t.subject)] : [t.subject, due]).filter(Boolean);
+            parts.forEach((x, i) => info.append(...(i ? [" \u00b7 ", x] : [x])));
             text.append(info);
           }
           const tick = btn("pw-tick", null, () => { if (li.classList.contains("done")) return; li.classList.add("done"); ring.fill(); setTimeout(() => window.todoStore.toggle(t.id), 450); });
