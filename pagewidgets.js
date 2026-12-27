@@ -270,7 +270,9 @@
         if (preview || items.length >= MAX_HABITS) return;
         const add = (text) => { (data.items = data.items || []).push({ id: uid(), text }); save(); renderTray(); };
         // a habit typed but not entered is kept when you click away
-        box.append(addLine(id, false, "Add a habit", 40, add, () => { const text = (drafts[id] || "").trim(); drafts[id] = ""; if (text && (data.items?.length || 0) < MAX_HABITS) add(text); }));
+        const line = addLine(id, false, "Add a habit", 40, add, () => { const text = (drafts[id] || "").trim(); drafts[id] = ""; if (text && (data.items?.length || 0) < MAX_HABITS) add(text); });
+        if (items.length) line.classList.add("quiet"); // next to habits it is just a faint plus until the mouse is on the widget
+        box.append(line);
       },
     },
     goals: {
