@@ -2217,12 +2217,6 @@ body.light .pw-tools > span { background: rgba(255,255,255,.97); color: #1c1c1f;
 .pw-del:hover { opacity: 1; background: color-mix(in srgb, var(--text) 14%, transparent); }
 .pw-list li:hover .pw-del, .pw-list li:focus-within .pw-del { display: grid; }
 /* countdown: a dot for every day left */
-.pw-days { flex: 0 0 auto; width: 126px; display: grid; grid-template-columns: repeat(7, 10px); gap: 8px 9px; align-content: center; justify-content: end; }
-.pw-days i { width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--text) 26%, transparent); }
-.pw-days i:last-of-type { background: var(--accent); }
-.pw-days small { grid-column: 1 / -1; font-size: 12px; line-height: 12px; opacity: .55; text-align: right; }
-.pw-days:has(i:nth-child(43)) { gap: 6px 9px; }
-.pw-days:has(i:nth-child(43)) i { width: 9px; height: 9px; }
 /* goals, subjects, session switch */
 .pw-line { display: flex; align-items: center; gap: 7px; font-size: 13px; line-height: 17px; }
 .pw-line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2707,6 +2701,25 @@ button.pw-add { padding: 0; border: 0; background: none; color: inherit; font: i
 .pw-foot .pw-todo small { font-size: 12px; opacity: 1; }
 [data-size="m"] .pw-foot .pw-go { width: 30px; height: 30px; }
 [data-size="m"] .pw-foot .pw-go svg { width: 16px; height: 16px; }
+/* countdown: a calendar page */
+.pw-date { align-items: center; justify-content: center; text-align: center; }
+.pw-date-name { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-month { white-space: nowrap; font-size: 13px; font-weight: 600; line-height: 17px; color: var(--accent); }
+.pw-day-big { font-size: 56px; font-weight: 600; letter-spacing: -.035em; line-height: 1; font-variant-numeric: tabular-nums; }
+.pw-date .pw-day-big { margin: 3px 0 7px; }
+.pw-date-name { font-size: 14px; font-weight: 600; letter-spacing: -.01em; line-height: 18px; }
+.pw-when { flex-shrink: 0; font-size: 13px; line-height: 17px; opacity: .65; }
+.pw-date-wide { justify-content: space-between; padding: 16px 15px; }
+.pw-date-top { display: flex; justify-content: space-between; gap: 12px; }
+.pw-date-wide > .pw-when { text-align: center; }
+.pw-strip { display: flex; align-items: flex-end; text-align: center; font-variant-numeric: tabular-nums; }
+.pw-strip span { flex: 1 1 0; opacity: .5; }
+.pw-strip span:first-child, .pw-strip span:last-child { opacity: .28; }
+.pw-strip .on { flex-grow: 1.9; opacity: 1; }
+.pw-strip em { display: block; font-size: 11.5px; font-style: normal; line-height: 18px; }
+.pw-strip b { display: block; font-size: 17px; font-weight: 400; line-height: 30px; }
+.pw-strip .on em { font-weight: 600; color: var(--accent); }
+.pw-strip .on b { font-size: 50px; font-weight: 600; line-height: 44px; }
 .pw-time { font-variant-numeric: tabular-nums; }
 .pw-time.met { color: var(--accent); }
 .est-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px 6px 6px; }

@@ -172,29 +172,25 @@
         const exam = data.exam && window.exams.get(data.exam);
         if (exam) { data.name = exam.name; data.date = exam.date; } // the exam in Stats is the one that counts
         if (!data.date) data = { name: "Finals", date: ymd(addDays(new Date(), 24)) };
-        const days = Math.round((parseYmd(data.date) - parseYmd(ymd(new Date()))) / 864e5), n = Math.abs(days), left = node("div", "pw-col");
+        const days = Math.round((parseYmd(data.date) - parseYmd(ymd(new Date()))) / 864e5), n = Math.abs(days);
+        if (!exam || days < 0) return datePage(box, data, days, size);
+        const left = node("div", "pw-col");
         header(left, data.name || "Countdown");
-        left.append(node("div", "pw-num", days === 0 ? "Today" : n), node("div", "pw-sub", days === 0 ? "" : `day${n > 1 ? "s" : ""}${days < 0 ? " ago" : ""}`), node("div", "pw-sub pw-end", dayName(parseYmd(data.date), { weekday: "short", month: "short", day: "numeric" })));
+        left.append(node("div", "pw-num", days === 0 ? "Today" : n), node("div", "pw-sub", days === 0 ? "" : `day${n > 1 ? "s" : ""}`), node("div", "pw-sub pw-end", dayName(parseYmd(data.date), { weekday: "short", month: "short", day: "numeric" })));
         box.append(left);
         const study = () => (exam.today >= 1 && !preview ? btn("pw-link", exam.line, (e) => { e.stopPropagation(); setTask("", exam.name); }) : node("div", "pw-sub", exam.line));
-        if (exam && days >= 0 && size !== "m") {
+        if (size !== "m") {
           const line = study(); if (line.matches("button")) line.title = `Work on this: ${exam.name}`;
           line.classList.add("pw-share"); $(".pw-end", left).replaceWith(line); left.append(bar(exam.pct, exam.color));
         }
         if (size !== "m") return;
         box.classList.add("pw-two");
-        if (exam && days >= 0) {
-          const right = node("div", "pw-col");
-          header(right, exam.subject);
-          right.append(node("div", "pw-big", exam.today >= 1 ? fmtMins(exam.today) : exam.done >= exam.target ? "All done" : days ? "Done" : "Good luck"),
-            node("div", "pw-sub", exam.today >= 1 ? (exam.doneToday >= 1 ? "left today" : "to study today") : exam.done < exam.target && days ? "for today" : ""), bar(exam.pct, exam.color));
-          const foot = node("div", "pw-foot"); foot.append(node("small", "", `${fmtMins(exam.done)} of ${fmtMins(exam.target)}`)); right.append(foot);
-          if (exam.today >= 1 && !preview) { const go = btn("pw-link", "Study", (e) => { e.stopPropagation(); setTask("", exam.name); }); go.title = `Work on this: ${exam.name}`; foot.append(go); }
-          box.append(right); return;
-        }
-        const right = node("div", "pw-col pw-days"); // a dot for every day left, a row for every week
-        for (let i = 0; i < Math.min(49, Math.max(0, days)); i++) right.append(node("i"));
-        if (days > 49) right.append(node("small", "", `and ${days - 49} more`));
+        const right = node("div", "pw-col");
+        header(right, exam.subject);
+        right.append(node("div", "pw-big", exam.today >= 1 ? fmtMins(exam.today) : exam.done >= exam.target ? "All done" : days ? "Done" : "Good luck"),
+          node("div", "pw-sub", exam.today >= 1 ? (exam.doneToday >= 1 ? "left today" : "to study today") : exam.done < exam.target && days ? "for today" : ""), bar(exam.pct, exam.color));
+        const foot = node("div", "pw-foot"); foot.append(node("small", "", `${fmtMins(exam.done)} of ${fmtMins(exam.target)}`)); right.append(foot);
+        if (exam.today >= 1 && !preview) { const go = btn("pw-link", "Study", (e) => { e.stopPropagation(); setTask("", exam.name); }); go.title = `Work on this: ${exam.name}`; foot.append(go); }
         box.append(right);
       },
     },
@@ -391,6 +387,18 @@
 
   // exams made in Stats that no countdown shows yet
   const freeExams = () => { const used = new Set(Object.keys(st.on).map((id) => st.data[id]?.exam).filter(Boolean)); return window.exams.list().filter((x) => !used.has(x.id)); };
+  // A page from a wall calendar. Medium shows the date big between the three days before it and the three after.
+  function datePage(box, data, days, size) {
+    const at = parseYmd(data.date), n = Math.abs(days), name = node("div", "pw-date-name", data.name || "Countdown"); name.title = name.textContent;
+    const month = dayName(at, { month: "long", ...(n > 300 && { year: "numeric" }) }); // the year only when it could be mistaken
+    const when = node("div", "pw-when", n > 1 ? (days > 0 ? `in ${n} days` : `${n} days ago`) : ["Yesterday", "Today", "Tomorrow"][days + 1]);
+    if (size !== "m") { box.classList.add("pw-date"); box.append(node("div", "pw-month", month), node("div", "pw-day-big", at.getDate()), name, when); return; }
+    const top = node("div", "pw-date-top"), strip = node("div", "pw-strip"); top.append(name, when);
+    for (let i = -3; i <= 3; i++) {
+      const d = addDays(at, i), c = node("span", i ? "" : "on"); c.append(node("em", "", dayName(d, { weekday: i ? "narrow" : "short" })), node("b", i ? "" : "pw-day-big", d.getDate())); strip.append(c);
+    }
+    box.classList.add("pw-date-wide"); box.append(top, strip, node("div", "pw-when", month));
+  }
   function pickExam(box, id, data, free) {
     header(box, "Count down to");
     const list = node("div", "pw-picks");
