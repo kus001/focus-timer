@@ -971,6 +971,7 @@
     days: dayTotals,
     weekStart: () => weekStartOf(),
     goals: () => st.weekGoals.map((g) => ({ name: g.subject || "All focus", color: goalColor(g), ...goalProgress(g) })),
+    sessions: (from) => st.log.filter((e) => e.t >= from && e.min > 0).map((e) => ({ t: e.t, min: e.min, subject: SUBJ(e) })),
     // minutes per subject since a time, most first; "" is time without a subject
     subjects(from) {
       const by = {};
@@ -982,7 +983,7 @@
       const e = [...st.log].reverse().find((s) => s.note) || st.log[st.log.length - 1];
       if (!e) return null;
       const todo = e.todo && window.todoStore.todos.find((t) => t.id === e.todo);
-      return { t: e.t, note: e.note || "", todo: todo && !todo.done ? todo.id : "", task: todo ? todo.text : window.subjects.parse(e.task || "").text, raw: e.task || "" };
+      return { t: e.t, note: e.note || "", todo: todo && !todo.done ? todo.id : "", task: todo ? todo.text : window.subjects.parse(e.task || "").text, raw: e.task || "", subject: (todo && todo.subject) || SUBJ(e), min: e.min };
     },
   };
   function renderGoal() {

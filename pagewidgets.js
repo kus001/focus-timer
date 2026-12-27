@@ -56,6 +56,20 @@
   const bar = (pct, color) => { const b = node("div", "pw-bar"), i = node("i"); i.style.width = Math.min(100, pct) + "%"; if (color) i.style.background = color; b.append(i); return b; };
   const dot = (color) => { const d = node("i", "pw-dot"); d.style.background = color; return d; };
   const more = (n, open) => btn("pw-link", `${n} more`, open);
+  const small = (text, title) => { const n = node("small", "", text); if (title) n.title = title; return n; };
+  // One line in the look of the to-do widget: color bar, name, a quieter line under it, something at the end
+  function row(color, name, sub, end, onclick) {
+    const li = node("li"), text = onclick ? btn("pw-todo", null, onclick) : node("div", "pw-todo");
+    if (color) li.style.setProperty("--c", color);
+    text.append(node("span", "", name)); if (sub) text.append(node("small", "", sub));
+    li.append(node("i", "pw-pill"), text, ...(end ? [end] : [])); return li;
+  }
+  function pctRing(pct, color) {
+    const r = node("i", "pw-pct" + (pct >= 100 ? " full" : "")); if (color) r.style.setProperty("--c", color);
+    r.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" pathLength="100"/>${pct >= 1 ? `<circle class="v" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="${Math.min(100, pct)} 100"/>` : ""}</svg>${pct >= 100 ? window.icon("check") : ""}`;
+    return r;
+  }
+  function goBtn(label, color, onclick) { const b = btn("pw-go", null, (e) => { e.stopPropagation(); onclick(); }); b.innerHTML = window.icon("play"); b.title = label; b.setAttribute("aria-label", label); if (color) b.style.setProperty("--c", color); return b; }
   const setTask = (todoId, text) => { if (todoId) window.todoStore.link(todoId); else fire("link-todo", { id: "", text }); window.toast?.("Set as your task"); };
   function openTodos() {
     window.todoStore.show();
@@ -68,15 +82,15 @@
     return days < 0 ? "Overdue" : days === 0 ? "Today" : days === 1 ? "Tomorrow" : days < 7 ? dayName(parseYmd(s), { weekday: "short" }) : shortDate(s);
   }
   // A small ring with one piece per to-do: lit when it was finished today, faint when it's still to do. Past 10 pieces it is one line.
-  function todoRing(left, done) {
-    const n = left + done, NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), b = btn("pw-ring", null, openTodos);
+  function todoRing(left, done, open = openTodos, hint = "Open your to-dos") {
+    const n = left + done, NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), b = btn("pw-ring", null, open);
     const arc = (from, len, on) => { const c = document.createElementNS(NS, "circle"); for (const [k, v] of Object.entries({ cx: 10, cy: 10, r: 8, pathLength: 100, "stroke-dasharray": `${len} ${100 - len}`, "stroke-dashoffset": -from })) c.setAttribute(k, v); if (on) c.classList.add("on"); svg.append(c); return c; };
     svg.setAttribute("viewBox", "0 0 20 20"); svg.setAttribute("aria-hidden", "true"); b.append(svg);
     let lit;
     if (n <= 10) { const gap = n > 1 ? 6 : 0; for (let i = 0; i < n; i++) arc((i * 100) / n + gap / 2, 100 / n - gap, i < done); }
     else { arc(0, 100, false); lit = arc(0, (done / n) * 100, true); }
     b.fill = () => { if (lit) lit.setAttribute("stroke-dasharray", `${((done + 1) / n) * 100} 100`); else svg.querySelector("circle:not(.on)")?.classList.add("on"); }; // right away, before the list is drawn again
-    b.title = `${left} left${done ? `, ${done} done today` : ""}`; b.setAttribute("aria-label", `${b.title}. Open your to-dos`);
+    b.title = `${left} left${done ? `, ${done} done today` : ""}`; b.setAttribute("aria-label", `${b.title}. ${hint}`);
     return b;
   }
   // The last line of the to-do widget: type and press Enter. Whatever is typed survives the widget being drawn again.
@@ -107,13 +121,15 @@
     focus: {
       name: "Today's focus", title: "Open stats", click: openStats, sizes: "sm",
       face(box, { size }) {
-        const { done, goal, streak } = window.focusToday(), left = node("div", "pw-col");
-        header(left, "Today");
+        const { done, goal, streak } = window.focusToday(), left = node("div", "pw-col"), first = addDays(new Date(), 0).getTime();
+        header(left, "Today", ...(streak > 1 ? [small(`${streak} days`, `Focused ${streak} days in a row`)] : []));
         left.append(node("div", "pw-big", fmtMins(done)));
-        if (goal) left.append(bar((done / goal) * 100), node("div", "pw-sub", done >= goal ? "Goal reached" : `of ${fmtMins(goal)}`));
-        if (streak > 1) left.append(node("div", "pw-sub", `${streak} days in a row`));
-        box.append(left);
-        if (size === "m") { box.classList.add("pw-two"); const right = node("div", "pw-col"), { list, plot } = plotOf("bars", size); header(right, "This week"); right.append(plot); box.append(right); hoverDays(plot, list, right); }
+        if (goal) left.append(node("div", "pw-sub", done >= goal ? "Goal reached" : `${fmtMins(goal - done)} to go`));
+        // the day so far: a piece for every session in its subject's color, and what's left of the goal
+        const track = node("div", "pw-day"), full = Math.max(goal, done, 1);
+        for (const e of window.focusData.sessions(first)) { const i = node("i"); i.style.width = `calc(${(e.min / full) * 100}% - 2px)`; i.style.background = e.subject ? subjectColor(e.subject) : "var(--accent)"; i.title = `${e.subject || "Focus"}, ${fmtMins(e.min)}`; track.append(i); }
+        left.append(track); box.append(left);
+        if (size === "m") { box.classList.add("pw-two"); const right = node("div", "pw-col"), { list, plot } = plotOf("bars", size, false, true); header(right, "This week"); right.append(plot); box.append(right); hoverDays(plot, list, right); }
       },
     },
     todos: {
@@ -191,45 +207,66 @@
     },
     note: {
       name: "Sticky note", sizes: "sml",
-      face(box, { data, preview }) {
-        header(box, "Note");
-        if (preview) { box.append(node("div", "pw-pre", data.text || "Office hours moved to Thursday, room 204")); return; }
-        const t = node("textarea", "pw-note"); t.value = data.text || ""; t.placeholder = "Write anything"; t.setAttribute("aria-label", "Sticky note");
-        t.oninput = () => { data.text = t.value; save(); };
-        t.onblur = () => renderTray();
-        t.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); t.blur(); } };
-        box.append(t);
+      // Reads like a note: the first line is its title, lines that start with "-" are a checklist. Click it to write.
+      face(box, { id, data, preview }) {
+        const text = data.text || (preview ? "Office hours\nMoved to Thursday, room 204\n- Bring lab notebook" : "");
+        const write = () => {
+          const t = node("textarea", "pw-note"); t.value = data.text || ""; t.placeholder = "Write anything"; t.setAttribute("aria-label", "Sticky note");
+          t.oninput = () => { data.text = t.value; save(); };
+          t.onblur = () => { render(id); renderTray(); };
+          t.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); t.blur(); } };
+          box.replaceChildren(t); return t;
+        };
+        if (!text) { const t = write(); t.placeholder = "Write anything\n\n- a dash makes a checklist"; return; }
+        const view = node("div", "pw-read"); let first = true;
+        text.split("\n").forEach((line, i) => {
+          const item = line.match(/^\s*([-\u2713])\s+(.*)/);
+          if (item) {
+            const on = item[1] !== "-", r = node("div", "pw-item" + (on ? " done" : "")), tick = btn("pw-tick", null, (e) => { e.stopPropagation(); const all = data.text.split("\n"); all[i] = `${on ? "-" : "\u2713"} ${item[2]}`; data.text = all.join("\n"); save(); render(id); });
+            tick.setAttribute("role", "checkbox"); tick.setAttribute("aria-checked", on); tick.setAttribute("aria-label", item[2]);
+            r.append(tick, node("span", "", item[2])); view.append(r);
+          } else view.append(node("p", line.trim() && first ? "top" : "", line || "\u00a0"));
+          if (line.trim()) first = false;
+        });
+        if (!preview) {
+          view.onclick = () => { const t = write(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); };
+          view.tabIndex = 0; view.setAttribute("aria-label", "Edit note"); view.onkeydown = (e) => { if (e.key === "Enter" && e.target === view) { e.preventDefault(); view.onclick(); } };
+        }
+        box.append(view);
       },
     },
     habits: {
       name: "Daily habits", sizes: "sml",
-      tools: (id, data) => (data.items?.length && data.items.length < MAX_HABITS ? [iconBtn("plus", "Add a habit", () => startHabit(id))] : []),
+      tools: (id, data) => (data.items?.length && data.items.length < MAX_HABITS && sizeOf(id) !== "l" ? [iconBtn("plus", "Add a habit", () => startHabit(id))] : []),
       face(box, { id, data, size, preview }) {
         const sample = preview && !data.items?.length;
         const items = sample ? [{ id: "a", text: "Gym" }, { id: "b", text: "Read 10 pages" }, { id: "c", text: "Sleep by 11" }] : data.items || [];
-        const today = ymd(new Date()), done = sample ? ["a"] : data.done?.[today] || [];
-        const h = header(box, "Habits");
-        if (items.length) h.append(node("small", "", `${items.filter((i) => done.includes(i.id)).length} of ${items.length}`));
-        const ul = node("ul", "pw-list");
+        const today = ymd(new Date()), has = (it, i) => (sample ? it.id === "a" : (data.done?.[ymd(addDays(new Date(), -i))] || []).includes(it.id)), done = items.filter((it) => has(it, 0)).length;
+        const ring = items.length && size !== "m" ? todoRing(items.length - done, done, null, "") : null, h = header(box, "Habits", ...(ring ? [ring] : []));
+        if (ring) { ring.disabled = true; ring.title = `${done} of ${items.length} today`; }
+        if (items.length && size !== "s") { // the letters sit right above their column
+          const days = node("span", "pw-chain pw-letters"); for (let i = 6; i >= 0; i--) days.append(node("em", i ? "" : "now", dayName(addDays(new Date(), -i), { weekday: "narrow" })));
+          (size === "m" ? h : box).append(days);
+        }
+        const ul = node("ul", "pw-todos pw-habits");
         for (const it of items) {
-          const on = done.includes(it.id), li = node("li", on ? "done" : "");
+          const on = has(it, 0);
           const flip = () => {
-            data.done = data.done || {};
-            data.done[today] = on ? done.filter((x) => x !== it.id) : [...done, it.id];
+            data.done = data.done || {}; const list = data.done[today] || [];
+            data.done[today] = on ? list.filter((x) => x !== it.id) : [...list, it.id];
             const old = ymd(addDays(new Date(), -60)); for (const k of Object.keys(data.done)) if (k < old) delete data.done[k];
             save(); render(id); renderTray();
           };
-          const tick = btn("pw-tick", null, flip); tick.setAttribute("role", "checkbox"); tick.setAttribute("aria-checked", on); tick.setAttribute("aria-label", it.text);
-          const text = btn("pw-text", it.text, flip); text.title = it.text;
-          li.append(tick, text);
-          if (size !== "s") { // the last seven days, today at the end
-            const week = node("span", "pw-week"); week.title = "Last 7 days";
-            for (let i = 6; i >= 0; i--) week.append(node("i", (data.done?.[ymd(addDays(new Date(), -i))] || []).includes(it.id) ? "on" : ""));
-            li.append(week);
-          }
+          const tick = btn("pw-tick", null, flip); tick.setAttribute("role", "checkbox"); tick.setAttribute("aria-checked", on); tick.setAttribute("aria-label", it.text); if (on) tick.innerHTML = window.icon("check");
+          let run = 0; for (let i = on ? 0 : 1; i < 60 && has(it, i); i++) run++;
+          const week = Array.from({ length: 7 }, (_, i) => has(it, i)).filter(Boolean).length;
+          const li = row("", it.text, size === "l" ? (run > 1 ? `${run} days in a row` : `${week} of the last 7 days`) : "", null, flip); if (on) li.classList.add("on");
+          $(".pw-todo", li).title = it.text;
           const x = btn("pw-del", null, () => { data.items = data.items.filter((i) => i.id !== it.id); save(); render(id); renderTray(); });
-          x.innerHTML = window.icon("close"); x.title = "Remove"; x.setAttribute("aria-label", `Remove ${it.text}`);
-          li.append(x); ul.append(li);
+          x.innerHTML = window.icon("close"); x.title = "Remove"; x.setAttribute("aria-label", `Remove ${it.text}`); li.append(x);
+          if (size === "s") li.append(tick);
+          else { const chain = node("span", "pw-chain"); chain.title = "Last 7 days"; for (let i = 6; i > 0; i--) chain.append(node("i", has(it, i) ? "on" : "")); chain.append(tick); li.append(chain); }
+          ul.append(li);
         }
         box.append(ul);
         if (preview) return;
@@ -241,23 +278,24 @@
           i.onblur = () => { take(); addingHabit = false; setTimeout(() => { render(id); renderTray(); }, 0); };
           i.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); i.onblur = null; addingHabit = false; render(id); } };
           box.append(f); f.scrollIntoView?.({ block: "nearest" });
-        } else if (!items.length) box.append(btn("pw-link", "Add a habit", () => startHabit(id)));
+        } else if (!items.length || (size === "l" && items.length < MAX_HABITS)) { const a = btn("pw-add", null, () => startHabit(id)); a.innerHTML = window.icon("plus"); a.append("Add a habit"); box.append(a); }
       },
     },
     goals: {
       name: "Weekly goals", title: "Open stats", click: openStats, sizes: "msl",
       face(box, { size, preview }) {
-        let list = window.focusData.goals(); const rows = { s: 3, m: 3, l: 6 }[size];
-        if (preview && !list.length) list = [{ name: "math", mins: 250, target: 360 }, { name: "english", mins: 90, target: 180 }].map((g) => ({ ...g, color: subjectColor(g.name), pct: (g.mins / g.target) * 100 }));
-        header(box, "Weekly goals", ...(list.length > rows ? [more(list.length - rows, (e) => { e.stopPropagation(); openStats(); })] : []));
+        let list = window.focusData.goals(); const max = { s: 3, m: 6, l: 6 }[size];
+        if (preview && !list.length) list = [{ name: "math", mins: 250, target: 360 }, { name: "english", mins: 90, target: 180 }].map((g) => ({ ...g, color: subjectColor(g.name), left: g.target - g.mins, daysLeft: 4, perDay: 30, pct: (g.mins / g.target) * 100 }));
+        const days = list[0]?.daysLeft;
+        header(box, size === "s" ? "Goals" : "Weekly goals", ...(list.length > max ? [more(list.length - max, (e) => { e.stopPropagation(); openStats(); })] : days ? [small(days === 1 ? "last day" : `${days} days left`)] : []));
         if (!list.length) { box.append(node("div", "pw-sub", "None set yet"), btn("pw-link", "Set one in Stats", (e) => { e.stopPropagation(); openStats(); })); return; }
-        const all = node("div", "pw-goals");
-        for (const g of list.slice(0, rows)) {
-          const r = node("div", "pw-goal"), top = node("div", "pw-line");
-          top.append(node("span", "", g.name), node("small", "", g.mins >= g.target ? "Done" : size === "s" ? Math.floor(g.pct) + "%" : `${fmtMins(g.mins)} of ${fmtMins(g.target)}`));
-          r.append(top, bar(g.pct, g.color)); all.append(r);
+        const ul = node("ul", "pw-todos pw-goals"); if (size === "m" && list.length > 2) ul.classList.add("two", "three");
+        for (const g of list.slice(0, max)) {
+          const met = g.mins >= g.target, each = Math.ceil(g.perDay / 5) * 5;
+          const li = row(g.color, g.name, met ? (size === "s" ? "Done" : `Done, ${fmtMins(g.mins)}`) : size === "l" ? `${fmtMins(g.mins)} of ${fmtMins(g.target)}${days > 1 ? ` \u00b7 ${fmtMins(each)} a day to finish` : ""}` : `${fmtMins(g.left)} left`, pctRing(g.pct, g.color));
+          li.title = `${fmtMins(g.mins)} of ${fmtMins(g.target)}`; ul.append(li);
         }
-        box.append(all);
+        box.append(ul);
       },
     },
     subjects: {
@@ -266,27 +304,47 @@
         return [["day", "Today"], ["week", "Week"]].map(([v, label]) => { const b = btn("pw-word", label, () => { data.range = v; save(); render(id); renderTray(); }); b.setAttribute("aria-pressed", (v === "week") === (data.range === "week")); return b; });
       },
       face(box, { data, size, preview }) {
-        const week = data.range === "week", rows = { s: 3, m: 4, l: 8 }[size];
-        let list = window.focusData.subjects((week ? window.focusData.weekStart() : addDays(new Date(), 0)).getTime());
-        if (preview && !list.length) list = [{ name: "math", mins: 80 }, { name: "english", mins: 45 }, { name: "chem", mins: 25 }];
-        header(box, size === "s" ? (week ? "This week" : "Today") : week ? "Subjects this week" : "Subjects today", ...(size !== "s" && list.length ? [node("small", "", fmtMins(list.reduce((a, s) => a + s.mins, 0)))] : []));
+        const week = data.range === "week", max = { s: 3, m: 4, l: 5 }[size], from = week ? window.focusData.weekStart() : addDays(new Date(), 0);
+        let list = window.focusData.subjects(from.getTime()), log = window.focusData.sessions(from.getTime());
+        if (preview && !list.length) { list = [{ name: "math", mins: 80 }, { name: "english", mins: 45 }, { name: "chem", mins: 25 }]; log = []; }
+        const total = fmtMins(list.reduce((a, s) => a + s.mins, 0));
+        header(box, week ? "This week" : "Today", ...(size === "s" && list.length ? [small(total)] : []));
         if (!list.length) { box.append(node("div", "pw-sub", "No focus logged yet")); return; }
-        if (list.length > rows) list = [...list.slice(0, rows - 1), { name: "other", rest: true, mins: list.slice(rows - 1).reduce((a, s) => a + s.mins, 0) }];
-        const split = node("div", "pw-split"), color = (s) => (s.rest ? subjectColor("") : subjectColor(s.name));
-        for (const s of list) { const i = node("i"); i.style.flexGrow = s.mins; i.style.background = color(s); split.append(i); }
-        box.append(split);
-        for (const s of list) { const r = node("div", "pw-line pw-subj"); r.append(dot(color(s)), node("span", "", s.name || "no subject"), node("small", "", fmtMins(s.mins))); box.append(r); }
+        const tops = list.length > max ? list.slice(0, max - 1).map((s) => s.name) : list.map((s) => s.name);
+        if (list.length > max) list = [...list.slice(0, max - 1), { name: "other", rest: true, mins: list.slice(max - 1).reduce((a, s) => a + s.mins, 0) }];
+        const color = (s) => (s.rest ? subjectColor("") : subjectColor(s.name));
+        const ul = node("ul", "pw-todos pw-subs");
+        for (const s of list) ul.append(row(color(s), s.name || "no subject", "", small(fmtMins(s.mins))));
+        if (size === "s") {
+          const split = node("div", "pw-split"); for (const s of list) { const i = node("i"); i.style.flexGrow = s.mins; i.style.background = color(s); split.append(i); }
+          box.append(split, ul); return;
+        }
+        // when it happened: a column per day of the week, or per three hours of today
+        const cols = Array.from({ length: week ? 7 : 6 }, (_, i) => ({ by: {}, min: 0, label: week ? dayName(addDays(from, i), { weekday: "narrow" }) : ["6a", "9a", "12p", "3p", "6p", "9p"][i], now: week ? ymd(addDays(from, i)) === ymd(new Date()) : Math.max(0, Math.floor((new Date().getHours() - 6) / 3)) === i }));
+        for (const e of log) { const d = new Date(e.t - e.min * 3e4), c = cols[week ? (d.getDay() + 6) % 7 : Math.max(0, Math.floor((d.getHours() - 6) / 3))], k = tops.includes(e.subject) ? e.subject : "\0"; c.by[k] = (c.by[k] || 0) + e.min; c.min += e.min; }
+        const most = Math.max(30, ...cols.map((c) => c.min)), plot = node("div", "pw-stackd");
+        for (const c of cols) {
+          const col = node("span", c.now ? "now" : ""), b = node("b"); col.title = c.min ? fmtMins(c.min) : "";
+          for (const s of [...list].reverse()) { const m = c.by[s.rest ? "\0" : s.name]; if (m) { const i = node("i"); i.style.height = `calc(${(m / most) * 100}% - 1.5px)`; i.style.background = color(s); i.title = `${s.name || "no subject"}, ${fmtMins(m)}`; b.append(i); } }
+          if (!c.min) b.append(node("i", "none"));
+          col.append(b, node("em", "", c.label)); plot.append(col);
+        }
+        if (size === "l") { box.append(node("div", "pw-total", total), plot, ul); return; }
+        const left = node("div", "pw-col"), right = node("div", "pw-col"); left.append($(".pw-h", box), node("div", "pw-total", total), plot); right.append(ul); box.classList.add("pw-two"); box.append(left, right);
       },
     },
     graph: {
       name: "Focus graph", multi: true, sizes: "msl",
       tools: (id, data) => Object.entries(STYLES).map(([key, [icon, label]]) => { const b = iconBtn(icon, label, () => { data.style = key; save(); render(id); renderTray(); }); b.setAttribute("aria-pressed", key === (STYLES[data.style] ? data.style : "bars")); return b; }),
       face(box, { data, size, preview }) {
-        const style = STYLES[data.style] ? data.style : "bars", { list, plot, title } = plotOf(style, size, preview);
+        const style = STYLES[data.style] ? data.style : "bars", { list, plot, title, side, extra } = plotOf(style, size, preview);
         const total = list.reduce((a, x) => a + x.min, 0), ring = style === "rings" && size === "s";
-        header(box, title);
-        if (!ring) box.append(node("div", "pw-total", total || style === "rings" ? fmtMins(total) : "Nothing yet"));
+        header(box, title, ...(side && size !== "s" ? [small(side)] : []));
+        const sum = node("div", "pw-total", total || style === "rings" ? fmtMins(total) : "Nothing yet");
+        if (style === "heat" && size === "m") $(".pw-h", box).replaceChildren($(".pw-h span", box), sum); // the squares need the room
+        else if (!ring) box.append(sum);
         plot.setAttribute("role", "img"); plot.setAttribute("aria-label", `${title}: ${fmtMins(total)}`);
+        if (extra) box.append(extra);
         box.append(plot);
         hoverDays(plot, list, box);
       },
@@ -309,16 +367,17 @@
     pickup: {
       name: "Where you left off", sizes: "ms",
       face(box, { size, preview }) {
-        const e = window.focusData.last() || (preview ? { t: Date.now() - 864e5, note: "Stopped at question 6, check the sign", task: "Problem set 4" } : null);
+        const e = window.focusData.last() || (preview ? { t: Date.now() - 864e5, note: "Stopped at question 6, check the sign", task: "Problem set 4", subject: "math", min: 25 } : null);
         const ago = e && Math.round((parseYmd(ymd(new Date())) - parseYmd(ymd(new Date(e.t)))) / 864e5);
         const when = !e ? "" : ago === 0 ? "Today" : ago === 1 ? "Yesterday" : dayName(new Date(e.t), { month: "short", day: "numeric" });
-        header(box, size === "s" ? "Left off" : "Where you left off", node("small", "", when));
+        header(box, size === "s" ? "Left off" : "Where you left off", small(when));
         if (!e) { box.append(node("div", "pw-sub", "Leave a note after a session and it shows up here")); return; }
-        box.append(node("div", "pw-pre", e.note || e.task || "A focus session"));
-        const foot = node("div", "pw-foot");
-        if (e.note && e.task && size === "m") foot.append(node("small", "", e.task));
-        if (e.task && !preview) foot.append(btn("pw-link", "Continue", () => setTask(e.todo, e.raw)));
-        box.append(foot);
+        const color = e.subject ? subjectColor(e.subject) : "", main = node("div", "pw-last"); if (color) main.style.setProperty("--c", color);
+        main.append(node("i", "pw-pill"), node("div", "pw-pre", e.note || e.task || "A focus session"));
+        const foot = node("div", "pw-foot"), about = node("div", "pw-todo"), sub = [e.subject, e.min ? fmtMins(e.min) : ""].filter(Boolean).join(" · ");
+        if (e.note && e.task && size === "m") about.append(node("span", "", e.task)); about.append(node("small", "", size === "m" || !e.note || !e.task ? sub : e.task)); foot.append(about);
+        if (e.task && !preview) foot.append(goBtn(`Continue: ${e.task}`, color, () => setTask(e.todo, e.raw)));
+        box.append(main, foot);
       },
     },
   };
@@ -362,7 +421,7 @@
 
   // ---------- Graphs: the same minutes, four ways to look at them ----------
   const STYLES = { bars: ["chart", "Bars"], line: ["trend", "Line"], heat: ["heat", "Heatmap"], rings: ["ring", "Goal rings"] };
-  function plotOf(style, size, preview) {
+  function plotOf(style, size, preview, goals) {
     const today = addDays(new Date(), 0), mon = window.focusData.weekStart(), small = size === "s";
     let days = window.focusData.days();
     if (preview && !Object.values(days).some(Boolean)) days = Object.fromEntries([70, 110, 45, 95, 130, 60, 100, 80, 40, 120, 90, 50, 75, 105].map((m, i) => [ymd(addDays(today, -i)), m]));
@@ -373,16 +432,28 @@
       heat: [addDays(mon, -7 * (weeks - 1)), 7 * weeks, `Last ${weeks} weeks`],
       rings: small ? [today, 1, "Today's goal"] : size === "m" ? [mon, 7, "Goals this week"] : [addDays(mon, -21), 28, "Goals, last 4 weeks"],
     }[style];
-    const list = Array.from({ length: len }, (_, i) => { const d = addDays(from, i); return { d, min: days[ymd(d)] || 0, goal: (window.dayGoal.get(ymd(d)) || 0) * 60 || 60, now: +d === +today, later: d > today }; });
-    const max = Math.max(30, ...list.map((x) => x.min)), plot = node("div", "pw-plot pw-" + (style === "line" ? "trend" : style));
+    const list = Array.from({ length: len }, (_, i) => { const d = addDays(from, i); return { d, min: days[ymd(d)] || 0, goal: (window.dayGoal.get(ymd(d)) || 0) * 60 || 60, set: !!window.dayGoal.get(ymd(d)), now: +d === +today, later: d > today }; });
+    const max = Math.max(30, ...list.map((x) => (goals && x.set ? Math.max(x.min, x.goal) : x.min)));
+    let side = "", extra = null; const plot = node("div", "pw-plot pw-" + (style === "line" ? "trend" : style) + (goals ? " pw-goaled" : ""));
     const letter = (d) => node("em", "", dayName(d, { weekday: "narrow" }));
     const cell = (x, ...inner) => { const c = node("span", x.now ? "now" : ""); c.append(...inner); c.dataset.i = list.indexOf(x); return c; };
-    if (style === "bars") for (const x of list) { const i = node("i"), t = node("b"); i.style.height = x.min ? Math.max(5, (x.min / max) * 100) + "%" : "2px"; t.append(i); plot.append(cell(x, t, letter(x.d))); }
+    if (style === "bars") {
+      for (const x of list) {
+        const i = node("i"), t = node("b"), c = cell(x, t, letter(x.d)); i.style.height = x.min ? Math.max(5, (x.min / max) * 100) + "%" : "2px"; t.append(i);
+        if (goals && x.set) { const g = node("u"); g.style.bottom = (x.goal / max) * 100 + "%"; t.append(g); if (x.min >= x.goal) c.classList.add("met"); } // the line is that day's goal
+        plot.append(c);
+      }
+    }
     if (style === "rings") for (const x of list) {
       const pct = Math.min(1, x.min / x.goal) * 100, s = node("b");
       s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" pathLength="100"/>${pct ? `<circle class="v" cx="12" cy="12" r="10" pathLength="100" stroke-dasharray="${pct} 100"/>` : ""}</svg>`;
       if (small) s.append(node("strong", "", Math.floor((x.min / x.goal) * 100) + "%"));
       plot.append(cell(x, s, ...(size === "m" ? [letter(x.d)] : [])));
+    }
+    if (style === "heat" && !small) { // the month above the week it starts in
+      extra = node("div", "pw-months"); let was = -1, at = -9;
+      for (let w = 0; w < weeks; w++) { const d = addDays(from, w * 7 + 6), m = d.getMonth(); if (m !== was && w - at > 2 && w < weeks - 1) { const l = node("em", "", dayName(d, { month: "short" })); l.style.setProperty("--i", w); extra.append(l); at = w; } was = m; }
+      const best = list.reduce((a, x) => (x.min > a.min ? x : a)); if (best.min) side = `best day ${fmtMins(best.min)}`;
     }
     if (style === "heat") { plot.style.setProperty("--n", weeks); for (const x of list) { const c = cell(x); c.dataset.l = x.later ? "x" : !x.min ? 0 : x.min < max * .25 ? 1 : x.min < max * .5 ? 2 : x.min < max * .75 ? 3 : 4; plot.append(c); } heatSize.observe(plot); }
     if (style === "line") {
@@ -394,7 +465,7 @@
       plot.mark = (x) => { mark.style.left = X(list.indexOf(x)) + "%"; mark.style.top = Y(x.min) + "%"; };
       plot.mark(list[len - 1]); plot.append(mark, hits);
     }
-    return { list, plot, title };
+    return { list, plot, title, side, extra };
   }
   // Heatmap squares: whole screen pixels, as big as fits. Anything else gets rounded unevenly and the grid looks crooked.
   function fitHeat(plot) {
@@ -404,7 +475,7 @@
       if (n * c + (n - 1) * gap <= w && 7 * c + 6 * gap <= h && c + gap > best[0] + best[1]) best = [c, gap];
     }
     // the extra hair keeps the browser from rounding a whole pixel down
-    ["--cell", "--gap"].forEach((k, i) => plot.style.setProperty(k, (best[i] + .005) / px + "px"));
+    for (const el of [plot, plot.previousElementSibling]) if (el) ["--cell", "--gap"].forEach((k, i) => el.style.setProperty(k, (best[i] + .005) / px + "px"));
     // and the first square starts on a whole pixel of the widget
     plot.style.left = plot.style.top = "";
     const a = plot.firstChild.getBoundingClientRect(), b = plot.closest(".pw, .pw-card").getBoundingClientRect();
