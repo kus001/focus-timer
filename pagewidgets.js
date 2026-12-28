@@ -162,7 +162,9 @@
         if (goal) left.append(node("div", "pw-sub", done >= goal ? "Goal reached" : `${fmtMins(goal - done)} to go`));
         // the day so far: a piece for every session in its subject's color, and what's left of the goal
         const track = node("div", "pw-day"), full = Math.max(goal, done, 1);
-        for (const e of window.focusData.sessions(first)) { const i = node("i"); i.style.width = `calc(${(e.min / full) * 100}% - 2px)`; i.style.background = e.subject ? subjectColor(e.subject) : "var(--accent)"; i.title = `${e.subject || "Focus"}, ${fmtMins(e.min)}`; track.append(i); }
+        const log = window.focusData.sessions(first), coded = log.filter((e) => e.coding);
+        if (coded.length) log.splice(-coded.length, coded.length, { ...coded[0], min: coded.reduce((a, e) => a + e.min, 0) }); // one piece, not one an hour
+        for (const e of log) { const i = node("i"); i.style.width = `calc(${(e.min / full) * 100}% - 2px)`; i.style.background = e.subject ? subjectColor(e.subject) : "var(--accent)"; i.title = `${e.subject || "Focus"}, ${fmtMins(e.min)}`; track.append(i); }
         left.append(track); box.append(left);
         if (size === "m") { box.classList.add("pw-two"); const right = node("div", "pw-col"), { list, plot } = plotOf("bars", size, false, true); header(right, "This week"); right.append(plot); box.append(right); hoverDays(plot, list, right); }
       },

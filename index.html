@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <!-- Only code from this app runs here, plus YouTube's player and Google's sign-in. Anything injected is blocked, and data can only be sent to the services listed. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/ https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://noembed.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/ https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https://hackatime.hackclub.com https://api.github.com https://gist.githubusercontent.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://noembed.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#141414" />
   <title>Focus Timer</title>
@@ -17,7 +17,7 @@
   <meta name="apple-mobile-web-app-title" content="Focus" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="style.css?v=211" />
+  <link rel="stylesheet" href="style.css?v=212" />
 </head>
 <body>
   <!-- Background layers -->
@@ -504,6 +504,12 @@
           <p class="hint" id="gh-status"></p>
         </div>
       </section>
+      <section class="set-group">
+        <h3>Hackatime</h3>
+        <p class="hint">Adds your coding time to your stats, goals, streak and recaps. A day counts the longer of focus or coding, never both.</p>
+        <label class="row">Username or ID <input id="ht-user" class="text" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Off" style="width:200px" /></label>
+        <p class="hint" id="ht-status" hidden></p>
+      </section>
       <section class="set-group install-box" id="install-box" hidden>
         <h3>App</h3>
         <div class="row install-row"><span id="install-text">Install as an app</span><button class="btn btn-ic" id="install-btn" type="button"><span data-icon="download"></span>Install</button></div>
@@ -538,19 +544,20 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=211"></script>
-  <script src="store.js?v=211"></script>
-  <script src="app.js?v=211"></script>
-  <script src="widgets.js?v=211"></script>
-  <script src="extras.js?v=211"></script>
-  <script src="stats.js?v=211"></script>
-  <script src="pagewidgets.js?v=211"></script>
-  <script src="recap.js?v=211"></script>
-  <script src="gcal.js?v=211"></script>
-  <script src="ghsync.js?v=211"></script>
-  <script src="sync.js?v=211"></script>
-  <script src="weather.js?v=211"></script>
-  <script src="welcome.js?v=211"></script>
-  <script src="pickers.js?v=211"></script>
+  <script src="icons.js?v=212"></script>
+  <script src="store.js?v=212"></script>
+  <script src="hackatime.js?v=212"></script>
+  <script src="app.js?v=212"></script>
+  <script src="widgets.js?v=212"></script>
+  <script src="extras.js?v=212"></script>
+  <script src="stats.js?v=212"></script>
+  <script src="pagewidgets.js?v=212"></script>
+  <script src="recap.js?v=212"></script>
+  <script src="gcal.js?v=212"></script>
+  <script src="ghsync.js?v=212"></script>
+  <script src="sync.js?v=212"></script>
+  <script src="weather.js?v=212"></script>
+  <script src="welcome.js?v=212"></script>
+  <script src="pickers.js?v=212"></script>
 </body>
 </html>

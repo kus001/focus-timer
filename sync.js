@@ -10,7 +10,7 @@
   "use strict";
   const $ = (s) => document.querySelector(s);
   const KEY = "focus-timer:sync:v1", FILE = "focus-timer-sync.json";
-  const S = "focus-timer:stats:v1", W = "focus-timer:widgets:v1", P = "focus-timer:page-widgets:v1", X = "focus-timer:extras:v1", L = "focus-timer:themes:v1";
+  const S = "focus-timer:stats:v1", W = "focus-timer:widgets:v1", P = "focus-timer:page-widgets:v1", X = "focus-timer:extras:v1", L = "focus-timer:themes:v1", H = "focus-timer:hackatime:v1";
   const LOG_MAX = 5000, GONE_DAYS = 400;
   const { isObj } = store, gh = window.github;
 
@@ -69,6 +69,7 @@
       if (habits?.done) parts.add("d");
     },
     [X](x, add) { if (x?.custom != null) add("x:quotes", { text: x.custom }); },
+    [H](h, add) { if (h?.user != null) add("x:hackatime", { user: h.user || "none" }); }, // only whose hours: each device reads them itself
     [L](l, add, parts, raw) { if (Array.isArray(l)) { parts.add("l"); for (const e of l) if (isObj(e) && e.id) raw("l:" + e.id, sorted(e)); } }, // a theme keeps its zeros: they mean something
   };
   const took = {}; // key -> what it held last time, already taken apart
@@ -157,6 +158,7 @@
       else if (id === "x:quotes") m = { text: [...new Set([...(other.text || "").split("\n"), ...(v.text || "").split("\n")].map((l) => l.trim()).filter(Boolean))].join("\n") };
       else if (id === "x:order" || id === "x:habits") m = { ids: [...new Set([...(other.ids || []), ...(v.ids || [])])] };
       else if (id === "x:goal" && r[0] === 0) m = v;
+      else if (id === "x:hackatime" && other.user === "none") m = v;
       if (k !== "l") m = tidy(m);
       mine[id] = hash(m) === hash(other) ? r : [t, m];
     }
@@ -223,6 +225,7 @@
       widget("habits").done = done;
     }
     if (differs("x:quotes")) part(X, {}).custom = val("x:quotes").text || "";
+    if (differs("x:hackatime")) part(H, {}).user = val("x:hackatime").user === "none" ? "" : String(val("x:hackatime").user || "");
     if (changed("l")) out[L] = of("l").map((id) => clone(val(id))).sort((a, b) => (b.at || 0) - (a.at || 0));
 
     const keys = Object.keys(out).filter((k) => JSON.stringify(out[k]) !== localStorage.getItem(k));
@@ -345,7 +348,7 @@
   window.syncParts = { collect, stamp, mergeRecs, settle }; // for the tests
 
   // ---------- When ----------
-  const WATCH = new Set([S, W, P, X, L]);
+  const WATCH = new Set([S, W, P, X, L, H]);
   let soon = 0, unsent = false;
   store.onSave = (k) => {
     if (writing || !WATCH.has(k)) return;

@@ -55,9 +55,10 @@
     const bySub = {}; let ses = 0;
     for (const e of window.focusData.sessions(p.from.getTime())) {
       const x = list[at2[ymd(new Date(e.t))]]; if (!x) continue;
-      x.n++; ses++;
+      if (!e.coding) { x.n++; ses++; }
       if (e.subject) { x.s[e.subject] = (x.s[e.subject] || 0) + e.min; bySub[e.subject] = (bySub[e.subject] || 0) + e.min; }
     }
+    const coded = window.focusData.coding(p.from, p.to); if (coded >= 1) bySub[window.coding.subject] = coded; // all of it, also while the timer ran on something else
     const subs = Object.entries(bySub).filter(([, m]) => m >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, m]) => ({ n, m, c: window.subjects.color(n) }));
     const gone = list.filter((x) => !x.later), tot = sum(gone, (x) => x.m);
     let run = 0, best = 0; for (const x of gone) { run = x.m > 0 ? run + 1 : 0; best = Math.max(best, run); }
@@ -133,7 +134,7 @@
   }
   const ringBox = (f, under) => `<div class="rc-ring" role="img" aria-label="${hm(f.tot)} of focus, ${esc(f.p.title)}">${ring(f)}<div><h2>${hrs(f.tot)}</h2><p>${under}</p></div></div>`;
   const fact = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
-  const factRow = (f) => `<div class="rc-facts">${f.tot ? fact(dayName(f), "best day") : ""}${fact(f.best, "day streak")}${f.todo ? fact(f.todo, "to-dos done") : fact(f.ses, "sessions")}</div>`;
+  const factRow = (f) => `<div class="rc-facts">${f.tot ? fact(dayName(f), "best day") : ""}${fact(f.best, "day streak")}${f.todo ? fact(f.todo, "to-dos done") : f.ses || !f.act ? fact(f.ses, "sessions") : fact(f.act, `active day${f.act === 1 ? "" : "s"}`)}</div>`;
 
   // ---------- The story ----------
   const story = document.createElement("div");

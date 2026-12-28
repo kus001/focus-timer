@@ -122,7 +122,7 @@
 
   // Minutes per day. The calendar has kept a per-day total since before this page existed,
   // so it is the source for day totals; the session log adds hours and tasks.
-  function dayTotals() {
+  function focusDays() {
     const out = {};
     for (const s of st.log) { const k = ymd(new Date(s.t)); out[k] = (out[k] || 0) + s.min; }
     try {
@@ -131,6 +131,18 @@
     } catch { /* ignore */ }
     return out;
   }
+  // with coding time from Hackatime: a day is the longer of the two
+  const dayTotals = () => window.coding.add(focusDays());
+  // sessions, plus what coding adds to them ({ coding: true }). Only for sums: coding is never a session of its own.
+  const withCoding = (from = 0) => [...st.log.filter((e) => e.t >= from), ...window.coding.entries(focusDays(), from)];
+  // All coding in some days, also while the timer ran on something else. For lists and goals, where parts don't have to add up.
+  function codingIn(from, to = addDays(new Date(), 1)) {
+    const by = {}; let all = 0;
+    for (const e of st.log) if (e.t >= +from && e.t < +to && SUBJ(e).toLowerCase() === window.coding.subject) { const k = ymd(new Date(e.t)); by[k] = (by[k] || 0) + e.min; }
+    for (let d = new Date(from); d < to; d = addDays(d, 1)) all += Math.max(by[ymd(d)] || 0, window.coding.minutes(ymd(d)));
+    return all;
+  }
+  window.addEventListener("coding-changed", () => { renderBadge(); if (isOpen("stats") && !dragW) renderStats(); if (!dayEl.hidden && !dvEdit && !dvAdd) renderDayView(); });
 
   function streaks(days) {
     const has = (d) => (days[ymd(d)] || 0) > 0;
@@ -283,6 +295,7 @@
     const mon = weekStartOf(now), end = addDays(mon, 7);
     let mins = 0;
     if (!g.subject) { const days = dayTotals(); for (let i = 0; i < 7; i++) mins += days[ymd(addDays(mon, i))] || 0; }
+    else if (g.subject.toLowerCase() === window.coding.subject) mins = codingIn(mon, end);
     else for (const e of st.log) if (e.t >= mon.getTime() && e.t < end.getTime() && SUBJ(e).toLowerCase() === g.subject.toLowerCase()) mins += e.min;
     const target = g.hours * 60, frac = Math.min(1, (now - mon) / (7 * 864e5));
     const dayIdx = (now.getDay() + 6) % 7, daysLeft = 7 - dayIdx; // today counts
@@ -555,7 +568,7 @@
     const { cur, best, today: doneToday } = streaks(days);
     const range = st.range === 30 ? 30 : 7;
     const since = addDays(today, -(range - 1)); since.setHours(0, 0, 0, 0);
-    const inRange = st.log.filter((s) => s.t >= since.getTime());
+    const inRange = st.log.filter((s) => s.t >= since.getTime()), counted = withCoding(since.getTime());
     $$("#stats-range button", statsEl).forEach((b) => b.classList.toggle("active", +b.dataset.r === range));
     const mode = statsMode(); statsEl.classList.toggle("simple", mode === "simple");
     $$("#stats-mode button", statsEl).forEach((b) => { b.classList.toggle("active", b.dataset.m === mode); b.setAttribute("aria-pressed", b.dataset.m === mode); });
@@ -586,7 +599,7 @@
         <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("")}</div>`;
     // subjects view: each day's bar split by subject (untagged time in gray at the bottom)
     const daySub = {};
-    for (const s of inRange) { const k = ymd(new Date(s.t)); const sj = SUBJ(s) || ""; (daySub[k] = daySub[k] || {})[sj] = (daySub[k][sj] || 0) + s.min; }
+    for (const s of counted) { const k = ymd(new Date(s.t)); const sj = SUBJ(s) || ""; (daySub[k] = daySub[k] || {})[sj] = (daySub[k][sj] || 0) + s.min; }
     const subTot = {};
     Object.values(daySub).forEach((o) => Object.entries(o).forEach(([k, m]) => { if (k) subTot[k] = (subTot[k] || 0) + m; }));
     const subOrder = Object.keys(subTot).sort((a, b) => subTot[b] - subTot[a]);
@@ -603,7 +616,7 @@
 
     // time of day (start hour of each session, minutes)
     const hours = Array(24).fill(0);
-    for (const s of inRange.length ? inRange : st.log) {
+    for (const s of counted.length ? counted : withCoding()) {
       const startMs = s.t - s.min * 60000;
       hours[new Date(startMs).getHours()] += s.min;
     }
@@ -637,10 +650,11 @@
     // subjects
     const bySubj = {};
     for (const s of inRange) { const k = SUBJ(s); if (!k) continue; bySubj[k] = bySubj[k] || { name: k, m: 0, n: 0 }; bySubj[k].m += s.min; bySubj[k].n++; }
+    const coded = codingIn(since); if (coded >= 1) (bySubj[window.coding.subject] ??= { name: window.coding.subject, n: 0 }).m = coded;
     const subs = Object.values(bySubj).sort((a, b) => b.m - a.m), sMax = Math.max(1, ...subs.map((x) => x.m));
     const subjHtml = subs.length ? subs.slice(0, 8).map((x) => `<li><span class="t-name"><i class="sdot" style="--c:${window.subjects.color(x.name)}"></i>${esc(x.name)}</span>
         <span class="t-bar"><i style="width:${Math.max(2, (x.m / sMax) * 100)}%;background:${window.subjects.color(x.name)}"></i></span>
-        <span class="t-val">${fmtMins(x.m)} <small>${x.n}×</small></span></li>`).join("")
+        <span class="t-val">${fmtMins(x.m)}${x.n ? ` <small>${x.n}×</small>` : ""}</span></li>`).join("")
       : `<li class="none">Give a to-do a subject with the tag button next to it. Time per subject shows up here.</li>`;
     // notes
     const notes = inRange.filter((s) => s.note).sort((a, b) => b.t - a.t).slice(0, 12);
@@ -795,7 +809,7 @@
         ${hab ? "" : `<dt>Note</dt><dd class="dv-note">${e.note ? dvEsc(e.note) : '<span class="dv-muted">No note</span>'}</dd>`}</dl></div>`;
     } else if (dvGone) detail = `<div class="dv-detail dv-gone"><span>Deleted ${dvEsc(nameOf(dvGone))}, ${fmtMins(dvGone.min)}</span><button class="btn dv-undo" type="button">Undo</button></div>`;
     $(".sheet-body", dayEl).innerHTML = `
-      <div class="dv-sum"><span><b>${fmtMins(total)}</b> focused</span><span><b>${study.length}</b> session${study.length === 1 ? "" : "s"}</span>${habits.length ? `<span><b>${fmtMins(mins(habits))}</b> on habits</span>` : ""}${todos.length ? `<span><b>${todos.filter((t) => t.done).length}/${todos.length}</b> tasks done</span>` : ""}</div>
+      <div class="dv-sum"><span><b>${fmtMins(total)}</b> focused</span><span><b>${study.length}</b> session${study.length === 1 ? "" : "s"}</span>${habits.length ? `<span><b>${fmtMins(mins(habits))}</b> on habits</span>` : ""}${window.coding.minutes(dvDay) ? `<span><b>${fmtMins(window.coding.minutes(dvDay))}</b> coding</span>` : ""}${todos.length ? `<span><b>${todos.filter((t) => t.done).length}/${todos.length}</b> tasks done</span>` : ""}</div>
       ${detail}
       ${items.length ? "" : `<p class="dv-empty">No focus sessions on this day.</p>`}
       <div class="dv-grid" style="height:${tops[tops.length - 1]}px">${hours.join("")}<div class="dv-lanes">${blocks}</div>${now}</div>`;
@@ -954,13 +968,15 @@
   // what the other page widgets need from the session log
   window.focusData = {
     days: dayTotals,
+    coding: codingIn,
     weekStart: () => weekStartOf(),
     goals: () => st.weekGoals.map((g) => ({ name: g.subject || "All focus", color: goalColor(g), ...goalProgress(g) })),
-    sessions: (from) => st.log.filter((e) => e.t >= from && e.min > 0).map((e) => ({ t: e.t, min: e.min, subject: SUBJ(e) })),
+    // what coding adds comes last, marked { coding: true }
+    sessions: (from) => withCoding(from).filter((e) => e.min > 0).map((e) => ({ t: e.t, min: e.min, subject: SUBJ(e), ...(e.coding && { coding: true }) })),
     // minutes per subject since a time, most first; "" is time without a subject
     subjects(from) {
       const by = {};
-      for (const e of st.log) if (e.t >= from) { const k = SUBJ(e); by[k] = (by[k] || 0) + e.min; }
+      for (const e of withCoding(from)) { const k = SUBJ(e); by[k] = (by[k] || 0) + e.min; }
       return Object.entries(by).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]).map(([name, mins]) => ({ name, mins }));
     },
     // the last session worth picking up: the newest with a note, or simply the newest

@@ -150,6 +150,7 @@
     for (const t of w.todos) count(t.subject, 1);
     for (const e of log) count(subjOf(e), 1);
     for (const g of plans) count(g.subject || g.name, 1);
+    if (window.coding.on()) count(window.coding.subject, 1);
     const map = w.subj.colors, missing = Object.keys(n).filter((k) => !Object.hasOwn(map, k)).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1));
     if (!missing.length) return;
     if (Object.keys(map).length + missing.length > SUBJ_COLORS.length) for (const k in map) if (!Object.hasOwn(n, k)) delete map[k]; // make room
@@ -531,7 +532,7 @@
       if (s === w.selected) b.classList.add("sel");
       b.textContent = d.getDate();
       const tasks = byDate[s] || [];
-      const mins = w.focusLog[s] || 0;
+      const mins = Math.max(w.focusLog[s] || 0, window.coding.minutes(s));
       const due = exams[s] || [];
       if (tasks.length || mins || due.length) {
         const dots = document.createElement("i"); dots.className = "dots";
@@ -561,7 +562,7 @@
     const box = $("#cal-day");
     box.hidden = !dayOpen && w.layout !== "tabs"; // its own tab has the room to always show it
     const d = parseYmd(s);
-    const mins = w.focusLog[s] || 0;
+    const mins = Math.max(w.focusLog[s] || 0, window.coding.minutes(s));
     const tasks = w.todos.filter((x) => x.date === s);
     const label = s === todayStr() ? "Today" : d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
     box.innerHTML = `
@@ -724,7 +725,7 @@
     el.textContent = time ? `From your list \u00b7 ${time.text}` : t.sessions ? `From your list \u00b7 ${t.sessions} session${t.sessions > 1 ? "s" : ""}, ${fmtMins(t.mins || 0)}` : "From your list \u00b7 no sessions yet";
   }
   window.addEventListener("task-unlinked", () => renderAll());
-  window.addEventListener("exams-changed", () => renderCalendar());
+  for (const ev of ["exams-changed", "coding-changed"]) window.addEventListener(ev, () => renderCalendar());
   window.todoStore = {
     get todos() { return w.todos; },
     // still to do: dated ones first, soonest on top; the rest keep their order
