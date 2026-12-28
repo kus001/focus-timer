@@ -2170,10 +2170,13 @@
       anims[0].onfinish = stop;
     };
     addEventListener("resize", () => growing?.stop());
-    const setPanelMode = (m) => {
+    const tiny = matchMedia("(max-width: 520px) and (pointer: fine)"); // the narrowest split screens only get the short Simple page (see "Tiny windows" in style.css)
+    const savedMode = () => (localStorage.getItem("focus-timer:settings-mode") === "advanced" ? "advanced" : "simple");
+    const setPanelMode = (m, remember = true) => {
+      if (tiny.matches) { m = "simple"; remember = false; }
       const simple = m === "simple", p = $("#panel");
       clearFind();
-      localStorage.setItem("focus-timer:settings-mode", m);
+      if (remember) localStorage.setItem("focus-timer:settings-mode", m);
       // the glass grows or shrinks (growPanel); the title rides along with its left edge
       const head = p.matches(".open") && innerWidth > 820 && p.classList.contains("simple") !== simple ? [...$(".panel-head", p).children].filter((el) => !el.matches(".set-find")) : [];
       const was = head.map((el) => el.getBoundingClientRect()), from = growing ? growing.width() : p.offsetWidth;
@@ -2195,7 +2198,8 @@
     $("#panel-wide").onclick = () => setPanelMode($("#panel").classList.contains("simple") ? "advanced" : "simple");
     $$(".s-tile").forEach((t) => (t.onclick = () => $("#" + t.dataset.for).click()));
     for (const ev of ["click", "change", "keyup"]) document.addEventListener(ev, () => { if ($("#panel").matches(".open.simple")) setTimeout(syncSimple, 0); });
-    setPanelMode(localStorage.getItem("focus-timer:settings-mode") === "advanced" ? "advanced" : "simple");
+    setPanelMode(savedMode(), false);
+    tiny.addEventListener("change", () => setPanelMode(savedMode(), false));
     localStorage.removeItem("focus-timer:settings-wide");
 
     const task = $("#task-input");

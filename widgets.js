@@ -83,6 +83,8 @@
   }
   addEventListener("resize", () => markDockScroll());
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => markDockScroll()); ro.observe(dock); [...dock.children].forEach((c) => ro.observe(c)); }
+  const tiny = matchMedia("(max-width: 520px) and (pointer: fine)"); // the narrowest split screens: only the to-dos, no calendar or filters
+  tiny.addEventListener("change", () => { applyDock(); renderTodos(); });
   function applyDock() {
     dock.classList.toggle("open", w.open);
     requestAnimationFrame(markDockScroll);
@@ -90,10 +92,10 @@
     window.dispatchEvent(new Event("dock-changed"));
     for (const k of ["todo", "cal"]) {
       const sec = k === "todo" ? $("#w-todo") : $("#w-cal");
-      sec.classList.toggle("collapsed", w.collapsed[k] && !w.tabs);
-      sec.classList.toggle("tab-off", w.tabs && w.tab !== k);
+      sec.classList.toggle("collapsed", w.collapsed[k] && !w.tabs && !tiny.matches);
+      sec.classList.toggle("tab-off", tiny.matches ? k !== "todo" : w.tabs && w.tab !== k);
     }
-    dock.classList.toggle("tabbed", w.tabs);
+    dock.classList.toggle("tabbed", w.tabs && !tiny.matches);
     for (const [sel, on] of [["#w-tabs [data-dock]", w.tab], ["#dock-pick [data-layout]", w.tabs ? "tabs" : "both"]]) $$(sel).forEach((b) => { const is = (b.dataset.dock || b.dataset.layout) === on; b.classList.toggle("active", is); b.setAttribute("aria-pressed", is); });
   }
   const showTab = (k) => { if (w.tab === k) return; w.tab = k; dock.scrollTop = 0; save(); applyDock(); };
@@ -123,6 +125,7 @@
 
   function visibleTodos() {
     const t = todayStr();
+    if (tiny.matches) return w.todos.filter((x) => !x.done || x.doneOn === t);
     return w.todos.filter((x) =>
       w.filter === "open" ? !x.done :
       w.filter === "done" ? x.done :

@@ -602,6 +602,7 @@
   const zoomOf = (id) => (kindOf(id) === "quote" ? 1 : parseFloat(els[id] && getComputedStyle(els[id]).getPropertyValue("--ui")) || zoom()); // the quote scales its text instead
   const edge = () => Math.max(20, Math.min(64, innerWidth * .04));
   // Split screen: a window too narrow or too tall for widgets beside the timer. They go under it, and it all grows or shrinks to fill the window
+  const bare = matchMedia("(max-width: 280px) and (pointer: fine)"); // a sliver of a window: the clock and its buttons, nothing else
   const isSplit = () => !phone.matches && (innerWidth <= 820 || (innerWidth < 1300 && innerHeight > innerWidth * .9));
   const isStacked = (z) => isSplit() || innerHeight <= 420 || (innerWidth - (z.r - z.l)) / 2 < SIZES.s[0] * zoom() + edge();
   // What the window leaves around the timer
@@ -628,7 +629,7 @@
     const kids = [...center.children].filter((el) => el.offsetParent).map((el) => el.getBoundingClientRect()).filter((r) => r.height), nudge = $(".plan-nudge.show:not([hidden])");
     stack.style.setProperty("--under", nudge ? nudge.offsetHeight + 12 + "px" : "0px");
     const timer = Math.max(...kids.map((r) => r.bottom)) - Math.min(...kids.map((r) => r.top)), wide = Math.max(...kids.map((r) => r.width));
-    const high = innerHeight - $(".topbar").getBoundingClientRect().bottom - 24 - (nudge ? nudge.offsetHeight + 12 : 0), across = innerWidth - 32, row = innerWidth - 76; // row: a widget's buttons are a little wider than it is
+    const high = innerHeight - $(".topbar").getBoundingClientRect().bottom - 24 - (nudge ? nudge.offsetHeight + 12 : 0), across = innerWidth - 32, row = innerWidth - (innerWidth <= 520 ? 32 : 76); // row: a widget's buttons are a little wider than it is
     const least = nudge ? SPLIT_MIN - .1 : SPLIT_MIN, clamp = (k) => Math.max(least, Math.min(SPLIT_MAX, k)), alone = Math.min((high * .85) / timer, across / wide);
     if (!ids.length) return { k: clamp(quote ? Math.min(alone, (high - 110) / timer) : alone), size: {}, cols: 2 };
     const said = quote ? window.quoteBox.measure(1, Math.min(560, innerWidth - 64, window.quoteBox.width))[1] + 20 : 0, size = Object.fromEntries(ids.map((id) => [id, sizeOf(id)])), picked = { ...size };
@@ -646,6 +647,7 @@
     }
     if (best.k >= least) return best;
     // it can't all be on screen: the timer is, and the widgets keep their size below it
+    if (row / 328 < SPLIT_MIN) for (const id of ids) picked[id] = "s";
     const cols = [8, 6, 4, 2].find((c) => pack(ids, picked, c).wide * 172 - 16 <= row) || 2, k = Math.max(SPLIT_MIN, Math.min(.9, high / timer, row / (pack(ids, picked, cols).wide * 172 - 16)));
     return { k, size: picked, cols: pack(ids, picked, cols).wide };
   }
@@ -751,7 +753,7 @@
   function beside(on) { if (body.classList.contains("pw-beside") !== !!on) { body.classList.toggle("pw-beside", !!on); window.fitClock?.(); } }
   function layout(glide) {
     if (drag?.moved) return;
-    const split = isSplit(), alone = phone.matches || strict();
+    const split = isSplit(), alone = phone.matches || strict() || bare.matches;
     body.classList.toggle("split", split); shared(0);
     if (split && alone) { body.classList.remove("pw-stacked"); beside(false); shared(fitSplit([], false).k); window.fitClock?.(); }
     if (alone) { arrange(false); body.classList.remove("pw-stacked", "pw-has-focus"); beside(false); return; }
