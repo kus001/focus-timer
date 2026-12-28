@@ -17,7 +17,7 @@
   <meta name="apple-mobile-web-app-title" content="Focus" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="style.css?v=213" />
+  <link rel="stylesheet" href="style.css?v=214" />
 </head>
 <body>
   <!-- Background layers -->
@@ -112,7 +112,7 @@
         <form id="todo-form" class="todo-form" autocomplete="off">
           <input id="todo-new" type="text" placeholder="Add a task…" title="End it with a time, like math 1h, to track it" maxlength="140" />
           <button type="button" id="todo-subj" class="subj-btn" title="Subject (optional)" aria-haspopup="menu"></button>
-          <input id="todo-date" type="date" title="Due date (optional)" />
+          <input id="todo-date" type="date" title="Day. Today if you don't pick one" />
           <button type="submit" class="add-btn" title="Add" data-icon="plus"></button>
         </form>
         <div class="todo-filters">
@@ -122,7 +122,7 @@
           <button data-f="done">Done</button>
           <button id="todo-clear" class="clear" title="Remove finished tasks">Clear done</button>
         </div>
-        <div class="todo-late" id="todo-late" hidden><span></span><button type="button">Move to today</button></div>
+        <div class="todo-late" id="todo-late" hidden><button type="button" class="late-show"><span></span><i data-icon="chevron"></i></button><button type="button" class="late-move">Move to today</button></div>
         <ul id="todo-list" class="todo-list"></ul>
       </div>
       <div class="list-grip" id="list-grip" role="separator" aria-orientation="horizontal" aria-label="To-do list height" tabindex="0" title="Drag to resize, double-click for full height"></div>
@@ -544,20 +544,20 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=213"></script>
-  <script src="store.js?v=213"></script>
-  <script src="hackatime.js?v=213"></script>
-  <script src="app.js?v=213"></script>
-  <script src="widgets.js?v=213"></script>
-  <script src="extras.js?v=213"></script>
-  <script src="stats.js?v=213"></script>
-  <script src="pagewidgets.js?v=213"></script>
-  <script src="recap.js?v=213"></script>
-  <script src="gcal.js?v=213"></script>
-  <script src="ghsync.js?v=213"></script>
-  <script src="sync.js?v=213"></script>
-  <script src="weather.js?v=213"></script>
-  <script src="welcome.js?v=213"></script>
-  <script src="pickers.js?v=213"></script>
+  <script src="icons.js?v=214"></script>
+  <script src="store.js?v=214"></script>
+  <script src="hackatime.js?v=214"></script>
+  <script src="app.js?v=214"></script>
+  <script src="widgets.js?v=214"></script>
+  <script src="extras.js?v=214"></script>
+  <script src="stats.js?v=214"></script>
+  <script src="pagewidgets.js?v=214"></script>
+  <script src="recap.js?v=214"></script>
+  <script src="gcal.js?v=214"></script>
+  <script src="ghsync.js?v=214"></script>
+  <script src="sync.js?v=214"></script>
+  <script src="weather.js?v=214"></script>
+  <script src="welcome.js?v=214"></script>
+  <script src="pickers.js?v=214"></script>
 </body>
 </html>

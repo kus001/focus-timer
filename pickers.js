@@ -72,8 +72,14 @@
     head.append(title, step(-1, "Previous month"), step(1, "Next month"));
     const off = (s) => (input.min && s < input.min) || (input.max && s > input.max);
     const today = btn("", "Today", () => set(ymd(new Date()), true)); today.disabled = off(ymd(new Date())); foot.append(today);
-    if (!input.required) foot.append(btn("", "Clear", () => set("", true)));
+    if (!input.required) foot.append(btn("", input.dataset.clear || "Clear", () => set("", true)));
     pop.append(head, grid, foot);
+    if (input.repeat) {
+      const row = el("div", "pick-rep"), now = input.repeat.get();
+      row.setAttribute("role", "group"); row.setAttribute("aria-label", "Repeat");
+      row.append(...input.repeat.list.map(([v, name]) => { const b = btn(v === now ? "on" : "", name, () => { close(); input.repeat.set(v); }); b.setAttribute("aria-pressed", v === now); return b; }));
+      pop.append(row);
+    }
     function draw() {
       title.textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
       const y = month.getFullYear(), m = month.getMonth(), lead = new Date(y, m, 1).getDay();

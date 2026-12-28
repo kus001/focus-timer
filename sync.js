@@ -93,12 +93,16 @@
     if (!cfg.seen) return false;
     let any = false;
     const t = (cfg.clock = Math.max(Date.now(), cfg.clock + 1)), seen = cfg.seen;
-    for (const id of now.recs.keys()) { const h = now.hashes.get(id); if (seen[id]?.[1] !== h) { seen[id] = [t, h]; any = true; } }
+    // A repeating to-do's copy for a new day appears by itself on every device, so it must not beat one that was already worked on
+    // elsewhere: it counts as made when its day began. The copy it replaced counts as removed right after what was last known of it.
+    const base = (id) => id.split("~")[0], fresh = (id, v) => !seen[id] && id.includes("~") && !v.done && !v.sessions && !v.mins, dawn = new Date().setHours(0, 0, 0, 0);
+    const reps = new Set([...now.recs.keys()].filter((id) => kind(id) === "t" && id.includes("~")).map(base));
+    for (const [id, v] of now.recs) { const h = now.hashes.get(id); if (seen[id]?.[1] !== h) { seen[id] = [kind(id) === "t" && fresh(id, v) ? dawn : t, h]; any = true; } }
     for (const id in seen) {
       if (stale(id)) { delete seen[id]; continue; }
       if (seen[id].length < 2 || now.recs.has(id) || !now.parts.has(kind(id))) continue;
       if (kind(id) === "s" && now.full && +id.slice(2) < now.first) { delete seen[id]; continue; } // only the oldest sessions making room
-      seen[id] = [t]; any = true;
+      seen[id] = [kind(id) === "t" && reps.has(base(id)) ? seen[id][0] + 1 : t]; any = true;
     }
     return any;
   }

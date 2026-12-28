@@ -27,9 +27,10 @@
     doneLog: {},               // { "2026-12-06": finished to-dos deleted since }, so recaps still count them
     subj: { colors: {}, off: [] }, // each subject's own color (a place in SUBJ_COLORS), and the ones taken off the list
   };
+  const REPS = { day: "Daily", wd: "Weekdays", week: "Weekly" };
   function load() {
     const d = store.like(EMPTY, store.read(KEY) || {});
-    d.todos = d.todos.filter((t) => store.isObj(t) && (t.text || t.text === 0)).map((t) => ({ ...t, id: String(t.id || uid()), text: String(t.text), done: !!t.done, date: store.isDay(t.date) ? t.date : "", subject: typeof t.subject === "string" ? t.subject : "", est: t.est > 0 ? Math.min(EST_MAX, Math.round(t.est)) : undefined }));
+    d.todos = d.todos.filter((t) => store.isObj(t) && (t.text || t.text === 0)).map((t) => ({ ...t, id: String(t.id || uid()), text: String(t.text), done: !!t.done, date: store.isDay(t.date) ? t.date : "", subject: typeof t.subject === "string" ? t.subject : "", est: t.est > 0 ? Math.min(EST_MAX, Math.round(t.est)) : undefined, rep: REPS[t.rep] ? t.rep : undefined }));
     d.focusLog = Object.fromEntries(Object.entries(d.focusLog).filter(([k, m]) => store.isDay(k) && m > 0).map(([k, m]) => [k, +m]));
     if (d.tab !== "cal") d.tab = "todo";
     if (d.layout !== "both") d.layout = "tabs";
@@ -127,13 +128,50 @@
 
   function visibleTodos() {
     const t = todayStr();
-    if (tiny.matches) return w.todos.filter((x) => !x.done || x.doneOn === t);
+    if (tiny.matches) return w.todos.filter((x) => !over(x));
     return w.todos.filter((x) =>
-      w.filter === "open" ? !x.done :
       w.filter === "done" ? x.done :
-      w.filter === "today" ? x.date === t || (!x.done && x.date && x.date < t) :
+      over(x) ? showLate && !x.done :
+      w.filter === "open" ? !x.done :
+      w.filter === "today" ? x.date === t || !x.done && x.date && x.date < t :
       true);
   }
+  // A to-do belongs to its day. Once that day is over it leaves the lists: finished ones stay under Done,
+  // the rest wait behind "from earlier days". The one being worked on past midnight stays until the timer stops.
+  let showLate = false;
+  function over(x) {
+    const t = todayStr();
+    if (x.done) return !!x.doneOn && x.doneOn < t;
+    return !!x.date && x.date < t && !(window.liveFocus?.().running && x.id === linkedId());
+  }
+
+  // ---------- Repeats ----------
+  // Every day has its own copy, so its time and its tick start fresh. The copy's id comes from its day: two devices make the same one.
+  function nextRep(t, from) {
+    const d = parseYmd(t.date), day = d.getDay();
+    do d.setDate(d.getDate() + 1); while (ymd(d) < from || (t.rep === "wd" && d.getDay() % 6 === 0) || (t.rep === "week" && d.getDay() !== day));
+    return ymd(d);
+  }
+  const copyFor = (t, date) => ({ id: `${t.id.split("~")[0]}~${date}`, text: t.text, done: false, date, subject: t.subject, ...(t.est ? { est: t.est } : {}), rep: t.rep });
+  // when the day of a repeating one is over its next copy takes its place; a finished one stays under Done
+  function rollRepeats() {
+    const t = todayStr(), was = linkedId(), out = []; let relink = null, any = false;
+    const have = new Set(w.todos.map((x) => x.id));
+    for (const x of w.todos) {
+      if (!x.rep || !x.date || x.date >= t) { out.push(x); continue; }
+      any = true;
+      const next = copyFor(x, nextRep(x, t));
+      if (!have.has(next.id)) { have.add(next.id); out.push(next); }
+      if (x.id === was && next.date === t) relink = next.id;
+      if (x.done) { delete x.rep; out.push(x); }
+    }
+    if (!any) return;
+    w.todos = out; save();
+    if (relink) setTimeout(() => { const n = w.todos.find((x) => x.id === relink); if (n && !n.done && linkedId() === was) linkTodo(n); }, 0);
+  }
+  // for the date popup (pickers.js)
+  const repeatOf = (get, set) => ({ list: [["", "Once"], ...Object.entries(REPS)], get, set });
+  const repText = (x) => (x.rep === "week" ? `Every ${parseYmd(x.date).toLocaleDateString(undefined, { weekday: "long" })}` : x.rep === "wd" ? "Every weekday" : "Every day");
 
   // Subjects: type "#name" in a task ("Essay #english"); it becomes a colored subject chip
   // No two subjects share a color. These are picked to look as different as possible, the clearest ones first.
@@ -181,12 +219,13 @@
 
   // doneOn: the day it was finished, for the ring on the to-do widget
   function setDone(t, on) { t.done = on; if (on) t.doneOn = todayStr(); else delete t.doneOn; }
-  function addTodo(text, date = "", subject = "") {
+  // without a day picked it's for today
+  function addTodo(text, date = "", subject = "", rep = "") {
     const parsed = subjects.parse(text.trim());
     text = parsed.text || parsed.subject;
     if (!text) return;
     const timed = endTime(text);
-    w.todos.push({ id: uid(), text: timed.text, done: false, date, subject: parsed.subject || subject || "", ...(timed.est ? { est: timed.est } : {}) });
+    w.todos.push({ id: uid(), text: timed.text, done: false, date: date || todayStr(), subject: parsed.subject || subject || "", ...(timed.est ? { est: timed.est } : {}), ...(rep ? { rep } : {}) });
     save(); renderAll();
   }
 
@@ -341,15 +380,17 @@
 
   function renderTodos() {
     const items = visibleTodos();
-    const open = w.todos.filter((x) => !x.done).length;
+    const open = w.todos.filter((x) => !x.done && !over(x)).length;
     $("#todo-count").textContent = w.todos.length ? `${open} left` : "";
     $$(".todo-filters [data-f]").forEach((b) => b.classList.toggle("active", b.dataset.f === w.filter));
     const late = lateTodos().length, lateEl = $("#todo-late");
     lateEl.hidden = !late || w.filter === "done";
-    $("span", lateEl).textContent = `${late} from ${late === 1 ? "an earlier day" : "earlier days"}`;
+    if (!late) showLate = false;
+    const lateBtn = $(".late-show", lateEl); lateBtn.setAttribute("aria-expanded", showLate); lateBtn.title = showLate ? "Hide them" : "Show them";
+    $("span", lateBtn).textContent = `${late} from ${late === 1 ? "an earlier day" : "earlier days"}`;
     list.innerHTML = "";
     if (!items.length) {
-      list.innerHTML = `<li class="empty">${w.todos.length ? "Nothing here." : "No tasks yet. Add one above."}</li>`;
+      list.innerHTML = `<li class="empty">${w.filter === "done" ? "Nothing here." : w.todos.length ? "Nothing for today yet. Add one above." : "No tasks yet. Add one above."}</li>`;
       return;
     }
     const t = todayStr();
@@ -357,8 +398,9 @@
   }
 
   // Unfinished ones from earlier days: one tap brings them all into today, with a few seconds to take it back
-  const lateTodos = () => w.todos.filter((x) => !x.done && x.date && x.date < todayStr());
-  $("#todo-late button").onclick = () => {
+  const lateTodos = () => w.todos.filter((x) => !x.done && over(x));
+  $("#todo-late .late-show").onclick = () => { showLate = !showLate; renderTodos(); };
+  $("#todo-late .late-move").onclick = () => {
     const t = todayStr(), was = lateTodos().map((x) => [x.id, x.date]);
     if (!was.length) return;
     const all = () => was.map(([id, date]) => [w.todos.find((x) => x.id === id), date]).filter(([x]) => x);
@@ -372,14 +414,17 @@
 
   const shortName = (x) => (x.text.length > 32 ? x.text.slice(0, 31).trim() + "\u2026" : x.text);
   // Remove to-dos, with a few seconds to take it back. They return to their old places, even if the list has changed since.
-  function dropTodos(items) {
+  // Clearing finished ones doesn't end a repeat: its next copy stays. Deleting one does.
+  function dropTodos(items, keepOn = false) {
     if (!items.length) return;
+    const next = keepOn ? items.filter((x) => x.rep && x.date).map((x) => copyFor(x, nextRep(x, dayAfter()))).filter((n) => !w.todos.some((y) => y.id === n.id)) : [];
     const before = w.todos.map((x) => x.id), ids = new Set(items.map((x) => x.id));
-    w.todos = w.todos.filter((x) => !ids.has(x.id));
+    w.todos = [...w.todos.filter((x) => !ids.has(x.id)), ...next];
     const tally = (x, n) => { if (x.done && x.doneOn) w.doneLog[x.doneOn] = Math.max(0, (+w.doneLog[x.doneOn] || 0) + n); };
     for (const x of items) tally(x, 1);
     save(); renderAll();
-    window.toast?.(items.length === 1 ? `Deleted "${shortName(items[0])}"` : `Deleted ${items.length} to-dos`, { label: "Undo", run() {
+    window.toast?.(items.length === 1 ? `Deleted "${shortName(items[0])}"${items[0].rep && !keepOn ? ". It won't repeat" : ""}` : `Deleted ${items.length} to-dos`, { label: "Undo", run() {
+      w.todos = w.todos.filter((y) => !next.some((n) => n.id === y.id && !y.done));
       for (const x of items) {
         if (w.todos.some((y) => y.id === x.id)) continue;
         let i = -1; // right after the closest one above it that is still there
@@ -416,10 +461,13 @@
 
     const date = document.createElement("label");
     date.className = "chip" + (item.date && !item.done && item.date < t ? " late" : "") + (item.date ? "" : " empty");
-    date.title = "Due date";
+    date.title = item.rep ? repText(item) : "Day";
     const dlabel = document.createElement("span"); if (item.date) dlabel.textContent = fmtDate(item.date); else dlabel.innerHTML = icon("calendar");
+    if (item.rep) dlabel.insertAdjacentHTML("beforeend", icon("repeat"));
     const dinput = document.createElement("input"); dinput.type = "date"; dinput.value = item.date || "";
-    dinput.onchange = () => { item.date = dinput.value; save(); renderAll(); };
+    dinput.dataset.clear = "No day";
+    dinput.onchange = () => { item.date = dinput.value; if (!item.date) delete item.rep; save(); renderAll(); };
+    dinput.repeat = repeatOf(() => item.rep || "", (v) => { if (v) { item.rep = v; if (!item.date || item.date < t) item.date = t; } else delete item.rep; save(); renderAll(); });
     date.append(dlabel, dinput);
 
     const focusBtn = document.createElement("button");
@@ -483,11 +531,18 @@
 
   $("#todo-form").onsubmit = (e) => {
     e.preventDefault();
-    addTodo($("#todo-new").value, $("#todo-date").value, newSubj);
-    $("#todo-new").value = ""; $("#todo-date").value = "";
+    addTodo($("#todo-new").value, dateIn.value, newSubj, newRep);
+    $("#todo-new").value = ""; dateIn.value = newRep = ""; paintDate();
   };
+  const dateIn = $("#todo-date"); let newRep = "";
+  function paintDate() {
+    dateIn.classList.toggle("set", !!(dateIn.value || newRep));
+    dateIn.title = newRep ? repText({ rep: newRep, date: dateIn.value || todayStr() }) : dateIn.value ? fmtDate(dateIn.value) : "Day. Today if you don't pick one";
+  }
+  dateIn.onchange = paintDate;
+  dateIn.repeat = repeatOf(() => newRep, (v) => { newRep = v; paintDate(); $("#todo-new").focus(); });
   $$(".todo-filters [data-f]").forEach((b) => (b.onclick = () => { w.filter = b.dataset.f; save(); renderTodos(); }));
-  $("#todo-clear").onclick = () => dropTodos(w.todos.filter((x) => x.done));
+  $("#todo-clear").onclick = () => dropTodos(w.todos.filter((x) => x.done), true);
 
   // ---------- Calendar ----------
   function monthDate() {
@@ -636,7 +691,7 @@
   function closeMenu() { menu.hidden = true; pick.classList.remove("open"); }
   function openMenu() {
     const t = todayStr();
-    const open = w.todos.filter((x) => !x.done)
+    const open = w.todos.filter((x) => !x.done && !over(x))
       .sort((a, b) => (a.date && a.date <= t ? 0 : 1) - (b.date && b.date <= t ? 0 : 1));
     const typed = $("#task-input").value.trim();
     const id = linkedId();
@@ -728,8 +783,10 @@
   for (const ev of ["exams-changed", "coding-changed"]) window.addEventListener(ev, () => renderCalendar());
   window.todoStore = {
     get todos() { return w.todos; },
+    // unfinished ones from days that are over
+    get late() { return lateTodos().length; },
     // still to do: dated ones first, soonest on top; the rest keep their order
-    next() { const open = w.todos.filter((t) => !t.done); return [...open.filter((t) => t.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), ...open.filter((t) => !t.date)]; },
+    next() { const open = w.todos.filter((t) => !t.done && !over(t)); return [...open.filter((t) => t.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), ...open.filter((t) => !t.date)]; },
     get linked() { return linkedId(); },
     toggle(id) { const t = w.todos.find((x) => x.id === id); if (t) { setDone(t, !t.done); save(); renderAll(); } },
     link(id) { const t = w.todos.find((x) => x.id === id); if (t) linkTodo(t); },
@@ -763,7 +820,9 @@
     const tm = tomorrowStr(), t = todayStr(), d = parseYmd(tm);
     const hrs = window.dayGoal ? window.dayGoal.get(tm) : 0;
     const mine = w.todos.filter((x) => !x.done && x.date === tm);
-    const pool = w.todos.filter((x) => !x.done && x.date !== tm)
+    const daily = w.todos.filter((x) => x.rep && x.date && x.date < tm && nextRep(x, tm) === tm);
+    const total = mine.length + daily.length;
+    const pool = w.todos.filter((x) => !x.done && x.date !== tm && !x.rep)
       .sort((a, b) => (a.date && a.date <= t ? 0 : 1) - (b.date && b.date <= t ? 0 : 1));
     const chip = (x) => x.subject ? `<span class="subj" style="--c:${subjects.color(x.subject)}">${esc(x.subject)}</span>` : "";
     const row = (x, on) => `<li${x.id === planMoved ? ' class="moved"' : ""}><button type="button" class="pl-row${on ? " on" : ""}" data-id="${esc(x.id)}" title="${on ? "Take off tomorrow" : "Do this tomorrow"}">
@@ -772,13 +831,13 @@
       <p class="pl-date">${d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
       <div class="pl-target"><span>Focus target</span>
         <span class="pl-step"><button type="button" data-h="-0.5" aria-label="Less">\u2212</button><b>${hrs ? fmtMins(Math.round(hrs * 60)) : "None"}</b><button type="button" data-h="0.5" aria-label="More">+</button></span></div>
-      <section class="pl-sec"><h3>Tomorrow <small>${mine.length ? `${mine.length} task${mine.length === 1 ? "" : "s"}` : ""}</small></h3>
-        <ul class="pl-list">${mine.map((x) => row(x, true)).join("") || `<li class="pl-empty">Tap tasks below, or add new ones.</li>`}</ul>
+      <section class="pl-sec"><h3>Tomorrow <small>${total ? `${total} task${total === 1 ? "" : "s"}` : ""}</small></h3>
+        <ul class="pl-list">${mine.map((x) => row(x, true)).join("") + daily.map((x) => `<li><span class="pl-row rep" title="${repText(x)}"><i class="pl-check">${icon("repeat")}</i><span class="name">${esc(x.text)}</span>${chip(x)}</span></li>`).join("") || `<li class="pl-empty">Tap tasks below, or add new ones.</li>`}</ul>
         <form class="pl-add" autocomplete="off"><input type="text" maxlength="140" placeholder="Add a task for tomorrow" aria-label="Add a task for tomorrow" />
           <button type="button" class="subj-btn pl-subj${plSubj ? " set" : ""}" style="--c:${plSubj ? subjects.color(plSubj) : "currentColor"}" title="Subject">${plSubj ? `<i class="sdot"></i><span>${esc(plSubj)}</span>` : icon("tag")}</button>
           <button type="submit" class="add-btn" title="Add">${icon("plus")}</button></form></section>
       ${pool.length ? `<section class="pl-sec"><h3>From your list</h3><ul class="pl-list">${pool.map((x) => row(x, false)).join("")}</ul></section>` : ""}
-      <div class="pl-foot"><span>${mine.length} task${mine.length === 1 ? "" : "s"}${hrs ? ` \u00b7 ${fmtMins(Math.round(hrs * 60))} of focus` : ""}</span><button type="button" class="btn primary pl-done">Done</button></div>`;
+      <div class="pl-foot"><span>${total} task${total === 1 ? "" : "s"}${hrs ? ` \u00b7 ${fmtMins(Math.round(hrs * 60))} of focus` : ""}</span><button type="button" class="btn primary pl-done">Done</button></div>`;
   }
   function markPlanned() { w.plannedFor = tomorrowStr(); }
   function onPlanClick(e) {
@@ -839,15 +898,15 @@
 
   // Refresh "today" if the page stays open past midnight
   let lastDay = todayStr();
-  setInterval(() => { if (todayStr() !== lastDay) { if (w.selected === lastDay) { w.selected = todayStr(); w.calMonth = null; } lastDay = todayStr(); renderAll(); } }, 60000);
+  setInterval(() => { if (todayStr() !== lastDay) { if (w.selected === lastDay) { w.selected = todayStr(); w.calMonth = null; } lastDay = todayStr(); rollRepeats(); renderAll(); } }, 60000);
 
   store.onOtherTab(KEY, () => {
     const { open, collapsed, filter, listH, selected, calMonth, tab } = w; // each tab keeps its own view
     w = { ...load(), open, collapsed, filter, listH, selected, calMonth, tab };
-    applyDock(); renderAll();
+    rollRepeats(); applyDock(); renderAll();
   });
 
   // left open last time: it's just there, only opening it slides
   dock.style.transition = "none"; applyDock(); dock.getBoundingClientRect(); dock.style.transition = "";
-  renderAll();
+  rollRepeats(); renderAll();
 })();

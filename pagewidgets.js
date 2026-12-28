@@ -173,14 +173,14 @@
       name: "Next to-dos", sizes: "msl",
       face(box, { id, size, preview }) {
         const today = ymd(new Date()), next = window.todoStore.next(), finished = window.todoStore.todos.filter((t) => t.done && t.doneOn === today).length;
-        // The large one holds everything for today: late ones, today's and the ones without a day. Later days only fill it up to 5.
+        // The large one holds everything for today: today's and the ones without a day. Later days only fill it up to 5.
         const mine = next.filter((t) => !t.date || t.date <= today), whole = size === "l" && next.length > 5;
         const all = whole ? [...mine, ...next.filter((t) => t.date > today)].slice(0, Math.max(5, mine.length)) : next, rest = whole && all.length > BIG_LIST ? all.length - BIG_LIST + 1 : 0;
         const list = whole ? all.slice(0, rest ? BIG_LIST - 1 : BIG_LIST) : next.slice(0, { s: 2, m: 4, l: 5 }[size]);
         const fit = list.length > 11 ? "cols" : list.length > 7 ? "lines" : list.length > 5 ? "snug" : ""; // the more there are, the less room each one takes
         const ring = next.length + finished ? todoRing(next.length, finished) : null;
         header(box, "To-do", ...(ring ? [ring] : []));
-        if (!next.length) { box.append(node("div", "pw-sub", finished ? "All done" : "Nothing on your list"), addLine(id, preview, "Add a to-do", 140, addTodo(id))); return; }
+        if (!next.length) { const old = !finished && !preview && window.todoStore.late; box.append(old ? btn("pw-text pw-old", `${old} from ${old === 1 ? "an earlier day" : "earlier days"}`, openTodos) : node("div", "pw-sub", finished ? "All done" : "Nothing on your list"), addLine(id, preview, "Add a to-do", 140, addTodo(id))); return; }
         const ul = node("ul", "pw-todos");
         if (size === "m" && list.length > 2) ul.classList.add("two"); // a second column instead of tiny rows
         if (list.length > 4) ul.classList.add("tight");
