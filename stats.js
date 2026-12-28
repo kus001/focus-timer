@@ -429,6 +429,7 @@
   const SW_SIMPLE = ["sum", "goals", "day"];
   // Nine places fill three rows. With both habits and notes there is one card more, so the last row holds four narrower ones.
   function spread(grid) {
+    const pairs = [...grid.children].filter((c) => !c.matches(".sw-day")); pairs.forEach((c, i) => c.classList.toggle("lone", pairs.length % 2 === 1 && i === pairs.length - 1)); // two columns, one left over: it takes the row
     const full = grid.children.length === SW_ALL.length; grid.classList.toggle("four", full);
     if (!full) return;
     const day = $(".sw-day", grid), rest = [...grid.children].filter((c) => c !== day), low = [...grid.children].indexOf(day) > 4; // low: the chart itself is in the last row

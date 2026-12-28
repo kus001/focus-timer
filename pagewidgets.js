@@ -48,7 +48,7 @@
   const editing = new Set(); // countdowns whose name and date are being typed
   let drag = null;
   const strict = () => body.classList.contains("strict");
-  const phone = matchMedia("(max-width: 600px), (max-height: 500px) and (pointer: coarse)"); // same as "Phones: just the timer" in style.css
+  const phone = matchMedia("(max-width: 600px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)"); // same as "Phones: just the timer" in style.css
 
   // ---------- Pieces the widgets share ----------
   const header = (box, text, ...right) => { const h = node("div", "pw-h"); h.append(node("span", "", text), ...right); box.append(h); return h; };
@@ -535,7 +535,7 @@
   }
 
   // ---------- On the page ----------
-  const stack = node("div", "pw-stack");
+  const stack = node("div", "pw-stack"), shelf = node("div", "pw-grid"); stack.append(shelf); // the quote, then the widgets
   $(".app").append(stack);
   const nameOf = (id) => KINDS[kindOf(id)].name;
   let arranging = false, clickSoon = 0; // see Rearrange
@@ -599,9 +599,11 @@
 
   // ---------- Spots ----------
   const zoom = () => parseFloat(getComputedStyle(root).getPropertyValue("--ui")) || 1;
-  const zoomOf = (id) => (kindOf(id) === "quote" ? 1 : zoom()); // the quote scales its text instead
+  const zoomOf = (id) => (kindOf(id) === "quote" ? 1 : parseFloat(els[id] && getComputedStyle(els[id]).getPropertyValue("--ui")) || zoom()); // the quote scales its text instead
   const edge = () => Math.max(20, Math.min(64, innerWidth * .04));
-  const isStacked = (z) => innerHeight <= 420 || (innerWidth - (z.r - z.l)) / 2 < SIZES.s[0] * zoom() + edge();
+  // Split screen: a window too narrow or too tall for widgets beside the timer. They go under it, and it all grows or shrinks to fill the window
+  const isSplit = () => !phone.matches && (innerWidth <= 820 || (innerWidth < 1300 && innerHeight > innerWidth * .9));
+  const isStacked = (z) => isSplit() || innerHeight <= 420 || (innerWidth - (z.r - z.l)) / 2 < SIZES.s[0] * zoom() + edge();
   // What the window leaves around the timer
   function roomNow() {
     const k = zoom(), z = window.layout.timerZone();
@@ -616,6 +618,36 @@
     let best = null;
     for (const a of xs) for (const b of ys) { const d = Math.hypot(a - x, b - y); if ((!best || d < best.d) && !walls.some((o) => covers(o, a, b, w, h))) best = { x: a, y: b, d }; }
     return best;
+  }
+  const SPLIT_MIN = .8, SPLIT_MAX = 1.3; // smaller than this is hard to read, so then the page scrolls instead
+  const center = $(".center"), shared = (k) => { for (const el of [center, stack]) k ? el.style.setProperty("--ui", k) : el.style.removeProperty("--ui"); };
+  // The scale that fills the window with the timer, the quote and these tiles, and the size and columns the tiles get. Tiles only get smaller
+  // when they'd have to be tiny otherwise
+  function fitSplit(ids, quote) {
+    shared(1); window.fitClock?.();
+    const kids = [...center.children].filter((el) => el.offsetParent).map((el) => el.getBoundingClientRect()).filter((r) => r.height), nudge = $(".plan-nudge.show:not([hidden])");
+    stack.style.setProperty("--under", nudge ? nudge.offsetHeight + 12 + "px" : "0px");
+    const timer = Math.max(...kids.map((r) => r.bottom)) - Math.min(...kids.map((r) => r.top)), wide = Math.max(...kids.map((r) => r.width));
+    const high = innerHeight - $(".topbar").getBoundingClientRect().bottom - 24 - (nudge ? nudge.offsetHeight + 12 : 0), across = innerWidth - 32, row = innerWidth - 76; // row: a widget's buttons are a little wider than it is
+    const least = nudge ? SPLIT_MIN - .1 : SPLIT_MIN, clamp = (k) => Math.max(least, Math.min(SPLIT_MAX, k)), alone = Math.min((high * .85) / timer, across / wide);
+    if (!ids.length) return { k: clamp(quote ? Math.min(alone, (high - 110) / timer) : alone), size: {}, cols: 2 };
+    const said = quote ? window.quoteBox.measure(1, Math.min(560, innerWidth - 64, window.quoteBox.width))[1] + 20 : 0, size = Object.fromEntries(ids.map((id) => [id, sizeOf(id)])), picked = { ...size };
+    let best = null;
+    for (let cost = 0; ; cost += .08) {
+      for (const cols of [1, 2, 4, 6, 8]) {
+        if (cols === 1 && ids.some((id) => size[id] !== "s")) continue;
+        const { wide: w, rows } = pack(ids, size, cols), k = Math.min(SPLIT_MAX, row / (w * 172 - 16), across / wide, high / (timer + 28 + said + rows * 172 - 16));
+        const score = k - cost - (rows - 1) * .15 - (k < least); // one that fits before one that doesn't, and side by side rather than a tower
+        if (!best || score > best.score + .001) best = { score, k, size: { ...size }, cols: w };
+      }
+      const big = ids.filter((id) => size[id] !== "s").sort((a, b) => (a === keep) - (b === keep) || "sml".indexOf(size[b]) - "sml".indexOf(size[a]) || ids.indexOf(b) - ids.indexOf(a))[0];
+      if (!big || best.k >= 1) break;
+      size[big] = size[big] === "l" && KINDS[kindOf(big)].sizes.includes("m") ? "m" : "s";
+    }
+    if (best.k >= least) return best;
+    // it can't all be on screen: the timer is, and the widgets keep their size below it
+    const cols = [8, 6, 4, 2].find((c) => pack(ids, picked, c).wide * 172 - 16 <= row) || 2, k = Math.max(SPLIT_MIN, Math.min(.9, high / timer, row / (pack(ids, picked, cols).wide * 172 - 16)));
+    return { k, size: picked, cols: pack(ids, picked, cols).wide };
   }
   // Pack tiles into rows this many small squares wide, every tile in the first gap it fits
   function pack(list, size, cols) {
@@ -719,19 +751,23 @@
   function beside(on) { if (body.classList.contains("pw-beside") !== !!on) { body.classList.toggle("pw-beside", !!on); window.fitClock?.(); } }
   function layout(glide) {
     if (drag?.moved) return;
-    if (phone.matches || strict()) { arrange(false); body.classList.remove("pw-stacked", "pw-has-focus"); beside(false); return; }
+    const split = isSplit(), alone = phone.matches || strict();
+    body.classList.toggle("split", split); shared(0);
+    if (split && alone) { body.classList.remove("pw-stacked"); beside(false); shared(fitSplit([], false).k); window.fitClock?.(); }
+    if (alone) { arrange(false); body.classList.remove("pw-stacked", "pw-has-focus"); beside(false); return; }
     const ids = Object.keys(st.on);
-    beside(ids.length && innerWidth > 820 && innerHeight > 420);
+    beside(ids.length && !split && innerHeight > 420); if (center.style.getPropertyValue("--ui") === "") window.fitClock?.();
     const z = window.layout.timerZone();
     if (!z) return;
     const stacked = ids.some((id) => kindOf(id) !== "quote") && isStacked(z);
     const before = {};
     for (const id of ids) if (els[id]?.isConnected) before[id] = els[id].getBoundingClientRect();
     body.classList.toggle("pw-stacked", stacked); if (stacked) arrange(false);
+    const fit = stacked || split ? fitSplit(stacked ? tileIds() : [], !!st.on.quote) : null;
+    if (fit) { shared(fit.k); shelf.style.setProperty("--cols", fit.cols); window.fitClock?.(); }
     placed = stacked ? {} : solve(ids, roomNow());
-    const home = stacked ? stack : body;
     for (const id of ids) {
-      const size = placed[id]?.size || sizeOf(id), fresh = !els[id];
+      const home = !stacked ? body : id === "quote" ? stack : shelf, size = placed[id]?.size || fit?.size[id] || sizeOf(id), fresh = !els[id];
       if (fresh) els[id] = build(id);
       if (els[id].parentNode !== home) home.append(els[id]);
       if (fresh || (size && shown[id] !== size && !typingIn(els[id]))) render(id, size);
@@ -740,6 +776,7 @@
       if (stacked) { els[id].style.left = els[id].style.top = ""; els[id].classList.remove("under"); } else if (placed[id]) put(id, placed[id]);
     }
     if (st.on.quote && stacked) window.quoteBox.fit(Math.min(560, innerWidth - 64), 400);
+    if (stacked && st.on.quote && !before.quote) soon(); // its text has the right size only now that it's in there
     if (glide) slide(before);
     underDock();
     // the widget says the same thing as the line under the timer, so only one of them shows
@@ -756,7 +793,7 @@
   function setSize(id, size) {
     dataOf(id).size = size; keep = id; save();
     layout(true); render(id); renderTray();
-    if (!body.classList.contains("pw-stacked") && shown[id] !== size) window.toast?.(`${SIZE_NAMES[size]} doesn't fit in this window`);
+    if (shown[id] !== size) window.toast?.(`${SIZE_NAMES[size]} doesn't fit in this window`);
     $(".pw-face", els[id]).animate([{ opacity: .2 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
   }
   function add(kind) {
@@ -1063,6 +1100,7 @@
   const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => layout()); };
   addEventListener("resize", soon);
   phone.addEventListener("change", () => openTray(false));
+  new MutationObserver(() => { if (isSplit()) layout(true); }).observe($(".plan-nudge"), { attributes: true, attributeFilter: ["class", "hidden"] }); // it needs some of the room
   if (window.ResizeObserver) new ResizeObserver(soon).observe($("#clock"));
   addEventListener("load", soon);
   document.fonts?.ready.then(soon);

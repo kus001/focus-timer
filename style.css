@@ -1943,7 +1943,7 @@ body .panel.panel.growing { background: none !important; border-color: transpare
 .set-group > :is(.preset-grid, .style-grid, .live-list) + .row { margin-top: 8px; }
 /* the evening reminder waits until the wide settings are closed */
 body:has(.panel.open.wide) .plan-nudge { opacity: 0 !important; pointer-events: none !important; }
-@media (max-width: 820px) { body:has(.panel.open) .plan-nudge { opacity: 0 !important; pointer-events: none !important; } }
+@media (max-width: 1300px) { body:has(.panel.open) .plan-nudge, body.dock-open .plan-nudge { opacity: 0 !important; pointer-events: none !important; } }
 
 /* ---- Simple settings: one page, big things to tap ---- */
 .simple-page, .dur-presets i { font-style: normal; }
@@ -2327,17 +2327,21 @@ body.pw-drag .pw-tray { translate: -50% calc(100% + 40px); }
 html:has(body.pw-stacked) { overflow-y: auto; }
 body.pw-stacked { height: auto; overflow: visible; }
 body.pw-stacked .app { height: auto; min-height: 100vh; min-height: 100dvh; }
-body.pw-stacked .center { flex: 1 0 auto; padding-bottom: 28px; }
-body.pw-stacked .pw-stack { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 16px; margin: 0 auto; padding: 0 14px calc(32px + var(--sa-b)); }
+body.pw-stacked .center { flex: 0 0 auto; margin-top: auto; padding-top: 0; padding-bottom: 0; }
+body.pw-stacked .pw-stack { display: flex; flex-direction: column; align-items: center; gap: calc(20px * var(--ui)); margin: 0 auto auto; padding: calc(28px * var(--ui)) 0 calc(20px + var(--sa-b) + var(--under, 0px)); }
+.pw-grid { display: grid; grid-template-columns: repeat(var(--cols, 2), calc(156px * var(--ui))); grid-auto-rows: calc(156px * var(--ui)); gap: calc(16px * var(--ui)); }
+.pw-grid:empty { display: none; }
+.pw-grid { grid-auto-flow: row dense; }
+.pw-grid .pw:is([data-size="m"], [data-size="l"]) { grid-column: span 2; }
+.pw-grid .pw[data-size="l"] { grid-row: span 2; }
 body.pw-stacked.pw-tray-open .pw-stack { padding-bottom: 270px; }
 body.pw-stacked .pw { position: relative; cursor: default; touch-action: auto; }
-body.pw-stacked .pw[data-w="quote"] { flex-basis: 100%; order: -1; display: flex; justify-content: center; margin-bottom: 8px; }
-@media (hover: none) { .pw:not(:has(:focus-visible)) .pw-tools { opacity: 0; } .pw.picked .pw-tools { opacity: 1; visibility: visible; } }
+body.pw-stacked .pw[data-w="quote"] { order: -1; display: flex; justify-content: center; }
 body.pw-stacked #goal { visibility: visible; }
 body.pw-stacked.pw-has-focus #goal { display: none; }
 
 /* ---- Phones: just the timer. No quote, widgets, session dots, goal line or reminders ---- */
-@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 600px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
   .quote, .pw, .pw-stack, .pw-tray, #widgets-btn, .sessions, .goal, .plan-nudge { display: none !important; }
   .s-tile[data-for="q-show"], #s-quotes, .tab[data-tab="quotes"] { display: none !important; }
   .center { gap: 30px; padding-bottom: 72px; justify-content: center; }
@@ -2402,7 +2406,7 @@ body:not(.live-clock) #clock .time { cursor: pointer; }
 .note-next button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; border-radius: 8px; padding: 6px 10px; background: color-mix(in srgb, currentColor 9%, transparent); color: inherit; font: inherit; cursor: pointer; }
 .note-next button:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
 .note-next button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
-@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .note-next { display: none; } }
+@media (max-width: 600px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) { .note-next { display: none; } }
 
 /* ---- Quick setup on the first visit ---- */
 .welcome { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: rgba(8,7,14,.5); opacity: 0; transition: opacity .25s ease, background .3s ease; font-family: Geist, system-ui, sans-serif; }
@@ -2908,7 +2912,7 @@ body.light #recaps { --t: #23211e; --b: #fbfaf7; }
   .rc-side { width: 100%; max-width: 340px; }
 }
 /* phones: only the timer on the page; recaps are in Stats */
-@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { #recap-line { display: none; } }
+@media (max-width: 600px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) { #recap-line { display: none; } }
 
 /* timing a habit: play sits where the color bar is, only while the mouse is on that line or it is being timed */
 .pw-habits li { position: relative; }
@@ -2976,3 +2980,18 @@ body.light .dv-block.hab { background: color-mix(in srgb, var(--c) 6%, #fff); }
 }
 .pw-clock { margin-right: -5px; }
 .pw-clock.on { color: var(--accent); opacity: .85; }
+
+/* ---- Split screen: a narrow or tall window on a computer. pagewidgets.js sizes the timer and widgets to fill it (fitSplit) ---- */
+body.split .center { justify-content: center; }
+body.split:not(.pw-stacked) .center { padding-bottom: 28px; }
+body.split .plan-nudge { bottom: 20px; }
+body.split .pw-stack { transition: filter .25s ease, opacity .25s ease; }
+body.split.dock-open :is(.center, .pw-stack) { filter: blur(9px); opacity: .5; }
+@media (min-width: 601px) and (max-width: 980px), (min-width: 601px) and (max-height: 620px) { .sw-grid { grid-auto-flow: dense; } .sw-grid > .lone { grid-column: 1 / -1; } }
+@media (max-width: 600px) and (pointer: fine) {
+  .topbar { position: relative; }
+  .topbar .brand { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+}
+@media (min-width: 1600px) and (max-width: 1799px) and (min-height: 1000px) { :root { --ui: 1.15; } } /* half of an ultrawide */
+@media (max-height: 700px) { body.split:has(.plan-nudge.show:not([hidden])) :is(#sessions, #goal) { display: none; } } /* the wrap-up bar takes their place while it's up */
+@media (max-height: 680px) { body.split .center { gap: 15px; } }
