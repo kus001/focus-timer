@@ -110,10 +110,11 @@
     };
     f.append(i); return f;
   }
+  const BIG_LIST = 22; // as many to-dos as the large widget can hold and still be read
   const addTodo = (id) => (text) => {
     window.todoStore.add(text);
-    const all = window.todoStore.next(), at = all.indexOf(window.todoStore.todos[window.todoStore.todos.length - 1]);
-    return () => { if (at >= els[id].querySelectorAll(".pw-todos li").length) window.toast?.("Added to your list"); }; // it is further down than the widget shows
+    const t = window.todoStore.todos[window.todoStore.todos.length - 1];
+    return () => { if (![...els[id].querySelectorAll(".pw-todos li")].some((li) => li.dataset.id === t.id)) window.toast?.("Added to your list"); }; // it is further down than the widget shows
   };
   // A habit can be timed: a play button takes the place of its color bar, and today's minutes sit after its name
   // Not every habit takes time ("eat healthy"). Its name gives a first guess, time already put in says yes,
@@ -168,18 +169,33 @@
       name: "Next to-dos", sizes: "msl",
       face(box, { id, size, preview }) {
         const today = ymd(new Date()), next = window.todoStore.next(), finished = window.todoStore.todos.filter((t) => t.done && t.doneOn === today).length;
-        const list = next.slice(0, { s: 2, m: 4, l: 5 }[size]), ring = next.length + finished ? todoRing(next.length, finished) : null;
+        // The large one holds everything for today: late ones, today's and the ones without a day. Later days only fill it up to 5.
+        const mine = next.filter((t) => !t.date || t.date <= today), whole = size === "l" && next.length > 5;
+        const all = whole ? [...mine, ...next.filter((t) => t.date > today)].slice(0, Math.max(5, mine.length)) : next, rest = whole && all.length > BIG_LIST ? all.length - BIG_LIST + 1 : 0;
+        const list = whole ? all.slice(0, rest ? BIG_LIST - 1 : BIG_LIST) : next.slice(0, { s: 2, m: 4, l: 5 }[size]);
+        const fit = list.length > 11 ? "cols" : list.length > 7 ? "lines" : list.length > 5 ? "snug" : ""; // the more there are, the less room each one takes
+        const ring = next.length + finished ? todoRing(next.length, finished) : null;
         header(box, "To-do", ...(ring ? [ring] : []));
         if (!next.length) { box.append(node("div", "pw-sub", finished ? "All done" : "Nothing on your list"), addLine(id, preview, "Add a to-do", 140, addTodo(id))); return; }
         const ul = node("ul", "pw-todos");
         if (size === "m" && list.length > 2) ul.classList.add("two"); // a second column instead of tiny rows
         if (list.length > 4) ul.classList.add("tight");
+        if (fit) ul.classList.add(fit);
+        if (fit === "cols") {
+          const rows = Math.ceil((list.length + (rest ? 1 : 0)) / 2);
+          ul.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`; ul.classList.toggle("wrap", rows <= 7); // room for names on two lines
+        }
         for (const t of list) {
           const li = node("li"), text = btn("pw-todo", null, () => setTask(t.id)), late = t.date && t.date < today;
+          li.dataset.id = t.id;
           if (t.subject) li.style.setProperty("--c", subjectColor(t.subject));
-          text.title = `Work on this: ${t.text}`;
+          text.title = `Work on this: ${t.text}${late && fit === "cols" ? " (overdue)" : ""}`;
           text.append(node("span", "", t.text));
-          if (t.subject || t.date || t.est) {
+          if (fit === "lines" || fit === "cols") { // one line each: only what the color bar doesn't say already
+            const info = node("small"), time = fit === "lines" && t.est && window.todoStore.time(node("span", "pw-time"), t);
+            if (time) { if (late) time.classList.add("late"); info.append(time); } else if (late && fit === "lines") info.append(node("span", "late", "Overdue"));
+            if (info.firstChild) text.append(info);
+          } else if (t.subject || t.date || t.est) {
             const info = node("small"), time = t.est && window.todoStore.time(node("span", "pw-time"), t), due = t.date && node("span", late ? "late" : "", dueName(t.date));
             // the narrow ones start with the time and leave out the subject, its color is on the bar
             const second = due ? due.textContent : t.subject || "", room = time && time.textContent.length + second.length <= 13;
@@ -192,6 +208,7 @@
           tick.setAttribute("aria-label", `Done: ${t.text}`);
           li.append(node("i", "pw-pill"), text, tick); ul.append(li);
         }
+        if (rest) { const li = node("li"); li.append(more(rest, openTodos)); ul.append(li); }
         box.append(ul, addLine(id, preview, "Add a to-do", 140, addTodo(id)));
       },
     },

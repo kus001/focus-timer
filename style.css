@@ -2112,6 +2112,18 @@ body.light .pw-todo .late { color: #a8661c; }
 [data-size="l"] .pw-todo > span { font-size: 16px; line-height: 19px; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 [data-size="l"] .tight .pw-todo > span { -webkit-line-clamp: 1; word-break: break-all; }
 [data-size="l"] .pw-todo small { font-size: 12.5px; line-height: 16px; }
+/* the large to-do widget with a full day: 6-7 snug, 8-11 on one line each, up to 22 in two columns */
+[data-size="l"] .pw-todos:is(.snug, .lines, .cols) .pw-pill { min-height: 0; }
+[data-size="l"] .snug .pw-todo > span { font-size: 15px; line-height: 18px; }
+[data-size="l"] .snug .pw-todo small { font-size: 12px; line-height: 14px; }
+[data-size="l"] .pw-todos:is(.lines, .cols) .pw-tick { width: 14px; height: 14px; }
+[data-size="l"] :is(.lines, .cols) .pw-todo { display: flex; align-items: baseline; gap: 8px; }
+[data-size="l"] :is(.lines, .cols) .pw-todo > span { flex: 1; min-width: 0; font-size: 14.5px; line-height: 19px; }
+[data-size="l"] .lines .pw-todo small { flex: none; font-size: 12px; line-height: 19px; }
+[data-size="l"] .pw-todos.cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 20px; align-items: center; }
+[data-size="l"] .cols li { gap: 8px; }
+[data-size="l"] .cols .pw-todo > span { font-size: 13.5px; line-height: 18px; }
+[data-size="l"] .cols.wrap .pw-todo > span { line-height: 16px; -webkit-line-clamp: 2; word-break: normal; }
 .pw-add { flex-shrink: 0; display: flex; align-items: center; gap: 4px; height: 18px; margin: auto 0 -2px; font-size: 12.5px; opacity: .42; transition: opacity .2s; }
 .pw-add:hover, .pw-add:focus-within { opacity: .85; }
 .pw-add svg { flex-shrink: 0; width: 10px; height: 10px; margin-left: -2px; }
