@@ -436,15 +436,19 @@
     for (const x of free.slice(0, 3)) list.append(btn("pw-text", x.name, () => { Object.assign(data, { name: x.name, date: x.date, exam: x.id }); save(); render(id); renderTray(); }));
     box.append(list, btn("pw-link pw-end", "Something else", () => { editing.add(id); render(id); $("input", els[id]).focus(); }));
   }
+  const half = {}; // what was typed so far: ticking something in another widget draws this one again
   function countForm(box, id, data) {
     const exam = data.exam && window.exams.get(data.exam);
     const form = node("form", "pw-form pw-count"), name = node("input"), date = node("input"), hours = node("input"), ok = node("button", "", "Done");
-    name.type = "text"; name.placeholder = "What's coming up?"; name.maxLength = 40; name.value = exam?.name ?? data.name ?? ""; name.setAttribute("aria-label", "Name");
+    name.type = "text"; name.placeholder = "What's coming?"; name.maxLength = 40; name.value = exam?.name ?? data.name ?? ""; name.setAttribute("aria-label", "Name");
     date.type = "date"; date.required = true; date.value = exam?.date ?? data.date ?? ""; date.setAttribute("aria-label", "Date");
     hours.type = "number"; hours.min = .5; hours.max = 500; hours.step = .5; hours.placeholder = "Hours to study"; hours.title = "For an exam: splits the hours over the days left. Leave empty for a plain countdown."; hours.value = exam?.hours ?? ""; hours.setAttribute("aria-label", "Hours to study, optional");
     form.append(name, date, hours, ok);
+    const fields = [name, date, hours];
+    half[id]?.forEach((v, i) => (fields[i].value = v));
+    form.oninput = () => (half[id] = fields.map((f) => f.value));
     form.onsubmit = (e) => {
-      e.preventDefault(); data.name = name.value.trim(); data.date = date.value; editing.delete(id);
+      e.preventDefault(); data.name = name.value.trim(); data.date = date.value; editing.delete(id); delete half[id];
       const same = exam && window.subjects.parse(data.name).text === exam.name;
       if (+hours.value > 0) {
         const x = window.exams.save({ id: exam?.id, name: data.name, subject: exam && (same || exam.subject !== window.exams.guess(exam.name)) ? exam.subject : "", date: data.date, hours: +hours.value });
@@ -453,7 +457,7 @@
       } else if (exam) { data.exam = ""; window.exams.remove(exam.id); }
       save(); render(id); renderTray();
     };
-    form.onkeydown = (e) => { if (e.key === "Escape" && data.date) { e.stopPropagation(); editing.delete(id); render(id); } };
+    form.onkeydown = (e) => { if (e.key === "Escape" && data.date) { e.stopPropagation(); editing.delete(id); delete half[id]; render(id); } };
     box.append(form);
   }
 
@@ -624,6 +628,7 @@
   const center = $(".center"), shared = (k) => { for (const el of [center, stack]) k ? el.style.setProperty("--ui", k) : el.style.removeProperty("--ui"); };
   // The scale that fills the window with the timer, the quote and these tiles, and the size and columns the tiles get. Tiles only get smaller
   // when they'd have to be tiny otherwise
+  const UNDER_W = 480; // the quote under the timer gets this much width; its own width setting is for beside the clock
   function fitSplit(ids, quote) {
     shared(1); window.fitClock?.();
     const kids = [...center.children].filter((el) => el.offsetParent).map((el) => el.getBoundingClientRect()).filter((r) => r.height), nudge = $(".plan-nudge.show:not([hidden])");
@@ -632,7 +637,7 @@
     const high = innerHeight - $(".topbar").getBoundingClientRect().bottom - 24 - (nudge ? nudge.offsetHeight + 12 : 0), across = innerWidth - 32, row = innerWidth - (innerWidth <= 520 ? 32 : 76); // row: a widget's buttons are a little wider than it is
     const least = nudge ? SPLIT_MIN - .1 : SPLIT_MIN, clamp = (k) => Math.max(least, Math.min(SPLIT_MAX, k)), alone = Math.min((high * .85) / timer, across / wide);
     if (!ids.length) return { k: clamp(quote ? Math.min(alone, (high - 110) / timer) : alone), size: {}, cols: 2 };
-    const said = quote ? window.quoteBox.measure(1, Math.min(560, innerWidth - 64, window.quoteBox.width))[1] + 20 : 0, size = Object.fromEntries(ids.map((id) => [id, sizeOf(id)])), picked = { ...size };
+    const said = quote ? window.quoteBox.measure(1, Math.min(UNDER_W, innerWidth - 64))[1] + 20 : 0, size = Object.fromEntries(ids.map((id) => [id, sizeOf(id)])), picked = { ...size };
     let best = null;
     for (let cost = 0; ; cost += .08) {
       for (const cols of [1, 2, 4, 6, 8]) {
@@ -777,7 +782,7 @@
       els[id].classList.toggle("nofit", !stacked && !placed[id]);
       if (stacked) { els[id].style.left = els[id].style.top = ""; els[id].classList.remove("under"); } else if (placed[id]) put(id, placed[id]);
     }
-    if (st.on.quote && stacked) window.quoteBox.fit(Math.min(560, innerWidth - 64), 400);
+    if (st.on.quote && stacked) window.quoteBox.fit(Math.min(UNDER_W * (fit?.k || 1), innerWidth - 64), 400, Infinity); // the width grows with the text, so it wraps like it was measured
     if (stacked && st.on.quote && !before.quote) soon(); // its text has the right size only now that it's in there
     if (glide) slide(before);
     underDock();
@@ -819,7 +824,7 @@
     const el = els[id];
     delete st.on[id]; delete els[id]; delete shown[id]; delete placed[id]; editing.delete(id); if (keep === id) keep = "";
     if (id.includes("-")) delete st.data[id];
-    delete drafts[id]; adding.delete(id);
+    delete drafts[id]; delete half[id]; adding.delete(id);
     save(); if (!tileIds().length) arrange(false);
     if (id === "quote") { // switch it off right away and fade out a copy
       const copy = window.quoteBox.el.cloneNode(true); copy.removeAttribute("id");

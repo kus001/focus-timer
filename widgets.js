@@ -107,7 +107,7 @@
   window.addEventListener("toggle-dock", toggleDock);
   // On small screens the dock covers the timer, so a tap outside it closes it
   document.addEventListener("pointerdown", (e) => {
-    if (!w.open || innerWidth >= 1000 || dock.contains(e.target) || e.target.closest("#dock-btn, .overlay, .panel, #task-menu, #subj-menu")) return;
+    if (!w.open || innerWidth >= 1000 || dock.contains(e.target) || e.target.closest("#dock-btn, .overlay, .panel, .toast, #task-menu, #subj-menu")) return;
     setDock(false);
   });
   $$(".w-toggle").forEach((b) => (b.onclick = () => { w.collapsed[b.dataset.w] = !w.collapsed[b.dataset.w]; save(); applyDock(); }));

@@ -61,12 +61,12 @@
     { id: "minimal", name: "Minimal", pv: "<span style='font-weight:300'>25:00</span>" },
     { id: "bold",    name: "Bold",    pv: "<b style='font-weight:800'>25:00</b>" },
     { id: "outline", name: "Outline", pv: "<span style='color:transparent;-webkit-text-stroke:1px currentColor;font-weight:800'>25</span>" },
-    { id: "mono",    name: "Mono",    pv: "<span style='font-family:JetBrains Mono'>25:00</span>" },
+    { id: "mono",    name: "Mono",    pv: "<span style='font-family:JetBrains Mono,monospace'>25:00</span>" },
     { id: "glow",    name: "Glow",    pv: "<span style='color:var(--accent);text-shadow:0 0 8px var(--accent)'>25:00</span>" },
     { id: "card",    name: "Flip cards", pv: "<span class='pv-cards'><i>2</i><i>5</i></span>" },
     { id: "ring",    name: "Ring",    pv: icon("ring") },
     { id: "analog",  name: "Analog",  pv: icon("clock") },
-    { id: "words",   name: "Words",   pv: "<span style='font-family:Manrope;font-weight:300;font-size:15px'>twenty</span>" },
+    { id: "words",   name: "Words",   pv: "<span style='font-family:Manrope,sans-serif;font-weight:300;font-size:15px'>twenty</span>" },
   ];
 
   const DEFAULT_SCENES = [
@@ -325,7 +325,7 @@
       b.className = "preset"; b.dataset.preset = key;
       b.style.background = `linear-gradient(135deg, ${t.bg1}, ${t.bg2})`;
       b.style.setProperty("--sw", t.accent);
-      b.style.color = t.text; b.style.fontFamily = t.font;
+      b.style.color = t.text; b.style.fontFamily = `"${t.font}", sans-serif`;
       b.textContent = t.name;
       b.onclick = () => {
         const m = state.theme.mode || nativeMode(state.theme);
@@ -463,7 +463,7 @@
       b.style.background = `linear-gradient(135deg, ${isHex(t.bg1) ? t.bg1 : "#222"}, ${isHex(t.bg2) ? t.bg2 : "#444"})`;
       b.style.setProperty("--sw", isHex(t.accent) ? t.accent : "#fff");
       b.style.color = isHex(t.text) ? t.text : "#fff";
-      if (typeof t.font === "string") b.style.fontFamily = fixFont(t.font);
+      if (typeof t.font === "string") b.style.fontFamily = `"${fixFont(t.font)}", sans-serif`;
       b.title = "Use this theme";
       if (renamingId === entry.id) {
         const inp = document.createElement("input");
@@ -980,6 +980,7 @@
     const held = document.body.classList.contains("overlay-open");
 
     let len = text.length;
+    c.classList.toggle("hours", len > 5); // 1:00:00 needs smaller digits inside the ring
     if (held) { /* covered by a sheet: just the tab title, favicon and alerts below */ }
     else if (state.clock.live) len = renderLiveFace(c, t, st);
     else if (st === "card") {

@@ -199,9 +199,9 @@
     box.style.width = Math.ceil(widest + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) + 1 + "px";
   }
   // Wrap the quote into the room it gets, with smaller text only when it's too tall
-  function fitQuote(maxW, maxH) {
+  function fitQuote(maxW, maxH, cap = x.width) {
     box.style.fontSize = "";
-    box.style.maxWidth = Math.min(maxW, x.width) + "px";
+    box.style.maxWidth = Math.min(maxW, cap) + "px";
     const base = parseFloat(getComputedStyle(box).fontSize);
     for (const k of [1, .88, .76, .66]) {
       box.style.fontSize = k < 1 ? (base * k).toFixed(2) + "px" : "";

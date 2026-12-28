@@ -235,10 +235,21 @@
       : `Nice work: ${fmtMins(entry.min)}${name ? " on " + name : ""}. Want to jot down what you got done?`;
     $("input", noteCard).value = ""; noteAt = Date.now();
     renderNext(!lap);
-    noteCard.hidden = false; requestAnimationFrame(() => noteCard.classList.add("show"));
+    noteCard.hidden = false; requestAnimationFrame(() => { placeNote(); noteCard.classList.add("show"); });
     if (lap) setTimeout(() => $("input", noteCard).focus({ preventScroll: true }), 60);
     clearTimeout(noteTimer); noteTimer = setTimeout(hideNote, 120000);
   }
+  // On short windows its usual spot covers Start: sit lower, just under the button, when there's room
+  function placeNote() {
+    if (noteCard.hidden) return;
+    noteCard.style.bottom = "";
+    const usual = parseFloat(getComputedStyle(noteCard).bottom), start = $("#start-btn").getBoundingClientRect().bottom;
+    if (!start) return; // no button: the live clock is showing
+    const room = innerHeight - start - 8 - noteCard.offsetHeight;
+    if (room < usual && room >= 6) noteCard.style.bottom = Math.floor(room) + "px";
+  }
+  window.addEventListener("resize", placeNote);
+  window.addEventListener("close-overlays", () => { if (!noteCard.hidden && !document.body.classList.contains("overlay-open")) hideNote(); }); // Escape
   function hideNote() { if (noteCard.contains(document.activeElement)) document.activeElement.blur(); noteCard.classList.remove("show"); clearTimeout(noteTimer); setTimeout(() => { if (!noteCard.classList.contains("show")) noteCard.hidden = true; }, 250); noteFor = null; }
   $("form", noteCard).onsubmit = (e) => {
     e.preventDefault();

@@ -187,6 +187,7 @@ input, select { font: inherit; }
 .style-ring .track { stroke: rgba(255,255,255,.18); }
 .style-ring .prog { stroke: var(--accent); transition: stroke-dashoffset .9s linear; stroke-linecap: round; }
 .style-ring .time { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(4.6rem * var(--clock-scale)); font-weight: 600; }
+.style-ring.hours .time { font-size: calc(3.4rem * var(--clock-scale)); }
 
 .style-analog .dial { position: relative; width: calc(300px * var(--clock-scale)); height: calc(300px * var(--clock-scale)); border-radius: 50%;
   background: rgba(255,255,255,.08); backdrop-filter: blur(var(--blur)); border: 2px solid rgba(255,255,255,.3); }
@@ -1508,7 +1509,8 @@ body.overlay-open #bg-image, body.overlay-open #bg-video { filter: blur(14px); t
 .sum > div + div { border-left: 1px solid rgba(255,255,255,.07); }
 .sum span { font-size: 12px; opacity: .5; }
 .sum b { font-size: 26px; font-weight: 600; letter-spacing: -.015em; font-variant-numeric: tabular-nums; line-height: 1.15; }
-.sum small { font-size: 11.5px; opacity: .4; }
+.sum small { font-size: 11.5px; opacity: .4; white-space: nowrap; }
+.sum b { white-space: nowrap; }
 body.light .sum > div + div { border-left-color: rgba(0,0,0,.08); }
 .wg-open { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; margin-top: -2px; border-radius: 8px; border: 1px dashed rgba(255,255,255,.16); background: none; color: inherit; font: inherit; font-size: 13px; opacity: .7; cursor: pointer; }
 .wg-open:hover { opacity: 1; border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
@@ -1629,8 +1631,9 @@ body.light .subj-new { border-top-color: rgba(0,0,0,.08); }
 .pl-add input:focus { border-color: var(--accent); }
 .pl-add input::placeholder { color: inherit; opacity: .45; }
 .pl-add .add-btn { width: 34px; height: 34px; flex-shrink: 0; }
-.pl-foot { position: sticky; bottom: -18px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 2px; margin-top: 4px; font-size: 13px; border-top: 1px solid rgba(255,255,255,.07); }
+.pl-foot { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px 14px; margin: 4px -18px -18px; background: var(--sheet-bg); font-size: 13px; border-top: 1px solid rgba(255,255,255,.07); }
 .pl-foot span { opacity: .6; }
+@media (max-width: 600px) { .pl-foot { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; } }
 body.light .pl-target, body.light .pl-row { background: rgba(0,0,0,.03); border-color: rgba(0,0,0,.06); }
 body.light .pl-row:hover { background: rgba(0,0,0,.06); }
 body.light .pl-row.on { background: color-mix(in srgb, var(--accent) 12%, rgba(255,255,255,.4)); border-color: color-mix(in srgb, var(--accent) 28%, transparent); }
@@ -1649,6 +1652,7 @@ body.light .pl-carry { color: #a8661c; background: rgba(224,164,88,.2); }
 .pn-t small { font-size: 12px; opacity: .55; }
 body.light .plan-nudge { background: color-mix(in srgb, color-mix(in srgb, var(--accent) 5%, #fbfaf7) 90%, transparent); color: #23211e; border-color: color-mix(in srgb, var(--accent) 18%, rgba(0,0,0,.08)); }
 @media (max-width: 600px) { .plan-nudge { bottom: 132px; } .pn-t small { display: none; } }
+@media (max-height: 680px) and (min-width: 601px) { .plan-nudge { bottom: 20px; } } /* clear of the dots and the goal */
 
 /* ---- De-slop: streak lives quietly beside today's progress; Stats without boxes inside the box ---- */
 .goal-streak { opacity: .55; }
@@ -2337,6 +2341,7 @@ body.pw-stacked .pw-stack { display: flex; flex-direction: column; align-items: 
 body.pw-stacked.pw-tray-open .pw-stack { padding-bottom: 270px; }
 body.pw-stacked .pw { position: relative; cursor: default; touch-action: auto; }
 body.pw-stacked .pw[data-w="quote"] { order: -1; display: flex; justify-content: center; }
+body.pw-stacked .quote { text-align: center !important; } /* under the timer, so centered like the rest of it */
 body.pw-stacked #goal { visibility: visible; }
 body.pw-stacked.pw-has-focus #goal { display: none; }
 
@@ -2352,6 +2357,10 @@ body.pw-stacked.pw-has-focus #goal { display: none; }
 #quote-text, .day-tasks li, .notes li, .dv-detail, .note-title, .toast, .pl-row .name { overflow-wrap: break-word; }
 .day-tasks li span, .dv-detail dd, .dv-d-head b { min-width: 0; overflow-wrap: anywhere; }
 
+/* the header takes two or three rows here: solid behind all of them, fading only below */
+@media (max-width: 600px) {
+  :is(#stats, #recaps) .sheet-head::before { bottom: -10px; background: linear-gradient(to bottom, var(--sheet-bg) calc(100% - 14px), transparent) !important; -webkit-mask-image: none; mask-image: none; }
+}
 /* ---- Stats on phones: title and close on one row, the switches under it (they used to push the close button off the screen) ---- */
 @media (max-width: 600px) {
   #stats .sheet-head { flex-wrap: wrap; row-gap: 10px; }
@@ -2897,6 +2906,7 @@ body.light #recaps { --t: #23211e; --b: #fbfaf7; }
 @media (max-width: 860px) {
   #recaps .sheet { height: auto; max-height: calc(100vh - 40px); overflow: auto; display: block; }
   #recaps .sheet-body { display: block; }
+  #recaps .sheet-head::before { display: block; }
   .rc-list { margin-top: 24px; overflow: visible; }
   .rc-pic canvas { max-height: 56vh; }
   .rc-opts { margin-top: 20px; }
@@ -3019,9 +3029,26 @@ body.split.dock-open :is(.center, .pw-stack) { filter: blur(9px); opacity: .5; }
 }
 @media (max-width: 280px) and (pointer: fine) {
   .pw, .pw-stack, .quote, .modes, .task, .sessions, .goal, #recap-line, .plan-nudge, #lap-btn, .todo-acts > :not(.del) { display: none !important; }
-  .controls { gap: 4px; }
+  .controls { gap: 0; }
+  .ctrl.primary { min-width: 0 !important; padding-left: 14px !important; padding-right: 14px !important; }
+  .ctrl.secondary { width: 38px; }
+  .note-next { display: none; }
 }
 @media (max-width: 190px) and (pointer: fine) {
   .brand, #reset-btn, #skip-btn, .todo-acts { display: none !important; }
   .s-num { flex-wrap: wrap; }
+}
+
+/* A large habit's line under the name keeps its whole width when the small buttons show up beside the name */
+[data-size="l"] .pw-habits .pw-todo small { overflow: visible; }
+[data-size="l"] .pw-habits :is(.pw-del, .pw-clock) { align-self: flex-start; }
+
+/* The line right under these two titles (the date, how much you focused) was lost in the header's fade */
+:is(#plan, #dayview, #recaps) .sheet-head::before { bottom: 0; background: linear-gradient(to bottom, var(--sheet-bg) calc(100% - 10px), transparent) !important; -webkit-mask-image: none; mask-image: none; }
+/* Day view on phones: the date and close on one row, the buttons under them */
+@media (max-width: 600px) {
+  #dayview .sheet-head { flex-wrap: wrap; row-gap: 10px; }
+  #dayview .sheet-head h2 { flex: 1 0 calc(100% - 60px); }
+  #dayview .sheet-head > :is(.dv-add-btn, .dv-nav) { order: 1; margin-left: 0; }
+  #dayview .sheet-head > .dv-nav { margin-left: auto; }
 }
