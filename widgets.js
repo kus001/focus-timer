@@ -19,7 +19,7 @@
     open: false,               // closed on a first visit so the timer sits centered; the menu button opens it
     collapsed: { todo: false, cal: false },
     filter: "all",
-    tabs: false,               // the menu shows to-do or calendar, one at a time (settings: To-do menu)
+    layout: "tabs",            // the menu shows to-do or calendar, one at a time, or "both" together (settings: To-do menu)
     tab: "todo",
     listH: 0,                  // the to-do list's height once dragged; 0 = as tall as fits
     todos: [],
@@ -32,6 +32,8 @@
     d.todos = d.todos.filter((t) => store.isObj(t) && (t.text || t.text === 0)).map((t) => ({ ...t, id: String(t.id || uid()), text: String(t.text), done: !!t.done, date: store.isDay(t.date) ? t.date : "", subject: typeof t.subject === "string" ? t.subject : "", est: t.est > 0 ? Math.min(EST_MAX, Math.round(t.est)) : undefined }));
     d.focusLog = Object.fromEntries(Object.entries(d.focusLog).filter(([k, m]) => store.isDay(k) && m > 0).map(([k, m]) => [k, +m]));
     if (d.tab !== "cal") d.tab = "todo";
+    if (d.layout !== "both") d.layout = "tabs";
+    delete d.tabs; // before v207, when together was the default
     d.listH = d.listH > 0 ? Math.max(LIST_MIN, d.listH) : 0;
     const taken = new Set();
     d.subj = { colors: Object.fromEntries(Object.entries(d.subj.colors).filter(([, i]) => Number.isInteger(i) && i >= 0 && !taken.has(i) && taken.add(i))), off: d.subj.off.map(String) };
@@ -92,15 +94,15 @@
     window.dispatchEvent(new Event("dock-changed"));
     for (const k of ["todo", "cal"]) {
       const sec = k === "todo" ? $("#w-todo") : $("#w-cal");
-      sec.classList.toggle("collapsed", w.collapsed[k] && !w.tabs && !tiny.matches);
-      sec.classList.toggle("tab-off", tiny.matches ? k !== "todo" : w.tabs && w.tab !== k);
+      sec.classList.toggle("collapsed", w.collapsed[k] && w.layout !== "tabs" && !tiny.matches);
+      sec.classList.toggle("tab-off", tiny.matches ? k !== "todo" : w.layout === "tabs" && w.tab !== k);
     }
-    dock.classList.toggle("tabbed", w.tabs && !tiny.matches);
-    for (const [sel, on] of [["#w-tabs [data-dock]", w.tab], ["#dock-pick [data-layout]", w.tabs ? "tabs" : "both"]]) $$(sel).forEach((b) => { const is = (b.dataset.dock || b.dataset.layout) === on; b.classList.toggle("active", is); b.setAttribute("aria-pressed", is); });
+    dock.classList.toggle("tabbed", w.layout === "tabs" && !tiny.matches);
+    for (const [sel, on] of [["#w-tabs [data-dock]", w.tab], ["#dock-pick [data-layout]", w.layout]]) $$(sel).forEach((b) => { const is = (b.dataset.dock || b.dataset.layout) === on; b.classList.toggle("active", is); b.setAttribute("aria-pressed", is); });
   }
   const showTab = (k) => { if (w.tab === k) return; w.tab = k; dock.scrollTop = 0; save(); applyDock(); };
   $$("#w-tabs [data-dock]").forEach((b) => (b.onclick = () => showTab(b.dataset.dock)));
-  $$("#dock-pick [data-layout]").forEach((b) => (b.onclick = () => { w.tabs = b.dataset.layout === "tabs"; dock.scrollTop = 0; save(); applyDock(); renderCalendar(); }));
+  $$("#dock-pick [data-layout]").forEach((b) => (b.onclick = () => { w.layout = b.dataset.layout; dock.scrollTop = 0; save(); applyDock(); renderCalendar(); }));
   const setDock = (open) => { w.open = open; save(); window.menuGlide(); applyDock(); };
   const toggleDock = () => setDock(!w.open);
   $("#dock-btn").onclick = toggleDock;
@@ -557,7 +559,7 @@
   function renderDay() {
     const s = w.selected;
     const box = $("#cal-day");
-    box.hidden = !dayOpen && !w.tabs; // its own tab has the room to always show it
+    box.hidden = !dayOpen && w.layout !== "tabs"; // its own tab has the room to always show it
     const d = parseYmd(s);
     const mins = w.focusLog[s] || 0;
     const tasks = w.todos.filter((x) => x.date === s);

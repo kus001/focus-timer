@@ -745,20 +745,31 @@
     for (const x of items) { h0 = Math.min(h0, new Date(x.start).getHours()); h1 = Math.max(h1, Math.ceil((x.end - from) / 36e5)); }
     if (isToday) { const nh = (Date.now() - from) / 36e5; h0 = Math.min(h0, Math.floor(nh)); h1 = Math.max(h1, Math.ceil(nh)); }
     h1 = Math.min(24, Math.max(h1, h0 + 1));
-    // side-by-side lanes for sessions that overlap
-    const lanes = [];
-    for (const x of items) { let i = lanes.findIndex((end) => end <= x.start); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.end; x.lane = i; }
-    const nl = Math.max(1, lanes.length);
+    // Side-by-side lanes, only for the ones that really happened at the same time. Saved lengths are rounded, so a minute of overlap is just one after the other.
+    const until = (x) => x.end - Math.min(6e4, (x.end - x.start) / 2);
+    let group = null;
+    for (const x of items) {
+      if (!group || x.start >= group.end) group = { lanes: [], end: 0 };
+      let i = group.lanes.findIndex((end) => end <= x.start); if (i < 0) i = group.lanes.length;
+      group.lanes[i] = until(x); group.end = Math.max(group.end, until(x)); x.lane = i; x.group = group;
+    }
+    // Short sessions need room for their text. Where the next one starts too soon, the time between the two starts is drawn taller, hour lines included, so nothing is ever covered.
+    const ROW = 22, last = from + h1 * 36e5, close = [];
+    items.forEach((x, i) => { const next = items.slice(i + 1).find((n) => n.start >= until(x)); x.next = next ? next.start : last; const len = x.next - x.start; if (len > 0 && (len / 36e5) * HOUR < ROW) close.push([x.start, x.next, ROW / len]); });
+    const stops = [...new Set([from + h0 * 36e5, last, ...close.flatMap((c) => [c[0], c[1]])])].sort((a, b) => a - b), tops = [0];
+    const rate = (a, b) => Math.max(HOUR / 36e5, ...close.filter((c) => c[0] <= a && c[1] >= b).map((c) => c[2]));
+    for (let i = 1; i < stops.length; i++) tops.push(tops[i - 1] + (stops[i] - stops[i - 1]) * rate(stops[i - 1], stops[i]));
+    const yOf = (t) => { let i = stops.findIndex((x) => x > t); i = i < 0 ? stops.length - 1 : Math.max(1, i); return tops[i - 1] + (t - stops[i - 1]) * ((tops[i] - tops[i - 1]) / (stops[i] - stops[i - 1])); };
     const hours = [];
-    for (let h = h0; h <= h1; h++) hours.push(`<div class="dv-hour" style="top:${(h - h0) * HOUR}px"><span>${h === 24 ? "" : new Date(y, m - 1, d, h).toLocaleTimeString(undefined, { hour: "numeric" })}</span></div>`);
+    for (let h = h0; h <= h1; h++) hours.push(`<div class="dv-hour" style="top:${yOf(from + h * 36e5)}px"><span>${h === 24 ? "" : new Date(y, m - 1, d, h).toLocaleTimeString(undefined, { hour: "numeric" })}</span></div>`);
     const colorOf = (sj) => (sj ? window.subjects.color(sj) : "var(--accent)");
     const blocks = items.map((x, i) => {
-      const top = ((x.start - from) / 36e5 - h0) * HOUR, hgt = Math.max(20, (x.end - x.start) / 36e5 * HOUR - 2);
-      const sj = subjOf(x.e);
+      const top = yOf(x.start), room = yOf(x.next) - top - 2, hgt = Math.max(20, Math.min(room, yOf(x.end) - top - 2)), nl = x.group.lanes.length;
+      const sj = subjOf(x.e), same = (a) => a.toLowerCase().replace(/[\s_-]+/g, ""); // "math · math" says it twice
       return `<button class="dv-block${isHab(x.e) ? " hab" : ""}${hgt < 40 ? " short" : ""}${dvSel === dvKey(x.e) ? " sel" : ""}" data-i="${i}" style="--c:${colorOf(sj)};top:${top}px;height:${hgt}px;left:calc(${x.lane} * 100% / ${nl});width:calc(100% / ${nl} - 4px)">
-        <b>${dvEsc(nameOf(x.e))}${x.e.lap ? " <i>lap</i>" : ""}</b><small>${clockAt(x.start)} – ${clockAt(x.end)}${isHab(x.e) ? " · Habit" : sj ? " · " + dvEsc(sj) : ""}</small></button>`;
+        <b>${dvEsc(nameOf(x.e))}${x.e.lap ? " <i>lap</i>" : ""}</b><small>${clockAt(x.start)} – ${clockAt(x.end)}${isHab(x.e) ? " · Habit" : sj && same(sj) !== same(nameOf(x.e)) ? " · " + dvEsc(sj) : ""}</small></button>`;
     }).join("");
-    const now = isToday ? `<div class="dv-now" style="top:${((Date.now() - from) / 36e5 - h0) * HOUR}px"></div>` : "";
+    const now = isToday ? `<div class="dv-now" style="top:${yOf(Date.now())}px"></div>` : "";
     const todos = (window.todoStore?.todos || []).filter((t) => t.date === dvDay);
     const sel = items.find((x) => dvKey(x.e) === dvSel);
     let detail = "";
@@ -787,7 +798,7 @@
       <div class="dv-sum"><span><b>${fmtMins(total)}</b> focused</span><span><b>${study.length}</b> session${study.length === 1 ? "" : "s"}</span>${habits.length ? `<span><b>${fmtMins(mins(habits))}</b> on habits</span>` : ""}${todos.length ? `<span><b>${todos.filter((t) => t.done).length}/${todos.length}</b> tasks done</span>` : ""}</div>
       ${detail}
       ${items.length ? "" : `<p class="dv-empty">No focus sessions on this day.</p>`}
-      <div class="dv-grid" style="height:${(h1 - h0) * HOUR}px">${hours.join("")}<div class="dv-lanes">${blocks}</div>${now}</div>`;
+      <div class="dv-grid" style="height:${tops[tops.length - 1]}px">${hours.join("")}<div class="dv-lanes">${blocks}</div>${now}</div>`;
     dvAll(".dv-block").forEach((b) => (b.onclick = () => { const k = dvKey(items[+b.dataset.i].e); dvSel = dvSel === k ? null : k; dvEdit = false; dvGone = null; renderDayView(); }));
     const dc = $(".dv-d-close", dayEl); if (dc) dc.onclick = () => { dvSel = null; renderDayView(); };
     const undo = $(".dv-undo", dayEl); if (undo) undo.onclick = () => { const e = dvGone; dvGone = null; restore(e); dvSel = dvKey(e); renderDayView(); };
@@ -884,7 +895,7 @@
     // start scrolled to the first session (or to now)
     requestAnimationFrame(() => {
       const sh = $(".sheet", dayEl), first = $(".dv-block", dayEl) || $(".dv-now", dayEl), grid = $(".dv-grid", dayEl);
-      if (sh && first && grid) sh.scrollTop = Math.max(0, grid.offsetTop + first.offsetTop - 140);
+      if (sh && first && grid) sh.scrollTop = Math.max(0, grid.offsetTop + first.offsetTop - Math.max(140, $(".sheet-head", dayEl).offsetHeight + 60));
     });
   };
 
