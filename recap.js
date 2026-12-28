@@ -181,7 +181,7 @@
   }
   story.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.classList.contains("rc-nav")) return step(b.classList.contains("r") ? 1 : -1);
+    if (b.classList.contains("rc-nav")) { story.focus({ preventScroll: true }); return step(b.classList.contains("r") ? 1 : -1); } // or the arrow keys would put a focus box around half the screen
     if (b.dataset.do === "pic") return endStory(true);
     endStory();
   });

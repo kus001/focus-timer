@@ -2842,6 +2842,7 @@ body.light #recaps { --t: #23211e; --b: #fbfaf7; }
 .rc-seg i { width: 34px; height: 2px; border-radius: 2px; background: var(--z); transition: background .2s; }
 .rc-seg i.on { background: var(--t); }
 .rc-nav { position: absolute; z-index: 1; top: 0; bottom: 0; width: 50%; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rc .rc-nav, .rc-nav:focus-visible { outline: none; } /* it is half the screen: the arrow keys do the same */
 .rc-nav.l { left: 0; }
 .rc-nav.r { right: 0; }
 .rc-x { position: absolute; z-index: 3; top: calc(12px + var(--sa-t, 0px)); right: calc(14px + var(--sa-r, 0px)); width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: none; color: var(--t); opacity: .55; cursor: pointer; }
