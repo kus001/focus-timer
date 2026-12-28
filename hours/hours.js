@@ -3,7 +3,7 @@
    Everything that comes from outside is written with textContent, and colors are checked before use. */
 (() => {
   "use strict";
-  const USER = "kus001", FILE = "focus-timer-heatmap.json", HACKATIME = "https://hackatime.hackclub.com/api/v1/users/54188/stats?features=languages,projects";
+  const USER = "kus001", FILE = "focus-timer-heatmap.json", HACKATIME = "https://hackatime.hackclub.com/api/v1/users/54188/";
   const NOT_LANGUAGES = new Set(["Lapse", "Ignore List", "Other", "Unknown"]); // same list as the card
   const $ = (s) => document.querySelector(s);
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -23,7 +23,23 @@
     if (!file) throw new Error("no gist");
     return getJSON(file.raw_url);
   }
-  const loadCoding = async (from, to) => (await getJSON(HACKATIME + (from ? "&start_date=" + from : "") + (to ? "&end_date=" + to : ""))).data;
+  const loadCoding = async (from, to) => (await getJSON(HACKATIME + "stats?features=languages,projects" + (from ? "&start_date=" + from : "") + (to ? "&end_date=" + to : ""))).data;
+
+  // coding minutes for each day of the past year, counted the same way as on the card
+  async function loadCodingDays() {
+    const now = Date.now(), { spans } = await getJSON(HACKATIME + `heartbeats/spans?start_date=${key(new Date(now - 380 * 864e5))}&end_date=${key(new Date(now + 2 * 864e5))}`);
+    const total = {}, out = {};
+    for (const x of spans) {
+      // coding past midnight belongs to both days
+      for (let a = x.start_time + tz * 60, end = a + x.duration; a < end;) {
+        const next = Math.min(end, (Math.floor(a / 86400) + 1) * 86400), k = key(new Date(a * 1000));
+        total[k] = (total[k] || 0) + next - a;
+        a = next;
+      }
+    }
+    for (const k in total) if (total[k] >= 60) out[k] = Math.floor(total[k] / 60);
+    return out;
+  }
 
   let tz = 0; // the timer's offset from UTC in minutes, so a day starts at midnight at home
   const stamp = (t) => new Date(t).toISOString().slice(0, 19) + "Z";
@@ -49,7 +65,17 @@
 
   // ---------- heatmap ----------
   const level = (m) => (m < 30 ? 32 : m < 90 ? 55 : m < 180 ? 80 : 100);
-  let days = {};
+  // Focus and coding share the squares. The timer often runs while coding, so a day counts the longer of the two.
+  let days = {}, coded = null;
+  const both = (k) => Math.max(days[k] || 0, coded?.[k] || 0);
+  const did = (k) => [days[k] && mins(days[k]) + " focused", coded?.[k] && mins(coded[k]) + " coded"].filter(Boolean).join(", ");
+  const nothing = () => (coded ? "No focus or coding" : "No focus time");
+  function paint(b) {
+    const k = b.dataset.day, m = both(k);
+    b.setAttribute("aria-label", `${longDay(k)}, ${did(k) || nothing().toLowerCase()}`);
+    b.classList.toggle("empty", !m);
+    if (m) b.style.setProperty("--lv", level(m) + "%"); else b.style.removeProperty("--lv");
+  }
   function drawHeat(today) {
     const end = fromKey(today), WEEKS = 53, start = addDays(end, -(((end.getUTCDay() + 6) % 7) + (WEEKS - 1) * 7));
     const heat = $("#heat"); heat.textContent = "";
@@ -63,11 +89,10 @@
       for (let r = 0; r < 7; r++) {
         const k = key(addDays(first, r));
         if (k > today) break;
-        const b = el("button"), m = days[k] || 0;
+        const b = el("button");
         b.type = "button"; b.dataset.day = k; b.tabIndex = k === today ? 0 : -1;
         b.style.gridArea = `${r + 2} / ${w + 1}`;
-        b.setAttribute("aria-label", `${longDay(k)}, ${m ? mins(m) + " focused" : "no focus time"}`);
-        if (m) b.style.setProperty("--lv", level(m) + "%"); else b.className = "empty";
+        paint(b);
         heat.append(b);
       }
     }
@@ -94,13 +119,14 @@
   function showDay(b) {
     if (b === current) return;
     clearTimeout(timer);
-    const k = b.dataset.day, focus = days[k] ? mins(days[k]) + " focused" : "", date = () => el("p", longDay(k), "soft");
-    open(b, el("p", focus || "No focus time"), date());
+    const k = b.dataset.day, date = () => el("p", longDay(k), "soft");
+    open(b, el("p", did(k) || nothing()), date());
+    if (coded && !coded[k]) return;
     // wait a moment, so sweeping across the year doesn't ask Hackatime about every day on the way
     timer = setTimeout(() => codingOn(k).then((c) => {
       if (current !== b || c.total < 60) return;
       const names = c.projects.slice(0, 4).map((p) => `${p.name} ${secs(p.total_seconds)}`).join(", ");
-      tip.replaceChildren(el("p", (focus && focus + ", ") + secs(c.total) + " coded"), ...(names ? [el("p", names)] : []), date());
+      tip.replaceChildren(el("p", coded ? did(k) : (days[k] ? mins(days[k]) + " focused, " : "") + secs(c.total) + " coded"), ...(names ? [el("p", names)] : []), date());
       place(b);
     }, () => {}), dayCache.has(k) ? 0 : 110);
   }
@@ -154,22 +180,31 @@
   if (matchMedia("(hover: none)").matches) $("#hint").textContent = "Tap a day to see what I did";
   applyTheme(null);
   async function start() {
+    let today = "";
     const focus = loadFocus().catch(() => { missing.push("my focus time"); note(); return null; }).then((data) => {
       applyTheme(data?.theme);
       tz = Number.isFinite(data?.tzOffset) ? data.tzOffset : -new Date().getTimezoneOffset();
       for (const [k, m] of Object.entries(data?.days || {})) if (/^\d{4}-\d\d-\d\d$/.test(k) && m > 0) days[k] = Math.round(m);
-      let today = key(new Date(Date.now() + tz * 60000));
+      today = key(new Date(Date.now() + tz * 60000));
       if (/^\d{4}-\d\d-\d\d$/.test(data?.today) && data.today > today) today = data.today;
       drawHeat(today);
-      $("#year").textContent = data ? mins(Object.entries(days).reduce((a, [k, m]) => a + (k.startsWith(today.slice(0, 4)) && k <= today ? m : 0), 0)) : "–";
+      return data;
+    });
+    const squares = focus.then(async (data) => {
+      coded = await loadCodingDays().catch(() => null);
+      heat.querySelectorAll("button").forEach(paint);
+      if (current?.dataset.day) { const b = current; close(); showDay(b); }
+      const all = [...new Set([...Object.keys(days), ...Object.keys(coded || {})])].filter((k) => k.startsWith(today.slice(0, 4)) && k <= today);
+      $("#year").textContent = data || coded ? mins(all.reduce((a, k) => a + both(k), 0)) : "–";
+      $("#what").textContent = !coded ? "focused this year" : data ? "focused or coding this year" : "coded this year";
+      if (!coded) throw new Error("no coding days");
     });
     const coding = Promise.all([loadCoding(), loadCoding(stamp(Date.now() - 7 * 864e5))]).then(([all, week]) => {
-      $("#total").textContent = hours(all.total_seconds);
       drawLangs(all); drawWeek(tidy(week));
       let w = innerWidth; addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; drawLangs(all); } });
       document.fonts?.ready.then(() => drawLangs(all));
-    }).catch(() => { missing.push("my coding hours"); note(); $("#total").textContent = "–"; });
-    await Promise.all([focus, coding]);
+    });
+    await Promise.all([squares, coding]).catch(() => { missing.push("my coding hours"); note(); });
   }
   start();
 })();
