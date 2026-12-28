@@ -235,7 +235,7 @@
   let open = null, editing = false; // open: the period on show
   function openRecaps(p, pic) {
     open = p || null; if (p) st.kind = p.kind; editing = !!pic;
-    render(); window.sheet.open(el);
+    render(); window.sheet.open(el); showWeek();
   }
   const unlocks = (p) => (p.kind === "week" ? "on Monday" : `on ${mon3(p.to)} 1`);
   function render() {
@@ -253,16 +253,52 @@
       const n = Math.min(26, v.length), b = Array.from({ length: n }, (_, i) => { const s = v.slice(Math.floor((i * v.length) / n), Math.floor(((i + 1) * v.length) / n)); return sum(s, (x) => x) / s.length; }), mx = Math.max(1, ...b);
       return `<span class="rc-mini${n > 12 ? " many" : ""}" aria-hidden="true">${b.map((x) => `<i style="height:${Math.round(2 + (18 * x) / mx)}px"></i>`).join("")}</span>`;
     };
+    const weeks = kind === "week";
+    el.classList.toggle("weeks", weeks);
     body.innerHTML = `<section class="rc-show">${ringBox(f, f.p.now ? `${f.p.title}<br>so far` : f.p.title)}
         <div class="rc-side">${vs ? `<p>${vs}</p>` : ""}${f.tot ? subjectList(f) + habitList(f) + factRow(f) : `<p>Nothing yet. It fills in as you focus.</p>`}
         ${f.tot ? `<div class="rc-btns">${f.p.now ? "" : `<button type="button" data-do="play">Play story</button>`}<button type="button" data-do="pic"${f.p.now ? "" : ' class="quiet"'}>Save picture</button></div>${f.p.now ? `<p class="rc-when">Your story is ready ${unlocks(f.p)}.</p>` : ""}` : ""}</div></section>
-      <ul class="rc-list">${list.map(({ p, tot }) => `<li><button type="button" data-p="${p.id}" aria-pressed="${p.id === open.id}"><span>${p.now ? (kind === "half" ? "These 6 months" : `This ${THE[kind]}`) : p.short}</span>${mini(p)}<span class="rc-n">${hrs(tot)}</span></button></li>`).join("")}</ul>`;
-    $(".rc-list", body).scrollTop = keep;
+      ${weeks ? weekPicker(list) : `<ul class="rc-list">${list.map(({ p, tot }) => `<li><button type="button" data-p="${p.id}" aria-pressed="${p.id === open.id}"><span>${p.now ? (kind === "half" ? "These 6 months" : `This ${THE[kind]}`) : p.short}</span>${mini(p)}<span class="rc-n">${hrs(tot)}</span></button></li>`).join("")}</ul>`}`;
+    if (!weeks) return void ($(".rc-list", body).scrollTop = keep);
+    showWeek();
   }
+  // once there are more weeks than fit, the open one is brought into view
+  function showWeek() {
+    const bars = $(".rc-weeks", body), on = bars && $("[aria-pressed=true]", bars);
+    if (on) bars.scrollLeft = on.offsetLeft - (bars.clientWidth - on.offsetWidth) / 2;
+  }
+  // Weeks pile up fast, so they get arrows and a small bar each, oldest first. Empty ones are a stub that can't be opened.
+  const weekName = (p) => (p.now ? "This week" : p.short);
+  function weekPicker(list) {
+    const has = new Map(list.map((x) => [x.p.id, x])), all = [], i = list.findIndex((x) => x.p.id === open.id), top = Math.max(1, ...list.map((x) => x.tot));
+    for (let n = list.at(-1).p.back; n >= 0; n--) { const p = period("week", n); all.push(has.get(p.id) || { p, tot: 0 }); }
+    const go = (n, icon, label) => `<button type="button" data-go="${n}" title="${label}" aria-label="${label}"${list[i + n] ? "" : " disabled"}>${window.icon(icon)}</button>`;
+    const monthOf = (x) => (x ? addDays(x.p.from, 3).getMonth() : -1); // the month most of that week is in
+    const bars = all.map(({ p, tot }, n) => {
+      const m = monthOf(all[n]), name = m !== monthOf(all[n - 1]) && (m === monthOf(all[n + 1]) || all.length === 1) ? MON[m].slice(0, 3) : "", said = `${weekName(p)}, ${hrs(tot)}`; // one week is too narrow for a name
+      return `<button type="button" data-p="${p.id}" data-say="${said}" aria-label="${said}" aria-pressed="${p.id === open.id}" tabindex="${p.id === open.id ? 0 : -1}"${has.has(p.id) ? "" : " disabled"}><i style="height:${tot ? Math.max(7, (tot / top) * 100).toFixed(1) : 5}%"></i><em>${name}</em></button>`;
+    }).join("");
+    return `<div class="rc-pick"><div class="rc-go">${go(1, "left", "Week before")}<span>${weekName(open)}</span>${go(-1, "chevron", "Week after")}</div><div class="rc-weeks" role="group" aria-label="Weeks" style="width:${all.length * 26}px">${bars}</div></div>`;
+  }
+  function stepWeek(n) {
+    const list = periods("week"), x = list[list.findIndex((q) => q.p.id === open?.id) + n]; if (!x) return false;
+    open = x.p; render(); return true;
+  }
+  // pointing at a bar says which week it is
+  for (const ev of ["mouseover", "mouseout"]) el.addEventListener(ev, (e) => {
+    const said = $(".rc-go span", body); if (!said || !e.target.closest(".rc-weeks")) return;
+    said.textContent = (ev === "mouseover" && e.target.closest("[data-say]")?.dataset.say) || weekName(open);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (el.hidden || !story.hidden || editing || st.kind !== "week" || e.ctrlKey || e.metaKey || e.altKey || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    e.preventDefault(); const bar = !!e.target.closest?.(".rc-weeks");
+    if (stepWeek(e.key === "ArrowLeft" ? 1 : -1) && bar) $(".rc-weeks [aria-pressed=true]", body).focus({ preventScroll: true });
+  });
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b === back) { if (editing) { editing = false; return render(); } return window.dispatchEvent(new Event("toggle-stats")); }
     if (b.dataset.k) { st.kind = b.dataset.k; open = null; save(); return render(); }
+    if (b.dataset.go) { stepWeek(+b.dataset.go); return ($(`[data-go="${b.dataset.go}"]:not(:disabled)`, body) || $(".rc-weeks [aria-pressed=true]", body)).focus({ preventScroll: true }); }
     if (b.dataset.p) { open = periods(st.kind).find((x) => x.p.id === b.dataset.p)?.p; render(); return $(`[data-p="${b.dataset.p}"]`, body)?.focus({ preventScroll: true }); }
     if (b.dataset.do === "play") return play(open, "stats");
     if (b.dataset.do === "pic") { editing = true; return render(); }

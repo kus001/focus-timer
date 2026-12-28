@@ -2908,6 +2908,27 @@ body.light #recaps { --t: #23211e; --b: #fbfaf7; }
 .rc-list button:hover { background: color-mix(in srgb, var(--t) 4%, transparent); }
 .rc-list button[aria-pressed=true] { background: color-mix(in srgb, var(--t) 8%, transparent); }
 .rc-list :focus-visible { outline-offset: -2px; }
+/* weeks: arrows and a small bar each, under the ring */
+#recaps.weeks:not(.editing) .sheet-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 14px; }
+@media (min-width: 861px) { #recaps.weeks .rc-show .rc-ring { width: min(390px, 50%, calc(100vh - 270px)); } }
+@media (min-width: 861px) and (max-height: 700px) { #recaps.weeks .rc-side { gap: 13px; } #recaps.weeks .rc-weeks button { height: 68px; } }
+.rc-pick { min-width: 0; }
+.rc-go { display: flex; align-items: center; justify-content: center; gap: 6px; font: 550 14px/1.4 Geist, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.rc-go span { width: 200px; text-align: center; }
+.rc-go button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--m); cursor: pointer; }
+.rc-go button:hover:not(:disabled) { background: color-mix(in srgb, var(--t) 8%, transparent); color: var(--t); }
+.rc-go button:disabled { opacity: .25; cursor: default; }
+.rc-go svg { width: 16px; height: 16px; }
+.rc-weeks { position: relative; display: flex; max-width: 100%; margin: 8px auto 0; overflow-x: auto; scrollbar-width: none; }
+.rc-weeks::-webkit-scrollbar { display: none; }
+.rc-weeks button { flex: 1 0 14px; height: 80px; padding: 0 0 20px; box-sizing: border-box; border: 0; background: none; color: var(--m); cursor: pointer; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+.rc-weeks button:disabled { cursor: default; }
+.rc-weeks i { width: 42%; border-radius: 4px; background: var(--a); opacity: .32; transition: opacity .15s; }
+.rc-weeks button:hover i { opacity: .6; }
+.rc-weeks button:disabled i { opacity: .14; }
+.rc-weeks [aria-pressed=true] i { opacity: 1; }
+.rc-weeks em { position: absolute; bottom: 0; left: 29%; font: 12px/16px Geist, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+.rc-weeks :focus-visible { outline-offset: -2px; border-radius: 6px; }
 .rc-mini { display: flex; align-items: flex-end; gap: 3px; height: 20px; }
 .rc-mini i { width: 6px; border-radius: 2px; background: var(--a); opacity: .75; }
 .rc-mini.many { gap: 1px; }
@@ -2930,6 +2951,7 @@ body.light #recaps { --t: #23211e; --b: #fbfaf7; }
   #recaps .sheet-body { display: block; }
   #recaps .sheet-head::before { display: block; }
   .rc-list { margin-top: 24px; overflow: visible; }
+  .rc-pick { margin-top: 24px; }
   .rc-pic canvas { max-height: 56vh; }
   .rc-opts { margin-top: 20px; }
 }
