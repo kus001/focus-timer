@@ -2672,7 +2672,7 @@ body.light .chip.time { background-color: rgba(0,0,0,.06); }
 .pw-habits .pw-tick { display: grid; place-items: center; color: color-mix(in srgb, var(--text) 60%, transparent); }
 .pw-habits .on .pw-tick { color: var(--accent); background: var(--accent); }
 .pw-tick .ic { width: 11px; height: 11px; color: var(--on-accent); stroke-width: 3.2; }
-.pw-habits li:hover .pw-del, .pw-habits li:focus-within .pw-del { display: grid; }
+.pw-habits li:hover .pw-del, .pw-habits li:has(:focus-visible) .pw-del { display: grid; }
 .pw-ring:disabled { cursor: inherit; color: inherit; }
 .pw-chain { flex-shrink: 0; display: grid; grid-template-columns: repeat(7, 17px); align-items: center; justify-items: center; }
 /* painted inside a bigger box, so they stay round when the page is zoomed to a part of a pixel */
@@ -2955,6 +2955,12 @@ body.light #recaps { --t: #23211e; --b: #fbfaf7; }
 .pw-play .ic { width: 14px; height: 14px; fill: currentColor; stroke-width: 2.6; }
 .pw-habits li:hover .pw-play, .pw-habits li.timing .pw-play, .pw-play:focus-visible { opacity: 1; }
 .pw-habits li:hover .pw-play ~ .pw-pill, .pw-habits li.timing .pw-pill, .pw-play:focus-visible ~ .pw-pill { visibility: hidden; }
+/* over the dots or the circle you're ticking it off, so start, time and remove stay away */
+.pw-habits li:has(:is(.pw-chain, .pw-tick):hover) .pw-del { display: none; }
+.pw-habits li:not(.timing):has(:is(.pw-chain, .pw-tick):hover) .pw-play { opacity: 0; }
+.pw-habits li:not(.timing):has(:is(.pw-chain, .pw-tick):hover) .pw-play ~ .pw-pill { visibility: visible; }
+[data-size="m"] .pw-habits li .pw-chain { position: relative; }
+[data-size="m"] .pw-habits li .pw-chain::after { content: ""; position: absolute; z-index: -1; inset: -7px -5px -7px -6px; }
 @media (hover: none) { .pw-play { opacity: .8; } .pw-play ~ .pw-pill { visibility: hidden; } }
 .pw-todo > span.timed { display: flex; align-items: baseline; gap: 7px; }
 .timed > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
