@@ -2675,15 +2675,24 @@ body.light .chip.time { background-color: rgba(0,0,0,.06); }
 .pw-habits li:hover .pw-del, .pw-habits li:focus-within .pw-del { display: grid; }
 .pw-ring:disabled { cursor: inherit; color: inherit; }
 .pw-chain { flex-shrink: 0; display: grid; grid-template-columns: repeat(7, 17px); align-items: center; justify-items: center; }
-.pw-chain i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text) 16%, transparent); }
-.pw-chain i.on { background: color-mix(in srgb, var(--accent) 62%, transparent); }
-.pw-chain i.on + i.on::before { content: ""; position: absolute; right: 100%; top: 3px; width: 9px; height: 2px; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+/* painted inside a bigger box, so they stay round when the page is zoomed to a part of a pixel */
+.pw-chain i { --d: 4px; --k: color-mix(in srgb, var(--text) 16%, transparent); position: relative; width: 12px; height: 12px; background: radial-gradient(circle, var(--k) calc(var(--d) - .4px), transparent calc(var(--d) + .4px)); }
+.pw-chain i.on { --k: color-mix(in srgb, var(--accent) 62%, transparent); }
+.pw-chain i.on + i.on::before { content: ""; position: absolute; right: calc(50% + var(--d)); top: 5px; width: 9px; height: 2px; background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .pw-letters { flex: 0 0 auto !important; opacity: 1 !important; }
 .pw-letters em { font-style: normal; font-size: 11px; line-height: 14px; opacity: .5; }
 .pw-letters .now { opacity: 1; font-weight: 600; }
 [data-size="l"] .pw-chain { grid-template-columns: repeat(7, 19px); }
-[data-size="l"] .pw-chain i { width: 9px; height: 9px; }
-[data-size="l"] .pw-chain i.on + i.on::before { width: 10px; top: 3.5px; }
+[data-size="l"] .pw-chain i { --d: 4.5px; }
+[data-size="l"] .pw-chain i.on + i.on::before { width: 10px; }
+/* today is a tiny ring among the dots; ticked, it is a dot too and the line reaches it */
+.pw-chain .pw-tick { box-sizing: border-box; width: 9px; height: 9px; border: 1.25px solid color-mix(in srgb, var(--text) 38%, transparent); transition: background .18s, border-color .18s; }
+[data-size="l"] .pw-chain .pw-tick { width: 10px; height: 10px; }
+.pw-chain .pw-tick::after { inset: -7px -10px; }
+.pw-chain .pw-tick .ic { display: none; }
+.pw-habits li:hover .pw-chain .pw-tick { border-color: color-mix(in srgb, var(--text) 62%, transparent); }
+.pw-habits .on .pw-chain .pw-tick, .pw-habits .on:hover .pw-chain .pw-tick { background: var(--accent); border-color: var(--accent); }
+.pw-habits .on .pw-chain i.on + .pw-tick::before { content: ""; position: absolute; right: calc(100% + 1px); top: 50%; width: 9px; height: 2px; margin-top: -1px; background: color-mix(in srgb, var(--accent) 45%, transparent); }
 [data-size="l"] > .pw-face > .pw-letters { align-self: flex-end; margin-top: 10px; }
 /* goals, subjects */
 .pw-goals.three { grid-template-rows: repeat(3, 1fr); }
@@ -3056,7 +3065,9 @@ body.split.dock-open :is(.center, .pw-stack) { filter: blur(9px); opacity: .5; }
 
 /* A large habit's line under the name keeps its whole width when the small buttons show up beside the name */
 [data-size="l"] .pw-habits .pw-todo small { overflow: visible; }
-[data-size="l"] .pw-habits :is(.pw-del, .pw-clock) { align-self: flex-start; }
+/* above the first dots, so the name keeps its width and no row moves */
+[data-size="l"] .pw-habits :is(.pw-del, .pw-clock) { position: absolute; top: -4px; right: 82px; margin: 0; }
+[data-size="l"] .pw-habits .pw-clock { right: 104px; }
 
 /* The line right under these two titles (the date, how much you focused) was lost in the header's fade */
 :is(#plan, #dayview, #recaps) .sheet-head::before { bottom: 0; background: linear-gradient(to bottom, var(--sheet-bg) calc(100% - 10px), transparent) !important; -webkit-mask-image: none; mask-image: none; }
