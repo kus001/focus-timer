@@ -37,6 +37,8 @@
   }
   let st = load();
   if (st.count) { st.data.countdown = st.count; delete st.count; }
+  // the small habits widget has no room for the week and its lines: devices on it move to medium, once
+  if (!st.week) { st.week = 1; if (st.data.habits?.size === "s") delete st.data.habits.size; }
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
   const kindOf = (id) => id.split("-")[0];
   const dataOf = (id) => (st.data[id] = st.data[id] || {});
@@ -281,7 +283,7 @@
       },
     },
     habits: {
-      name: "Daily habits", sizes: "sml",
+      name: "Daily habits", sizes: "sml", first: "m",
       face(box, { id, data, size, preview }) {
         const sample = preview && !data.items?.length;
         const items = sample ? [{ id: "a", text: "Gym" }, { id: "b", text: "Read 10 pages" }, { id: "c", text: "Sleep by 11" }] : data.items || [];
@@ -426,7 +428,7 @@
     },
   };
   const BASIC = ["focus", "todos", "countdown"], ALL = Object.keys(KINDS);
-  const sizeOf = (id) => { const { sizes } = KINDS[kindOf(id)], s = st.data[id]?.size; return s && sizes.includes(s) ? s : sizes[0]; };
+  const sizeOf = (id) => { const { sizes, first } = KINDS[kindOf(id)], s = st.data[id]?.size; return s && sizes.includes(s) ? s : first || sizes[0]; };
   for (const id of Object.keys(st.on)) if (!KINDS[kindOf(id)]) delete st.on[id];
   { // drop any over the limit, keeping the ones that were added first. What was typed in the others is kept.
     const over = Object.keys(st.on).filter((id) => id !== "quote").slice(MAX);

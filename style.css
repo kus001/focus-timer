@@ -2938,7 +2938,9 @@ body.light #recaps { --t: #23211e; --b: #fbfaf7; }
 @media (max-width: 600px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) { #recap-line { display: none; } }
 
 /* timing a habit: play sits where the color bar is, only while the mouse is on that line or it is being timed */
-.pw-habits li { position: relative; }
+.pw-habits li { position: relative; isolation: isolate; }
+.pw-habits li::before { content: ""; position: absolute; z-index: -1; inset: -3px -5px -3px -8px; border-radius: 9px; background: color-mix(in srgb, var(--text) 6%, transparent); opacity: 0; transition: opacity .15s; }
+.pw-habits li:hover::before { opacity: 1; }
 .pw-play { position: absolute; left: -6px; top: 50%; translate: 0 -50%; width: 15px; height: 18px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: var(--accent); opacity: 0; cursor: pointer; }
 .pw-play::after { content: ""; position: absolute; inset: -4px -1px -4px -10px; }
 .pw-play .ic { width: 14px; height: 14px; fill: currentColor; stroke-width: 2.6; }
