@@ -371,13 +371,12 @@
   function examsChanged() { save(); renderGoals(); renderBadge(); window.dispatchEvent(new Event("exams-changed")); }
   function studyFor(id) { const x = st.exams.find((y) => y.id === id); if (x) window.dispatchEvent(new CustomEvent("link-todo", { detail: { id: "", text: x.name } })); }
   window.exams = { list: todaysExams, get: (id) => examPlans().find((x) => x.id === id), save: saveExam, remove: removeExam, study: studyFor, guess: guessSubject };
+  const stRing = (pct) => `<svg class="st-pct" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/>${pct > 0 ? `<circle class="v" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="${Math.min(100, pct).toFixed(1)} 200"/>` : ""}</svg>`;
   function examRows() {
-    return todaysExams().map((x) => `<li class="wg ex" data-id="${esc(x.id)}" style="--c:${x.color}">
-        <div class="wg-top"><span class="wg-name" title="Counts time on ${esc(x.subject)}"><i class="sdot"></i>${esc(x.name)}</span><span class="wg-chip">${inDays(x.days)}</span>
-          <span class="wg-val"><b>${fmtMins(x.done)}</b> of ${fmtMins(x.target)}</span>
-          <button class="wg-del ex-edit" type="button" title="Change" aria-label="Change ${esc(x.name)}">${icon("edit")}</button></div>
-        <div class="wg-bar"><i style="width:${x.pct}%"></i></div>
-        <div class="wg-sub ex-sub"><span>${x.line}</span>${x.today >= 1 ? `<button type="button" class="ex-study">Study this</button>` : ""}</div></li>`).join("");
+    const low = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+    return todaysExams().map((x) => `<li class="wg ex st-row" data-id="${esc(x.id)}" style="--c:${x.color}" title="${fmtMins(x.done)} of ${fmtMins(x.target)} on ${esc(x.subject || x.name)}"><i></i>
+        <div><span class="wg-name">${esc(x.name)}</span><small>${low(inDays(x.days))}, ${low(x.line)}</small></div>
+        ${x.today >= 1 ? `<button type="button" class="ex-study" title="Study this" aria-label="Study ${esc(x.name)}">${icon("play")}</button>` : ""}<button class="wg-del ex-edit" type="button" title="Change" aria-label="Change ${esc(x.name)}">${icon("edit")}</button>${stRing(x.pct)}</li>`).join("");
   }
   const exSubject = () => exForm.subject || (exForm.name.trim() ? guessSubject(exForm.name) : "");
   const exHint = () => { const n = store.isDay(exForm.date) ? daysUntil(exForm.date) : 0; return n > 0 && exForm.hours > 0 ? `About ${fmtMins(perDay(exForm.hours * 60, n))} a day` : ""; };
@@ -399,11 +398,11 @@
     if (!exForm.name.trim() || !store.isDay(exForm.date) || !(exForm.hours > 0)) return;
     const x = { ...exForm }; exForm = null; saveExam(x);
   }
-  function renderGoals() { const el = document.getElementById("week-goals"); if (el) el.outerHTML = goalsHtml(); }
+  function renderGoals() { const el = document.getElementById("week-goals"); if (!el) return; const h = holdStats(); el.outerHTML = goalsHtml(); h("minHeight"); }
+  // Stats keeps its size while a list in it changes, so the page doesn't jump
+  function holdStats() { const a = $(".st-parts", statsEl), h = a?.offsetHeight; return (how) => { if (h && innerWidth > 900) $(".st-parts", statsEl).style[how] = h + "px"; }; }
   function goalsHtml() {
-    const now = new Date(), mon = weekStartOf(now), sun = addDays(mon, 6);
-    const range = `${fmtDate(mon, { month: "short", day: "numeric" })} to ${fmtDate(sun, { month: "short", day: "numeric" })}`;
-    const dl = 7 - ((now.getDay() + 6) % 7);
+    const now = new Date();
     const subs = knownSubjects();
     const used = new Set(st.weekGoals.map((g) => (g.subject || "").toLowerCase()));
     const free = subs.filter((s) => !used.has(s.toLowerCase()));
@@ -413,98 +412,38 @@
       ? `<button type="button" class="wg-chip-pick new${wgPick === v ? " on" : ""}" data-v="__new" aria-pressed="${wgPick === v}">${icon("plus")}New subject</button>`
       : `<button type="button" class="wg-chip-pick${wgPick === v ? " on" : ""}" data-v="${esc(v)}" aria-pressed="${wgPick === v}" style="--c:${v ? window.subjects.color(v) : "var(--accent)"}"><i class="sdot"></i>${v ? esc(v) : "All focus"}</button>`;
     const rows = st.weekGoals.map((g) => {
-      const p = goalProgress(g, now);
-      const chip = p.status === "done" ? `<span class="wg-chip done">${icon("check")}Done</span>`
-        : p.status === "ahead" ? `<span class="wg-chip ahead">Ahead ${fmtMins(p.mins - p.expected)}</span>`
-        : p.status === "track" ? `<span class="wg-chip track">On track</span>`
-        : `<span class="wg-chip behind">${fmtMins(p.expected - p.mins)} behind</span>`;
-      const sub = p.status === "done" ? (p.mins > p.target ? `${fmtMins(p.mins - p.target)} over your goal` : "Goal reached")
-        : `${fmtMins(p.left)} to go · about ${fmtMins(Math.ceil(p.perDay / 5) * 5)} a day for ${p.daysLeft} day${p.daysLeft === 1 ? "" : "s"}`;
-      return `<li class="wg ${p.status}" data-id="${esc(g.id)}" style="--c:${goalColor(g)}">
-        <div class="wg-top"><span class="wg-name"><i class="sdot"></i>${esc(goalName(g))}</span>${chip}
-          <span class="wg-val"><b>${fmtMins(p.mins)}</b> of <input class="wg-hours" type="number" min="0.5" max="100" step="0.5" value="${g.hours}" aria-label="Weekly hours for ${esc(goalName(g))}" /><span class="wg-h-unit">h</span></span>
-          <button class="wg-del" type="button" title="Remove goal" aria-label="Remove goal">${icon("close")}</button></div>
-        <div class="wg-bar"><i style="width:${p.pct}%"></i>${p.status !== "done" ? `<b class="wg-pace" style="left:${p.pace}%" title="Where you'd be at an even pace"></b>` : ""}</div>
-        <div class="wg-sub">${sub}</div></li>`;
+      const p = goalProgress(g, now), tip = p.status === "done" ? "Goal reached" : `${fmtMins(p.left)} to go, about ${fmtMins(Math.ceil(p.perDay / 5) * 5)} a day until Sunday`;
+      return `<li class="wg st-row" data-id="${esc(g.id)}" style="--c:${goalColor(g)}" title="${tip}"><i></i>
+        <div><span class="wg-name">${esc(goalName(g))}</span><small class="wg-val">${fmtMins(p.mins)} of <input class="wg-hours" type="number" min="0.5" max="100" step="0.5" value="${g.hours}" title="Change" aria-label="Weekly hours for ${esc(goalName(g))}" /><span>h this week</span></small></div>
+        <button class="wg-del" type="button" title="Remove" aria-label="Remove the goal for ${esc(goalName(g))}">${icon("close")}</button>${stRing(p.pct)}</li>`;
     }).join("");
-    const exams = examRows(), open = wgOpen || !!exForm; // a form gets the card to itself
-    return `<section class="card sw goals" id="week-goals" data-w="goals">
-      <h3><span title="This week: ${range}, ${dl} day${dl === 1 ? "" : "s"} left">Goals and exams</span><span class="wg-opens"><button type="button" class="wg-open" aria-expanded="${wgOpen}">${icon("plus")}Add goal</button><button type="button" class="wg-open ex-open" aria-expanded="${!!exForm}">${icon("plus")}Add exam</button></span></h3>
-      <div class="sw-body">
-      ${open || exams || st.weekGoals.length ? "" : `<p class="wg-none">Set weekly hours for a subject, or add an exam and see how much to study each day.</p>`}
-      ${st.weekGoals.length && !open ? `<ul class="wg-list">${rows}</ul>` : ""}
-      ${exams && !open ? `<h4 class="wg-h4">Exams</h4><ul class="wg-list">${exams}</ul>` : ""}
+    const exams = examRows(), open = wgOpen || !!exForm; // a form gets the place to itself
+    return `<section class="goals" id="week-goals">
+      <h3>Goals and exams<button type="button" class="wg-open" aria-expanded="${open}">${open ? "Close" : "Add"}</button></h3>
+      ${open ? `<div class="wg-kinds" role="group" aria-label="What to add"><button type="button" class="wg-kind" aria-pressed="${!exForm}">Weekly goal</button><button type="button" class="ex-open" aria-pressed="${!!exForm}">Exam</button></div>` : ""}
+      ${open ? "" : rows || exams ? `<ul class="st-list">${rows}${exams}</ul>` : `<p class="st-none">Set weekly hours for a subject, or add an exam to see how much to study each day.</p>`}
       ${exForm ? examForm() : ""}
       <form class="wg-add" autocomplete="off"${wgOpen ? "" : " hidden"}>
         <div class="wg-chips" role="group" aria-label="Goal for">${choices.map(chip).join("")}</div>
         <div class="wg-add-row">
-          <input class="wg-new" type="text" placeholder="Subject name, like math" maxlength="24"${wgPick === "__new" ? "" : " hidden"} aria-label="New subject" />
+          <input class="wg-new" type="text" placeholder="Subject, like math" maxlength="24"${wgPick === "__new" ? "" : " hidden"} aria-label="New subject" />
           <span class="wg-stepper"><button type="button" class="wg-step" data-d="-0.5" aria-label="Less">−</button><input class="wg-h" type="number" min="0.5" max="100" step="0.5" value="${wgHours}" aria-label="Hours per week" /><button type="button" class="wg-step" data-d="0.5" aria-label="More">+</button></span>
           <span class="wg-unit">hours a week</span>
-          <button class="btn btn-ic wg-submit" type="submit">${icon("plus")}Add goal</button>
+          <button class="btn primary wg-submit" type="submit">Add goal</button>
         </div>
       </form>
-      </div>
     </section>`;
   }
 
-  // ---------- Stats page ----------
-  const statsEl = overlay("stats", "Stats", `<button class="recap-btn dv-add-btn" id="add-session" type="button" title="Add a session you did without the timer">${icon("plus")}<span>Add session</span></button><button class="recap-btn" id="recap-btn" type="button">Recaps</button><div class="seg" id="stats-mode"><button data-m="simple">Simple</button><button data-m="detailed">Detailed</button></div><div class="seg" id="stats-range"><button data-r="7">7 days</button><button data-r="30">30 days</button></div>`);
+  // ---------- Stats page: one calm page for this week or this month ----------
+  const statsEl = overlay("stats", "Stats", `<button class="recap-btn" id="add-session" type="button" title="Add a session you did without the timer">Add session</button><button class="recap-btn" id="recap-btn" type="button">Recaps</button><div class="seg" id="stats-range" role="group" aria-label="Show"><button type="button" data-r="7">Week</button><button type="button" data-r="30">Month</button></div>`);
   statsEl.classList.add("stats");
+  let stSub = null, stAll = false; // the subject that's opened ("" is time without one), and whether the short list is unfolded
 
-  // ---------- Widgets: drag a title to rearrange; the order is remembered ----------
-  const SW_ALL = ["sum", "day", "goals", "hours", "streak", "subjects", "tasks", "habits", "notes"];
-  const swOrder = () => { const o = (Array.isArray(st.statsOrder) ? st.statsOrder : []).filter((k) => SW_ALL.includes(k)); return [...new Set([...o, ...SW_ALL])]; };
-  const statsMode = () => (st.statsMode === "detailed" ? "detailed" : "simple");
-  const SW_SIMPLE = ["sum", "goals", "day"];
-  // Nine places fill three rows. With both habits and notes there is one card more, so the last row holds four narrower ones.
-  function spread(grid) {
-    const pairs = [...grid.children].filter((c) => !c.matches(".sw-day")); pairs.forEach((c, i) => c.classList.toggle("lone", pairs.length % 2 === 1 && i === pairs.length - 1)); // two columns, one left over: it takes the row
-    const full = grid.children.length === SW_ALL.length; grid.classList.toggle("four", full);
-    if (!full) return;
-    const day = $(".sw-day", grid), rest = [...grid.children].filter((c) => c !== day), low = [...grid.children].indexOf(day) > 4; // low: the chart itself is in the last row
-    day.classList.toggle("narrow", low); rest.forEach((c, i) => c.classList.toggle("narrow", i >= (low ? 6 : 4)));
-  }
-  let dragW = null, flipUntil = 0;
-  const flip = (grid, change) => {
-    const kids = [...grid.children], before = new Map(kids.map((k) => [k, k.getBoundingClientRect()]));
-    change();
-    for (const k of kids) {
-      const a = before.get(k), b = k.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
-      if (dx || dy) k.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
-    }
-    flipUntil = performance.now() + 240;
-  };
-  statsEl.addEventListener("pointerdown", (e) => {
-    const h = e.target.closest(".sw > h3");
-    if (h && statsMode() === "detailed" && !e.target.closest("button, input, .seg")) h.parentElement.draggable = true;
-  });
-  statsEl.addEventListener("pointerup", () => $$(".sw[draggable=true]", statsEl).forEach((c) => { if (c !== dragW) c.draggable = false; }));
-  statsEl.addEventListener("dragstart", (e) => {
-    const c = e.target.closest && e.target.closest(".sw"); if (!c || !c.draggable) return;
-    dragW = c; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.dataset.w);
-    hideTip(); requestAnimationFrame(() => c.classList.add("dragging")); statsEl.classList.add("sw-moving");
-  });
-  statsEl.addEventListener("dragover", (e) => {
-    if (!dragW) return; e.preventDefault(); e.dataTransfer.dropEffect = "move";
-    const over = e.target.closest(".sw"); if (!over || over === dragW || performance.now() < flipUntil) return;
-    const grid = dragW.parentElement, kids = [...grid.children], a = kids.indexOf(dragW), b = kids.indexOf(over);
-    flip(grid, () => { grid.insertBefore(dragW, a < b ? over.nextSibling : over); spread(grid); });
-  });
-  statsEl.addEventListener("drop", (e) => { if (dragW) e.preventDefault(); });
-  statsEl.addEventListener("dragend", () => {
-    if (!dragW) return;
-    dragW.classList.remove("dragging"); dragW.draggable = false; statsEl.classList.remove("sw-moving");
-    st.statsOrder = [...dragW.parentElement.children].map((c) => c.dataset.w); save(); dragW = null;
-  });
   statsEl.addEventListener("click", (e) => {
-    const dvb = e.target.closest(".dv-switch [data-dv]");
-    if (dvb) {
-      const v = dvb.dataset.dv, stage = $(".dv-stage", statsEl); if (!stage || stage.dataset.v === v) return;
-      st.dayView = v; save(); stage.dataset.v = v;
-      $$(".dv-switch [data-dv]", statsEl).forEach((b) => { b.classList.toggle("active", b === dvb); b.setAttribute("aria-pressed", b === dvb); });
-      return;
-    }
+    const sub = e.target.closest(".st-sub");
+    if (sub) { stSub = stSub === sub.dataset.k ? null : sub.dataset.k; renderStats(false); [...statsEl.querySelectorAll(".st-sub")].find((x) => x.dataset.k === sub.dataset.k)?.focus({ preventScroll: true }); return; }
+    if (e.target.closest(".st-more")) { stAll = !stAll; return renderStats(false); }
     const pick = e.target.closest(".wg-chip-pick");
     if (pick) {
       wgPick = pick.dataset.v;
@@ -517,11 +456,13 @@
       const inp = $(".wg-h", statsEl); wgHours = Math.min(100, Math.max(0.5, Math.round((+inp.value + +step.dataset.d) * 2) / 2)); inp.value = wgHours;
       return;
     }
-    if (e.target.closest(".ex-open")) { if (!exForm) return openExam(); exForm = null; return renderGoals(); }
-    if (e.target.closest(".wg-open")) { wgOpen = !wgOpen; exForm = null; renderGoals(); return; }
+    if (e.target.closest(".ex-open")) { if (!exForm) openExam(); return; }
+    if (e.target.closest(".wg-kind")) { wgOpen = true; exForm = null; renderGoals(); return; }
+    if (e.target.closest(".wg-open")) { wgOpen = !(wgOpen || exForm); exForm = null; renderGoals(); return; }
     const del = e.target.closest(".wg:not(.ex) .wg-del"); if (!del) return;
-    const id = del.closest(".wg").dataset.id;
-    st.weekGoals = st.weekGoals.filter((g) => g.id !== id); save(); renderGoals();
+    const g = st.weekGoals.find((x) => x.id === del.closest(".wg").dataset.id), at = st.weekGoals.indexOf(g); if (!g) return;
+    st.weekGoals.splice(at, 1); save(); renderGoals();
+    window.toast?.(`Removed the goal for ${goalName(g)}`, { label: "Undo", run: () => { st.weekGoals.splice(at, 0, g); save(); renderGoals(); } });
   });
   statsEl.addEventListener("change", (e) => {
     if (e.target.matches(".wg-hours")) {
@@ -559,188 +500,101 @@
     else if (e.target.closest(".ex-edit")) openExam({ id: x.id, name: x.name, subject: x.subject, date: x.date, hours: x.hours });
     else if (e.target.closest(".ex-study")) { studyFor(x.id); close(statsEl); window.toast?.("Set as your task"); }
   });
-  $("#stats-mode", statsEl).onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b || b.dataset.m === statsMode()) return; st.statsMode = b.dataset.m; save(); renderStats(); };
-  $("#stats-range", statsEl).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; st.range = +b.dataset.r; save(); renderStats(); };
+  $("#stats-range", statsEl).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b || +b.dataset.r === st.range) return; st.range = +b.dataset.r; stSub = null; stAll = false; save(); renderStats(); };
+  // pointing at a day puts that day's time in the big number
+  const stBig = (col) => { const b = $(".st-big", statsEl); if (!b) return; b.textContent = col ? col.dataset.m : b.dataset.m; $(".st-cap", statsEl).textContent = col ? col.dataset.name : $(".st-cap", statsEl).dataset.name; };
+  for (const ev of ["pointerover", "focusin"]) statsEl.addEventListener(ev, (e) => { if (e.pointerType !== "touch") stBig(e.target.closest(".st-col")); });
+  statsEl.addEventListener("pointerleave", () => stBig());
+  // pointing at a habit leaves only its ring
+  statsEl.addEventListener("pointerover", (e) => { const h = e.target.closest(".st-hab [data-h]"); $$(".st-hab g", statsEl).forEach((g) => g.classList.toggle("dim", !!h && g.dataset.h !== h.dataset.h)); });
 
-  const setDot = () => statsEl.style.setProperty("--dot", 1 / devicePixelRatio + "px"); // one screen pixel, for the streak squares
-  setDot(); addEventListener("resize", setDot);
-  function renderStats() {
-    const days = dayTotals();
-    const today = new Date();
-    const sum = (n, from = today) => { let t = 0; for (let i = 0; i < n; i++) t += days[ymd(addDays(from, -i))] || 0; return t; };
-    const weekStart = addDays(today, -((today.getDay() + 6) % 7)); // Monday
-    let week = 0; for (let d = new Date(weekStart); d <= today; d = addDays(d, 1)) week += days[ymd(d)] || 0;
-    const total = Object.values(days).reduce((a, b) => a + b, 0);
-    const { cur, best, today: doneToday } = streaks(days);
-    const range = st.range === 30 ? 30 : 7;
-    const since = addDays(today, -(range - 1)); since.setHours(0, 0, 0, 0);
-    const inRange = st.log.filter((s) => s.t >= since.getTime()), counted = withCoding(since.getTime());
-    $$("#stats-range button", statsEl).forEach((b) => b.classList.toggle("active", +b.dataset.r === range));
-    const mode = statsMode(); statsEl.classList.toggle("simple", mode === "simple");
-    $$("#stats-mode button", statsEl).forEach((b) => { b.classList.toggle("active", b.dataset.m === mode); b.setAttribute("aria-pressed", b.dataset.m === mode); });
+  function renderStats(enter = true) {
+    const days = dayTotals(), now = new Date(), today = ymd(now), month = st.range === 30;
+    const from = month ? new Date(now.getFullYear(), now.getMonth(), 1) : weekStartOf(now);
+    const list = Array.from({ length: month ? new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() : 7 }, (_, i) => addDays(from, i));
+    const past = list.filter((d) => ymd(d) <= today).length;
+    $$("#stats-range button", statsEl).forEach((b) => { const on = (b.dataset.r === "30") === month; b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); });
+    const color = (k) => (k ? window.subjects.color(k) : "var(--st-none)"), nameOf = (k) => k || "No subject";
 
-    // daily bars
-    const daily = [];
-    for (let i = range - 1; i >= 0; i--) { const d = addDays(today, -i); daily.push({ d, m: days[ymd(d)] || 0 }); }
-    const dMax = Math.max(30, ...daily.map((x) => x.m));
-    const avg = daily.reduce((a, x) => a + x.m, 0) / range;
-    const dayName = (d, long) => fmtDate(d, long ? { weekday: "short", month: "short", day: "numeric" } : range === 7 ? { weekday: "short" } : { day: "numeric" });
-    const dailyHtml = daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-day="${ymd(x.d)}" style="--i:${i}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
-        <i style="height:${x.m ? Math.max(3, (x.m / dMax) * 100) : 0}%"></i>
-        <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("");
-    // line view: smooth curve through each day's total (same columns as the bars, so labels and hovers line up)
-    const lx = (i) => ((i + 0.5) / range) * 100, ly = (m) => 100 - (m / dMax) * 92;
-    const pts = daily.map((x, i) => [lx(i), ly(x.m)]);
-    let curve = `M${pts[0][0]},${pts[0][1]}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2, c = (v) => Math.min(100, Math.max(0, v));
-      curve += ` C${p1[0] + (p2[0] - p0[0]) / 6},${c(p1[1] + (p2[1] - p0[1]) / 6)} ${p2[0] - (p3[0] - p1[0]) / 6},${c(p2[1] - (p3[1] - p1[1]) / 6)} ${p2[0]},${p2[1]}`;
-    }
-    const lineHtml = `<svg class="lv-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="lv-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
-        <path class="lv-area" d="${curve} L${pts[pts.length - 1][0]},100 L${pts[0][0]},100 Z" fill="url(#lv-fill)"/>
-        <path class="lv-line" d="${curve}" pathLength="1"/></svg>
-      <div class="lv-cols">${daily.map((x, i) => `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-day="${ymd(x.d)}" data-tip="<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}">
-        <i class="pt" style="bottom:${(x.m / dMax) * 92}%;--p:${((i + 0.5) / range).toFixed(3)}"></i>
-        <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`).join("")}</div>`;
-    // subjects view: each day's bar split by subject (untagged time in gray at the bottom)
-    const daySub = {};
-    for (const s of counted) { const k = ymd(new Date(s.t)); const sj = SUBJ(s) || ""; (daySub[k] = daySub[k] || {})[sj] = (daySub[k][sj] || 0) + s.min; }
-    const subTot = {};
-    Object.values(daySub).forEach((o) => Object.entries(o).forEach(([k, m]) => { if (k) subTot[k] = (subTot[k] || 0) + m; }));
-    const subOrder = Object.keys(subTot).sort((a, b) => subTot[b] - subTot[a]);
-    const segCol = (k) => (k ? window.subjects.color(k) : "var(--untagged)");
-    const subjDaily = daily.map((x, i) => {
-      const o = daySub[ymd(x.d)] || {}, keys = ["", ...subOrder].filter((k) => o[k] > 0);
-      const tip = `<b>${fmtMins(x.m)}</b> ${esc(dayName(x.d, true))}` + keys.slice().reverse().map((k) => `<br><i class='sdot' style='--c:${segCol(k)}'></i>${k ? esc(esc(k)) : "No subject"} ${fmtMins(o[k])}`).join("");
-      return `<div class="col${ymd(x.d) === ymd(today) ? " today" : ""}" data-day="${ymd(x.d)}" style="--i:${i}" data-tip="${tip}">
-        <i class="stk" style="height:${x.m ? Math.max(3, (x.m / dMax) * 100) : 0}%">${keys.map((k) => `<u style="flex:${o[k]};background:${segCol(k)}"></u>`).join("")}</i>
-        <span>${range === 7 || i % 5 === 4 || i === range - 1 ? esc(dayName(x.d)) : ""}</span></div>`;
+    // minutes per day and subject
+    const counted = withCoding(+from), byDay = {}, bySub = {};
+    for (const s of counted) { const k = SUBJ(s) || "", d = ymd(new Date(s.t)); (byDay[d] ??= {})[k] = (byDay[d][k] || 0) + s.min; bySub[k] = (bySub[k] || 0) + s.min; }
+    const subs = Object.entries(bySub).filter(([, m]) => m >= .5).sort((a, b) => (!a[0]) - (!b[0]) || b[1] - a[1]), order = subs.map(([k]) => k);
+    if (stSub !== null && !order.includes(stSub)) stSub = null;
+    const total = list.reduce((a, d) => a + (days[ymd(d)] || 0), 0), top = Math.max(30, ...list.map((d) => days[ymd(d)] || 0));
+    const span = month ? `in ${fmtDate(now, { month: "long" })}` : "this week", cap = stSub === null ? span : `${nameOf(stSub)}, ${span}`, big = fmtMins(stSub === null ? total : bySub[stSub]);
+    const cols = list.map((d, i) => {
+      const key = ymd(d), o = byDay[key] || {}, m = stSub === null ? days[key] || 0 : o[stSub] || 0, later = key > today, long = fmtDate(d, { weekday: "long", month: "short", day: "numeric" });
+      const label = month ? (i === 0 || (i + 1) % 5 === 0 ? i + 1 : "") : fmtDate(d, { weekday: "short" });
+      return `<${later ? "div" : "button type=\"button\""} class="st-col${key === today ? " now" : ""}${later ? " later" : ""}" style="--i:${i}"${later ? "" : ` data-day="${key}" data-m="${fmtMins(m)}" data-name="${esc(key === today ? "today" : fmtDate(d, month ? { month: "short", day: "numeric" } : { weekday: "long" }))}" aria-label="${esc(long)}, ${fmtMins(m)}"`}>
+        <i style="height:${days[key] ? Math.max(3, (days[key] / top) * 100) : 0}%">${order.filter((k) => o[k] > 0).map((k) => `<u class="${stSub !== null && k !== stSub ? "dim" : ""}" style="flex-grow:${o[k]};--c:${color(k)}"></u>`).join("")}</i><small>${esc(label)}</small></${later ? "div" : "button"}>`;
     }).join("");
-    const subjLegend = subOrder.length ? `<div class="stk-legend">${subOrder.slice(0, 4).map((k) => `<span><i class="sdot" style="--c:${segCol(k)}"></i>${esc(k)}</span>`).join("")}${subOrder.length > 4 ? `<span>+${subOrder.length - 4}</span>` : ""}${Object.values(daySub).some((o) => o[""] > 0) ? `<span><i class="sdot" style="--c:var(--untagged)"></i>No subject</span>` : ""}</div>` : `<div class="stk-legend"><span>Tag tasks with #subject to split these bars</span></div>`;
-    const dv = ["bars", "line", "subj"].includes(st.dayView) ? st.dayView : "bars";
 
-    // time of day (start hour of each session, minutes)
-    const hours = Array(24).fill(0);
-    for (const s of counted.length ? counted : withCoding()) {
-      const startMs = s.t - s.min * 60000;
-      hours[new Date(startMs).getHours()] += s.min;
-    }
-    const hMax = Math.max(...hours);
-    const bestH = hMax ? hours.indexOf(hMax) : -1;
-    const hoursHtml = hours.map((m, h) => `<div class="col${h === bestH ? " best" : ""}" data-tip="<b>${fmtMins(m)}</b> ${hourLabel(h)} to ${hourLabel((h + 1) % 24)}">
-        <i style="height:${m ? Math.max(3, (m / (hMax || 1)) * 100) : 0}%"></i><span>${h % 6 === 0 ? hourLabel(h).replace(" ", " ") : ""}</span></div>`).join("");
-    const parts = ["night", "morning", "afternoon", "evening"];
-    const bestLine = bestH < 0 ? "Finish a few sessions to see when you focus best."
-      : `You focus most around <b>${hourLabel(bestH)}</b>, in the ${bestH < 5 ? parts[0] : bestH < 12 ? parts[1] : bestH < 17 ? parts[2] : bestH < 22 ? parts[3] : parts[0]}.`;
+    // the lines under the number: today's goal, the streak, the best hour
+    const { cur, best } = streaks(days), goal = goalFor(today), hours = Array(24).fill(0);
+    for (const s of counted.length ? counted : withCoding()) hours[new Date(s.t - s.min * 60000).getHours()] += s.min;
+    const peak = Math.max(...hours), lines = [`<span>${fmtMins(days[today] || 0)}${goal > 0 ? ` of ${fmtMins(goal * 60)}` : ""} today</span>`];
+    if (cur > 0) lines.push(`<span title="Best: ${best} days">${cur} day${cur === 1 ? "" : "s"} in a row</span>`);
+    if (peak > 0) lines.push(`<span title="When most of your time starts">Mostly around ${hourLabel(hours.indexOf(peak))}</span>`);
 
-    // tasks
+    // subjects; a click opens one and shows what the time went to
     const names = {}; (window.todoStore?.todos || []).forEach((t) => (names[t.id] = t.text));
-    const byTask = {};
-    for (const s of inRange) {
-      const name = taskName(s, names);
-      const k = name.toLowerCase();
-      byTask[k] = byTask[k] || { name, m: 0, n: 0 };
-      byTask[k].m += s.min; byTask[k].n++;
-    }
-    const tasks = Object.values(byTask).sort((a, b) => b.m - a.m);
-    const tMax = Math.max(1, ...tasks.map((t) => t.m));
-    const shown = tasks.slice(0, 8), rest = tasks.slice(8);
-    if (rest.length) shown.push({ name: `${rest.length} other${rest.length > 1 ? "s" : ""}`, m: rest.reduce((a, t) => a + t.m, 0), n: rest.reduce((a, t) => a + t.n, 0), other: true });
-    const tasksHtml = shown.length ? shown.map((t) => `<li${t.other ? ' class="other"' : ""}>
-        <span class="t-name" title="${esc(t.name)}">${esc(t.name)}</span>
-        <span class="t-bar"><i style="width:${Math.max(2, (t.m / tMax) * 100)}%"></i></span>
-        <span class="t-val">${fmtMins(t.m)} <small>${t.n}×</small></span></li>`).join("")
-      : `<li class="none">Name your task, or pick one from your to-do list, before you start. It will show up here.</li>`;
-
-    // subjects
-    const bySubj = {};
-    for (const s of inRange) { const k = SUBJ(s); if (!k) continue; bySubj[k] = bySubj[k] || { name: k, m: 0, n: 0 }; bySubj[k].m += s.min; bySubj[k].n++; }
-    const coded = codingIn(since); if (coded >= 1) (bySubj[window.coding.subject] ??= { name: window.coding.subject, n: 0 }).m = coded;
-    const subs = Object.values(bySubj).sort((a, b) => b.m - a.m), sMax = Math.max(1, ...subs.map((x) => x.m));
-    const subjHtml = subs.length ? subs.slice(0, 8).map((x) => `<li><span class="t-name"><i class="sdot" style="--c:${window.subjects.color(x.name)}"></i>${esc(x.name)}</span>
-        <span class="t-bar"><i style="width:${Math.max(2, (x.m / sMax) * 100)}%;background:${window.subjects.color(x.name)}"></i></span>
-        <span class="t-val">${fmtMins(x.m)}${x.n ? ` <small>${x.n}×</small>` : ""}</span></li>`).join("")
-      : `<li class="none">Give a to-do a subject with the tag button next to it. Time per subject shows up here.</li>`;
-    // notes
-    const notes = inRange.filter((s) => s.note).sort((a, b) => b.t - a.t).slice(0, 12);
-    const notesHtml = notes.length ? notes.map((s) => { const sj = SUBJ(s); return `<li><div class="n-meta">${esc(fmtDate(s.t, { weekday: "short", month: "short", day: "numeric" }))} · ${esc(fmtDate(s.t, { hour: "numeric", minute: "2-digit" }))} · ${fmtMins(s.min)}${sj ? ` · <span class="sdot-t" style="--c:${window.subjects.color(sj)}">${esc(sj)}</span>` : ""}</div><div class="n-text">${esc(s.note)}</div><div class="n-task">${esc(taskName(s, names))}</div></li>`; }).join("")
-      : `<li class="none">After each focus session you can jot down what you got done. Your notes show up here.</li>`;
-
-    // habits: a dot for each of the last 7 days, and the time put into them
-    const habits = store.read("focus-timer:page-widgets:v1")?.data?.habits, ticks = store.isObj(habits?.done) ? habits.done : {};
-    const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)), from7 = new Date(last7[0]).setHours(0, 0, 0, 0), times = window.habitTime.sessions(from7);
-    const habitsHtml = (Array.isArray(habits?.items) ? habits.items : []).filter((h) => store.isObj(h) && h.id && h.text).slice(0, 5).map((h) => {
-      const m = times.reduce((a, x) => a + (x.id === h.id ? x.min : 0), 0);
-      return `<li><span class="t-name" title="${esc(h.text)}">${esc(h.text)}</span><span class="hb-dots">${last7.map((d) => { const on = Array.isArray(ticks[ymd(d)]) && ticks[ymd(d)].includes(h.id); return `<i class="${on ? "on" : ""}" title="${esc(fmtDate(d, { weekday: "long" }))}${on ? ", done" : ""}"></i>`; }).join("")}</span><span class="t-val">${m >= 1 ? fmtMins(m) : ""}</span></li>`;
-    }).join("");
-
-    // streak grid: last 16 weeks, Monday first
-    const weeks = 16;
-    const gridStart = addDays(weekStart, -(weeks - 1) * 7);
-    const maxDay = Math.max(1, ...Object.values(days));
-    let cells = "";
-    for (let d = new Date(gridStart); d <= addDays(weekStart, 6); d = addDays(d, 1)) {
-      const m = days[ymd(d)] || 0;
-      const future = d > today;
-      const lvl = future ? -1 : m <= 0 ? 0 : m < maxDay * 0.25 ? 1 : m < maxDay * 0.5 ? 2 : m < maxDay * 0.75 ? 3 : 4;
-      cells += `<i class="l${lvl}"${future ? "" : ` data-tip="<b>${fmtMins(m)}</b> ${esc(fmtDate(d, { weekday: "short", month: "short", day: "numeric" }))}"`}></i>`;
-    }
-
-    const per = range === 7 ? "Last 7 days" : "Last 30 days";
-    const W = {
-      sum: `<section class="card sw sw-sum" data-w="sum"><h3>Overview <small>${fmtMins(total)} all time</small></h3>
-        <div class="sw-body sum${st.habitLog.length ? " hab" : ""}">
-          <div class="s-today"><span>Today</span><b>${fmtMins(sum(1))}</b>${goalFor(ymd(today)) > 0 ? `<small>of ${fmtMins(goalFor(ymd(today)) * 60)}</small>` : ""}</div>
-          ${st.habitLog.length ? `<div class="s-hab"><span>Habits this week</span><b>${fmtMins(window.habitTime.sessions(+weekStartOf()).reduce((a, e) => a + e.min, 0))}</b></div>` : ""}
-          <div><span>This week</span><b>${fmtMins(week)}</b></div>
-          <div><span>Streak</span><b>${cur} day${cur === 1 ? "" : "s"}</b><small>best ${best}</small></div>
-        </div></section>`,
-      day: `<section class="card sw sw-day" data-w="day">
-        <h3>Focus per day <span class="dv-right"><small>Average ${fmtMins(avg)} a day</small>
-          <span class="seg dv-switch" role="group" aria-label="Chart style">${[["bars", "chart", "Bars"], ["line", "trend", "Line"], ["subj", "tag", "By subject"]].map(([v, ic, t]) => `<button type="button" data-dv="${v}" class="${dv === v ? "active" : ""}" title="${t}" aria-label="${t}" aria-pressed="${dv === v}">${icon(ic)}</button>`).join("")}</span></span></h3>
-        <div class="sw-body dv-stage r${range}" data-v="${dv}">
-          <div class="dv-view dv-bars"><div class="bars daily r${range}">${dailyHtml}</div></div>
-          <div class="dv-view dv-line">${lineHtml}</div>
-          <div class="dv-view dv-subj">${subjLegend}<div class="bars daily stk-bars r${range}">${subjDaily}</div></div>
-        </div></section>`,
-      goals: goalsHtml(),
-      hours: `<section class="card sw sw-hours" data-w="hours"><h3>Time of day</h3>
-        <div class="sw-body"><p class="lead">${bestLine}</p><div class="bars hours">${hoursHtml}</div></div></section>`,
-      streak: `<section class="card sw sw-streak" data-w="streak"><h3>Streak <small>Last 16 weeks</small></h3>
-        <div class="sw-body">
-          <div class="grid-wrap"><div class="wk"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div><div class="grid">${cells}</div></div>
-          <div class="legend"><span>Less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span></div>
-        </div></section>`,
-      subjects: `<section class="card sw" data-w="subjects"><h3>By subject <small>${per}</small></h3><div class="sw-body"><ul class="tasks">${subjHtml}</ul></div></section>`,
-      tasks: `<section class="card sw" data-w="tasks"><h3>By task <small>${per}</small></h3><div class="sw-body"><ul class="tasks">${tasksHtml}</ul></div></section>`,
-      notes: `<section class="card sw" data-w="notes"><h3>Session notes <small>${notes.length ? `Latest ${notes.length}` : ""}</small></h3><div class="sw-body"><ul class="notes">${notesHtml}</ul></div></section>`,
-      habits: `<section class="card sw" data-w="habits"><h3>Habits <small>Last 7 days</small></h3><div class="sw-body"><ul class="tasks hb">${habitsHtml}</ul></div></section>`,
+    const tasksOf = (k) => {
+      const by = {};
+      for (const s of st.log) if (s.t >= +from && (SUBJ(s) || "") === k) { const n = taskName(s, names), x = (by[n.toLowerCase()] ??= { n, m: 0, note: "", t: 0 }); x.m += s.min; if (s.note && s.t > x.t) { x.note = s.note; x.t = s.t; } }
+      const all = Object.values(by).sort((a, b) => b.m - a.m), rest = all.slice(6);
+      if (rest.length) all.splice(6, rest.length, { n: `${rest.length} more`, m: rest.reduce((a, x) => a + x.m, 0), note: "" });
+      return all.map((x) => `<li class="st-task"><div><span>${esc(x.n)}</span>${x.note ? `<small title="${esc(x.note)}">${esc(x.note)}</small>` : ""}</div><em>${fmtMins(x.m)}</em></li>`).join("");
     };
-    // no habits, no card; and until there is a first note, habits take that empty card's place
-    const hasCard = (k) => (k === "habits" ? !!habitsHtml : k === "notes" ? !habitsHtml || notes.length > 0 : true);
-    $(".sheet-body", statsEl).innerHTML = `<div class="sw-grid">${(mode === "simple" ? SW_SIMPLE : swOrder().filter(hasCard)).map((k) => W[k]).join("")}</div>`;
-    spread($(".sw-grid", statsEl));
-    // play the chart's entrance each time it's drawn (open, range switch)
-    const stg = $(".dv-stage", statsEl), v0 = stg.dataset.v;
-    stg.dataset.v = ""; stg.classList.add("enter");
-    requestAnimationFrame(() => requestAnimationFrame(() => { stg.dataset.v = v0; setTimeout(() => stg.classList.remove("enter"), 400); }));
+    const fits = innerHeight < 700 && innerWidth > 760 ? 4 : 6, short = stAll || stSub !== null || subs.length <= fits ? subs : subs.slice(0, fits - 1), rest = subs.slice(short.length);
+    const subjects = short.map(([k, m]) => `<li><button type="button" class="st-row st-sub" data-k="${esc(k)}" aria-expanded="${stSub === k}" style="--c:${color(k)}"><i></i><span>${esc(nameOf(k))}</span><em>${fmtMins(m)}</em></button></li>${stSub === k ? tasksOf(k) : ""}`).join("")
+      + (rest.length ? `<li><button type="button" class="st-row st-more"><i></i><span>${rest.length} more</span><em>${fmtMins(rest.reduce((a, [, m]) => a + m, 0))}</em></button></li>` : stAll && stSub === null && subs.length > fits ? `<li><button type="button" class="st-row st-more"><i></i><span>Show less</span></button></li>` : "");
+
+    // habits: the week as linked dots, the month as a ring per habit
+    const hab = store.read("focus-timer:page-widgets:v1")?.data?.habits, ticks = store.isObj(hab?.done) ? hab.done : {};
+    const did = (h, d) => Array.isArray(ticks[ymd(d)]) && ticks[ymd(d)].includes(h.id), timed = window.habitTime.sessions(+from);
+    const habits = (Array.isArray(hab?.items) ? hab.items : []).filter((h) => store.isObj(h) && h.id && h.text).slice(0, 5).map((h) => ({ ...h, on: list.map((d) => did(h, d)), m: timed.reduce((a, x) => a + (x.id === h.id ? x.min : 0), 0) }));
+    const count = (h) => h.on.filter(Boolean).length, spent = habits.reduce((a, h) => a + h.m, 0);
+    const week = () => `<ul class="st-dots"><li aria-hidden="true"><span></span><div>${list.map((d) => `<u>${esc(fmtDate(d, { weekday: "narrow" }))}</u>`).join("")}</div></li>${habits.map((h) => `<li title="${esc(h.text)}, ${count(h)} of ${past}${h.m >= 1 ? `, ${fmtMins(h.m)}` : ""}"><span>${esc(h.text)}</span><div>${h.on.map((on) => `<i class="${on ? "on" : ""}"></i>`).join("")}</div></li>`).join("")}</ul>`;
+    const rings = () => {
+      const n = list.length, arc = (r, i) => { const g = .9 / r, a = (i / n) * 2 * Math.PI - Math.PI / 2 + g, b = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2 - g, at = (x) => `${(86 + Math.cos(x) * r).toFixed(2)} ${(86 + Math.sin(x) * r).toFixed(2)}`; return `M${at(a)}A${r} ${r} 0 0 1 ${at(b)}`; };
+      return `<div class="st-hab"><div class="st-ring"><svg viewBox="0 0 172 172" aria-hidden="true">${habits.map((h, k) => `<g data-h="${k}">${h.on.map((on, i) => `<path class="${on ? "on" : i >= past ? "later" : ""}" d="${arc(82 - k * 10.5, i)}"/>`).join("")}</g>`).join("")}</svg><p><b>${habits.reduce((a, h) => a + count(h), 0)}</b><small>done</small></p></div>
+        <ul>${habits.map((h, k) => `<li data-h="${k}"><span title="${esc(h.text)}">${esc(h.text)}</span><small>${count(h)} of ${past}${h.m >= 1 ? `, ${fmtMins(h.m)}` : ""}</small></li>`).join("")}</ul></div>`;
+    };
+
+    // a year of days
+    const start = addDays(weekStartOf(now), -52 * 7), most = Math.max(1, ...Object.values(days)); let cells = "", year = 0;
+    for (let d = start; ymd(d) <= today; d = addDays(d, 1)) { const m = days[ymd(d)] || 0; year += m; cells += `<i class="${m <= 0 ? "" : m < most * .25 ? "l1" : m < most * .5 ? "l2" : m < most * .75 ? "l3" : "l4"}" data-day="${ymd(d)}" data-tip="<b>${fmtMins(m)}</b> ${esc(fmtDate(d, { weekday: "short", month: "short", day: "numeric" }))}"></i>`; }
+
+    const hold = holdStats(), body = $(".sheet-body", statsEl), scrolled = $(".st-list", body)?.scrollTop || 0;
+    body.innerHTML = `<div class="st-page${enter ? " enter" : ""}">
+      <div class="st-hero"><div><b class="st-big" data-m="${big}">${big}</b><p class="st-cap" data-name="${esc(cap)}">${esc(cap)}</p><p class="st-now">${lines.join("")}</p></div><div class="st-cols${month ? " month" : ""}">${cols}</div></div>
+      <div class="st-parts${habits.length ? "" : " two-parts"}">
+        <section><h3>Subjects</h3>${subjects ? `<ul class="st-list${stSub === null ? "" : " picked"}">${subjects}</ul>` : `<p class="st-none">Nothing yet ${span}. Give a to-do a subject and its time shows up here.</p>`}</section>
+        ${habits.length ? `<section><h3>Habits${spent >= 1 ? `<small>${fmtMins(spent)}</small>` : ""}</h3>${month ? rings() : week()}</section>` : ""}
+        ${goalsHtml()}
+      </div>
+      <div class="st-year"><div class="st-heat">${cells}</div><p>${fmtMins(year)} in the past year</p></div>
+    </div>`;
+    if (enter) return;
+    if (stSub !== null) hold("height");
+    if ($(".st-list", body)) $(".st-list", body).scrollTop = scrolled;
   }
   function toggleStats() {
     if (!statsEl.hidden) return close(statsEl);
-    renderStats(); open(statsEl);
+    stSub = null; stAll = false; wgOpen = false; exForm = null; renderStats(); open(statsEl);
   }
   $("#stats-btn").onclick = toggleStats;
   window.addEventListener("toggle-stats", toggleStats);
 
   // ---------- Day view: one day as a timeline, like a calendar's day view ----------
-  const dayEl = overlay("dayview", "Day", `<button class="recap-btn dv-add-btn" type="button">${icon("plus")}Add session</button><div class="dv-nav"><button class="icon-btn dv-prev" title="Previous day">${icon("chevron")}</button><button class="btn dv-today" type="button">Today</button><button class="icon-btn dv-next" title="Next day">${icon("chevron")}</button></div>`);
+  const dayEl = overlay("dayview", "Day", `<button class="recap-btn dv-add-btn" type="button">Add session</button><div class="dv-nav"><button class="icon-btn dv-prev" title="Previous day">${icon("chevron")}</button><button class="btn dv-today" type="button">Today</button><button class="icon-btn dv-next" title="Next day">${icon("chevron")}</button></div>`);
   dayEl.classList.add("dayview");
   let dvDay = ymd(new Date()), dvSel = null, dvEdit = false, dvGone = null;
   let dvAdd = null; // the session being typed in: { text, end }
   // a day's bar in Stats opens that day, and closing the day goes back to Stats
   let dvBack = false;
-  statsEl.addEventListener("click", (e) => { const c = e.target.closest(".dv-stage [data-day]"); if (c) { window.openDayView(c.dataset.day); dvBack = true; } });
+  statsEl.addEventListener("click", (e) => { const c = e.target.closest("[data-day]"); if (c) { window.openDayView(c.dataset.day); dvBack = true; } });
   dayEl.afterClose = () => { dvEdit = false; dvGone = null; dvAdd = null; if (dvBack) { dvBack = false; renderStats(); open(statsEl); } };
   const HOUR = 52; // px per hour
   const dvEsc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
