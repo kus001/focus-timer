@@ -17,7 +17,7 @@
   <meta name="apple-mobile-web-app-title" content="Focus" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="style.css?v=217" />
+  <link rel="stylesheet" href="style.css?v=218" />
 </head>
 <body>
   <!-- Background layers -->
@@ -61,6 +61,7 @@
         <button class="task-pick" id="task-pick" type="button" title="Pick from your to-do list" data-icon="list"></button>
         <div class="task-menu" id="task-menu" hidden></div>
         <div class="task-link" id="task-link" hidden></div>
+        <form class="note-card" autocomplete="off" hidden><input type="text" maxlength="200" aria-label="Session note" /><button type="button" class="note-skip" title="No note (Esc)" aria-label="No note" data-icon="close"></button></form>
       </div>
 
       <div class="controls">
@@ -68,6 +69,7 @@
         <button class="ctrl primary" id="start-btn">Start</button>
         <button class="ctrl secondary" id="skip-btn" title="Skip (S)" data-icon="skip"></button>
         <button class="ctrl secondary" id="lap-btn" title="Lap: log time so far and jot a note (J)" data-icon="flag" hidden></button>
+        <div class="note-next" hidden><span>Next</span></div>
       </div>
 
       <div class="sessions" id="sessions"></div>
@@ -178,12 +180,11 @@
         </div>
       </section>
       <section>
-        <h3>Background <button class="s-link" type="button" data-goto="background">YouTube or image</button></h3>
-        <div data-slot="#live-list"></div>
-      </section>
-      <section>
-        <h3>Theme</h3>
-        <div data-slot="#theme-presets"></div>
+        <h3>Look <span class="look-kind"><button type="button" data-kind="still">Theme</button><button type="button" data-kind="live">Moving</button></span></h3>
+        <button class="look-big" type="button"></button>
+        <div class="look-name"><button type="button" title="Previous" aria-label="Previous look" data-icon="left"></button><span aria-live="polite"></span><button type="button" title="Next" aria-label="Next look" data-icon="right"></button></div>
+        <div class="look-dots"></div>
+        <button class="s-link" type="button" data-goto="background">Use a YouTube video or image</button>
       </section>
       <section>
         <h3>Clock</h3>
@@ -557,20 +558,20 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=217"></script>
-  <script src="store.js?v=217"></script>
-  <script src="hackatime.js?v=217"></script>
-  <script src="app.js?v=217"></script>
-  <script src="widgets.js?v=217"></script>
-  <script src="extras.js?v=217"></script>
-  <script src="stats.js?v=217"></script>
-  <script src="pagewidgets.js?v=217"></script>
-  <script src="recap.js?v=217"></script>
-  <script src="gcal.js?v=217"></script>
-  <script src="ghsync.js?v=217"></script>
-  <script src="sync.js?v=217"></script>
-  <script src="weather.js?v=217"></script>
-  <script src="welcome.js?v=217"></script>
-  <script src="pickers.js?v=217"></script>
+  <script src="icons.js?v=218"></script>
+  <script src="store.js?v=218"></script>
+  <script src="hackatime.js?v=218"></script>
+  <script src="app.js?v=218"></script>
+  <script src="widgets.js?v=218"></script>
+  <script src="extras.js?v=218"></script>
+  <script src="stats.js?v=218"></script>
+  <script src="pagewidgets.js?v=218"></script>
+  <script src="recap.js?v=218"></script>
+  <script src="gcal.js?v=218"></script>
+  <script src="ghsync.js?v=218"></script>
+  <script src="sync.js?v=218"></script>
+  <script src="weather.js?v=218"></script>
+  <script src="welcome.js?v=218"></script>
+  <script src="pickers.js?v=218"></script>
 </body>
 </html>

@@ -314,6 +314,12 @@
     if (mb) { mb.innerHTML = icon(lightNow ? "moon" : "sun"); mb.title = lightNow ? "Dark mode (L)" : "Light mode (L)"; }
   }
 
+  function setStill(key) {
+    const m = state.theme.mode || nativeMode(state.theme);
+    state.theme = { ...state.theme, font: THEMES[key].font, ...variant(key, m), preset: key, mode: m };
+    if (state.bg.type === "live") state.bg.type = "gradient"; // live gradients bring their own colors
+    save(); applyTheme(); applyBackground(); renderClock();
+  }
   function renderPresets() {
     const grid = $("#theme-presets");
     grid.innerHTML = "";
@@ -327,12 +333,7 @@
       b.style.setProperty("--sw", t.accent);
       b.style.color = t.text; b.style.fontFamily = `"${t.font}", sans-serif`;
       b.textContent = t.name;
-      b.onclick = () => {
-        const m = state.theme.mode || nativeMode(state.theme);
-        state.theme = { ...state.theme, font: THEMES[key].font, ...variant(key, m), preset: key, mode: m };
-        if (state.bg.type === "live") state.bg.type = "gradient"; // live gradients bring their own colors
-        save(); applyTheme(); applyBackground(); renderClock();
-      };
+      b.onclick = () => setStill(key);
       grid.appendChild(b);
     }
   }
@@ -753,6 +754,7 @@
   addEventListener("blur", () => (motion.away = true));
   addEventListener("focus", () => (motion.away = false));
 
+  const liveFill = (look) => look.blobs.map((c, i) => `radial-gradient(circle at ${LIVE_SPOTS[i][0]}% ${LIVE_SPOTS[i][1]}%, ${c} 0%, transparent ${i === 4 ? 45 : 62}%)`).join(",") + "," + look.base;
   function renderLiveList() {
     const list = $("#live-list"); if (!list) return;
     if (!$("#panel").classList.contains("open")) { list.dataset.stale = "1"; return; } // built when Settings opens
@@ -764,12 +766,43 @@
       const b = document.createElement("button");
       b.className = "live-tile"; b.title = L.name;
       b.classList.toggle("active", state.bg.type === "live" && state.bg.live === key);
-      b.style.background = look.blobs.map((c, i) => `radial-gradient(circle at ${LIVE_SPOTS[i][0]}% ${LIVE_SPOTS[i][1]}%, ${c} 0%, transparent ${i === 4 ? 45 : 62}%)`).join(",") + "," + look.base;
+      b.style.background = liveFill(look);
       b.style.color = look.ui.text;
       const span = document.createElement("span"); span.textContent = L.name; b.appendChild(span);
       b.onclick = () => setLive(key);
       list.appendChild(b);
     }
+  }
+  // Simple settings: one big preview, arrows and dots for every theme and moving background
+  let lookKind = "", lookAt = {}; // which list is showing, and the last look seen in each
+  function renderLook(kind = lookKind) {
+    const big = $(".look-big"), live = state.bg.type === "live", mode = state.theme.mode || nativeMode(state.theme);
+    const keys = { still: Object.keys(THEMES).filter((k) => THEMES[k].group === "Calm" || state.theme.preset === k), live: Object.keys(LIVE) };
+    const now = live ? state.bg.live : state.theme.preset, isNow = keys[live ? "live" : "still"].includes(now);
+    if (isNow) lookAt[live ? "live" : "still"] = now;
+    lookKind = kind = kind || (live ? "live" : "still");
+    const list = keys[kind], at = list.includes(lookAt[kind]) ? lookAt[kind] : list[0], used = isNow && (kind === "live") === live;
+    const use = (k) => { lookAt[kind] = k; (kind === "live" ? setLive : setStill)(k); renderPresets(); renderLook(kind); };
+    const paint = (k) => { if (kind === "still") { const t = variant(k, mode); return [`linear-gradient(135deg, ${t.bg1}, ${t.bg2})`, t.text, t.accent, t.bg2]; } const L = liveLook(k, mode); return [liveFill(L), L.ui.text, L.ui.accent, L.blobs[0]]; };
+    const [fill, ink] = paint(at);
+    big.style.background = fill; big.style.color = ink; big.title = used ? "" : "Use this look"; big.classList.toggle("off", !used);
+    big.textContent = `${state.durations.focus}:00`; big.onclick = () => use(at);
+    $(".look-name span").textContent = (kind === "live" ? LIVE : THEMES)[at].name;
+    $$(".look-name button").forEach((b, i) => (b.onclick = () => use(list[(list.indexOf(at) + (i ? 1 : -1) + list.length) % list.length])));
+    $$(".look-kind button").forEach((b) => {
+      b.setAttribute("aria-pressed", b.dataset.kind === kind);
+      // switching keeps a video, picture or your own colors until you pick a look
+      b.onclick = () => { if (b.dataset.kind === lookKind) return; const to = b.dataset.kind, safe = isNow && ["live", "gradient"].includes(state.bg.type); lookKind = to; if (safe) { const k = keys[to].includes(lookAt[to]) ? lookAt[to] : keys[to][0]; lookAt[to] = k; (to === "live" ? setLive : setStill)(k); renderPresets(); } renderLook(to); };
+    });
+    const dots = $(".look-dots"), want = kind + mode + list.join();
+    if (dots.dataset.of !== want) {
+      dots.dataset.of = want; dots.className = "look-dots " + kind; dots.textContent = "";
+      for (const k of list) {
+        const b = document.createElement("button"), [, , x, y] = paint(k), name = (kind === "live" ? LIVE : THEMES)[k].name;
+        b.type = "button"; b.dataset.key = k; b.title = name; b.setAttribute("aria-label", name); b.style.setProperty("--x", x); b.style.setProperty("--y", y); dots.append(b);
+      }
+    }
+    for (const b of dots.children) { b.setAttribute("aria-pressed", used && b.dataset.key === at); b.onclick = () => use(b.dataset.key); }
   }
   function setLive(key) {
     const mode = state.theme.mode || nativeMode(state.theme);
@@ -1951,7 +1984,7 @@
   const shapeLen = (d) => lenCache[d] ??= (() => { const e = document.createElementNS("http://www.w3.org/2000/svg", "path"); e.setAttribute("d", d); return e.getTotalLength() || 60; })();
   const logoKey = () => { const k = localStorage.getItem("focus-timer:logo"); return LOGOS[k] ? k : "circle"; };
   window.currentLogo = () => LOGOS[logoKey()]; // the recap picture draws the same mark
-  window.themeLooks = () => Object.keys(THEMES).filter((k) => THEMES[k].group !== "Retired").map((k) => ({ key: k, name: THEMES[k].name, ...variant(k, state.theme.mode || nativeMode(state.theme)) })); // for it to be saved in another theme
+  window.themeLooks = () => Object.keys(THEMES).filter((k) => THEMES[k].group !== "Retired").map((k) => ({ key: k, name: THEMES[k].name, calm: THEMES[k].group === "Calm", ...variant(k, state.theme.mode || nativeMode(state.theme)) })); // for it to be saved in another theme
   // the GitHub heatmap animates the same blobs when a live gradient is on
   window.liveInfo = () => {
     if (state.bg.type !== "live" || !LIVE[state.bg.live]) return null;
@@ -2022,7 +2055,7 @@
     p.classList.toggle("open", open ?? !was);
     if (p.classList.contains("open") !== was) window.menuGlide();
     p.setAttribute("aria-hidden", !p.classList.contains("open"));
-    if (p.classList.contains("open")) setTimeout(() => loadFonts(Object.keys(FONT_SPECS)), 500); // for the previews; after the slide, so it doesn't stutter
+    if (p.classList.contains("open")) lookKind = "", setTimeout(() => loadFonts(Object.keys(FONT_SPECS)), 500); // for the previews; after the slide, so it doesn't stutter
     if (p.classList.contains("open") && $("#live-list")?.dataset.stale) renderLiveList();
     renderControls();
   }
@@ -2147,6 +2180,7 @@
     const syncSimple = () => {
       $$(".s-tile").forEach((t) => { const on = $("#" + t.dataset.for).checked; t.classList.toggle("on", on); t.setAttribute("aria-pressed", on); });
       $("#s-quotes").hidden = !$("#q-show").checked;
+      renderLook();
     };
     // Grow or shrink the settings panel from `from` to `to` pixels wide by sliding layers only (see .panel.growing)
     const SLIDE = { duration: 450, easing: "cubic-bezier(.32,.72,0,1)", fill: "both" };
@@ -2444,9 +2478,9 @@
   renderPresets();
   bindThemeInputs();
   bindUI();
-  // first visit: start on a slow live gradient (Midnight bloom) instead of plain grey; saved setups are never touched
-  if (FRESH) setLive("bloom");
-  if (NEWCOMER) window.newcomer = { themes: LIVE, setTheme: setLive };
+  // first visit: start on Moss instead of plain grey; saved setups are never touched
+  if (FRESH) setStill("moss");
+  if (NEWCOMER) window.newcomer = { setTheme: setStill };
   // iPhone home-screen app: some iOS versions keep a black strip behind their clock and don't let the page under it.
   // Then the background fades into that strip instead of being cut off (see .ios-strip).
   if (navigator.standalone) {

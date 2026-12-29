@@ -228,24 +228,15 @@
         if (!data.date) data = { name: "Finals", date: ymd(addDays(new Date(), 24)) };
         const days = Math.round((parseYmd(data.date) - parseYmd(ymd(new Date()))) / 864e5), n = Math.abs(days);
         if (!exam || days < 0) return datePage(box, data, days, size);
-        const left = node("div", "pw-col");
-        header(left, data.name || "Countdown");
-        left.append(node("div", "pw-num", days === 0 ? "Today" : n), node("div", "pw-sub", days === 0 ? "" : `day${n > 1 ? "s" : ""}`), node("div", "pw-sub pw-end", dayName(parseYmd(data.date), { weekday: "short", month: "short", day: "numeric" })));
-        box.append(left);
-        const study = () => (exam.today >= 1 && !preview ? btn("pw-link", exam.line, (e) => { e.stopPropagation(); setTask("", exam.name); }) : node("div", "pw-sub", exam.line));
-        if (size !== "m") {
-          const line = study(); if (line.matches("button")) line.title = `Work on this: ${exam.name}`;
-          line.classList.add("pw-share"); $(".pw-end", left).replaceWith(line); left.append(bar(exam.pct, exam.color));
-        }
-        if (size !== "m") return;
-        box.classList.add("pw-two");
-        const right = node("div", "pw-col");
-        header(right, exam.subject);
-        right.append(node("div", "pw-big", exam.today >= 1 ? fmtMins(exam.today) : exam.done >= exam.target ? "All done" : days ? "Done" : "Good luck"),
-          node("div", "pw-sub", exam.today >= 1 ? (exam.doneToday >= 1 ? "left today" : "to study today") : exam.done < exam.target && days ? "for today" : ""), bar(exam.pct, exam.color));
-        const foot = node("div", "pw-foot"); foot.append(node("small", "", `${fmtMins(exam.done)} of ${fmtMins(exam.target)}`)); right.append(foot);
-        if (exam.today >= 1 && !preview) { const go = btn("pw-link", "Study", (e) => { e.stopPropagation(); setTask("", exam.name); }); go.title = `Work on this: ${exam.name}`; foot.append(go); }
-        box.append(right);
+        if (size !== "m") { datePage(box, data, days, size); $(".pw-month", box).style.color = exam.color || ""; $(".pw-month", box).style.opacity = 1; return; }
+        // name and date on top, the days left and what today asks for at the bottom
+        const top = node("ul", "pw-todos pw-ex"), foot = node("div", "pw-ex-foot"), text = node("div");
+        top.append(row(exam.color, data.name, dayName(parseYmd(data.date), { weekday: "long", month: "long", day: "numeric" })));
+        const line = exam.today >= 1 && !preview ? btn("pw-link", exam.line, (e) => { e.stopPropagation(); setTask("", exam.name); }) : node("div", "pw-sub", exam.line);
+        if (line.matches("button")) line.title = `Work on this: ${exam.name}`;
+        text.append(node("div", "pw-big", days === 0 ? "Today" : `${n} day${n > 1 ? "s" : ""}`), line);
+        const ring = pctRing(exam.pct, exam.color); ring.title = `${fmtMins(exam.done)} of ${fmtMins(exam.target)}`;
+        foot.append(text, ring); box.append(top, foot);
       },
     },
     quote: {
@@ -387,6 +378,7 @@
       tools: (id, data) => Object.entries(STYLES).map(([key, [icon, label]]) => { const b = iconBtn(icon, label, () => { data.style = key; save(); render(id); renderTray(); }); b.setAttribute("aria-pressed", key === (STYLES[data.style] ? data.style : "bars")); return b; }),
       face(box, { data, size, preview }) {
         const style = STYLES[data.style] ? data.style : "bars", { list, plot, title, side, extra } = plotOf(style, size, preview);
+        if (style === "rings" && goalRings(box, size, preview)) return;
         const total = list.reduce((a, x) => a + x.min, 0), ring = style === "rings" && size === "s";
         header(box, title, ...(side && size !== "s" ? [small(side)] : []));
         const sum = node("div", "pw-total", total || style === "rings" ? fmtMins(total) : "Nothing yet");
@@ -399,18 +391,17 @@
       },
     },
     sessions: {
-      name: "Session switch", sizes: "sm",
+      name: "Session length", sizes: "sm",
       face(box, { size }) {
         const now = window.sessionLengths || "25,5,15", [f, s, l] = now.split(",");
         const all = [...new Set([...document.querySelectorAll("[data-dur]")].map((b) => b.dataset.dur))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
         header(box, "Session", ...(window.noLimit() ? [node("small", "", "No limit")] : all.includes(now) ? [] : [node("small", "", `${f} min`)]));
-        const row = node("div", "pw-chips");
+        const row = node("div", "pw-chips"); row.classList.toggle("many", all.length > 4);
         for (const d of all) {
           const b = btn("", parseInt(d, 10), () => $(`[data-dur="${d}"]`).click());
           b.setAttribute("aria-pressed", d === now && !window.noLimit()); b.setAttribute("aria-label", `${parseInt(d, 10)} minutes`); row.append(b);
         }
         box.append(row);
-        if (size === "m") box.append(node("div", "pw-sub", `${s} min break, ${l} min long break`));
       },
     },
     pickup: {
@@ -502,9 +493,12 @@
     const letter = (d) => node("em", "", dayName(d, { weekday: "narrow" }));
     const cell = (x, ...inner) => { const c = node("span", x.now ? "now" : ""); c.append(...inner); c.dataset.i = list.indexOf(x); return c; };
     if (style === "bars") {
+      if (!goals) plot.classList.add("thin"); // one piece per subject, like the bars in Stats
+      const by = {}; if (!goals) for (const e of window.focusData.sessions(+from)) { const k = ymd(new Date(e.t)), d = (by[k] ||= {}); d[e.subject] = (d[e.subject] || 0) + e.min; }
       for (const x of list) {
         const i = node("i"), t = node("b"), c = cell(x, t, letter(x.d)); i.style.height = x.min ? Math.max(5, (x.min / max) * 100) + "%" : "2px"; t.append(i);
         if (goals && x.set) { const g = node("u"); g.style.bottom = (x.goal / max) * 100 + "%"; t.append(g); if (x.min >= x.goal) c.classList.add("met"); } // the line is that day's goal
+        for (const [name, m] of Object.entries(by[ymd(x.d)] || {}).sort((a, b) => b[1] - a[1])) { const s = node("s"); s.style.flexGrow = m; if (name) s.style.setProperty("--c", subjectColor(name)); i.append(s); }
         plot.append(c);
       }
     }
@@ -524,12 +518,25 @@
       const X = (i) => (i * 100) / (len - 1), Y = (m) => 100 - (m / max) * 100;
       let p = `M0 ${Y(list[0].min)}`;
       for (let i = 1; i < len; i++) { const c = (X(i - 1) + X(i)) / 2; p += ` C${c} ${Y(list[i - 1].min)} ${c} ${Y(list[i].min)} ${X(i)} ${Y(list[i].min)}`; }
-      plot.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${p} L100 100 L0 100Z"/><path class="l" d="${p}"/></svg>`;
+      plot.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="l" d="${p}"/></svg>`;
       const mark = node("i", "pw-mark"), hits = node("div", "pw-hits"); for (const x of list) hits.append(cell(x));
       plot.mark = (x) => { mark.style.left = X(list.indexOf(x)) + "%"; mark.style.top = Y(x.min) + "%"; };
       plot.mark(list[len - 1]); plot.append(mark, hits);
     }
     return { list, plot, title, side, extra };
+  }
+  // Goal rings: one per weekly goal. Without weekly goals it's the daily goal, a ring per day
+  function goalRings(box, size, preview) {
+    let list = window.focusData.goals();
+    if (preview && !list.length) list = [{ name: "math", mins: 250, target: 360 }, { name: "english", mins: 160, target: 180 }, { name: "chem", mins: 60, target: 120 }].map((g) => ({ ...g, color: subjectColor(g.name), left: g.target - g.mins, daysLeft: 4, pct: (g.mins / g.target) * 100 }));
+    if (!list.length) return false;
+    const big = (g, mid) => { const c = node("div", "pw-goal-ring"), r = pctRing(Math.min(g.pct, 99.9), g.color); c.title = `${g.name}: ${fmtMins(g.mins)} of ${fmtMins(g.target)}`; c.append(r); if (mid) r.append(node("strong", "", mid)); return c; };
+    const say = (g) => (g.mins >= g.target ? "Done" : fmtMins(g.left));
+    if (size === "s") { const g = list.find((x) => x.mins < x.target) || list[0]; header(box, g.name, ...(g.mins < g.target ? [small("left")] : [])); box.append(big(g, say(g))); return true; }
+    const days = list[0].daysLeft, all = list.slice(0, size === "m" ? 4 : 6), wrap = node("div", "pw-goal-rings");
+    header(box, "Goals", ...(days ? [small(days === 1 ? "last day" : `${days} days left`)] : []));
+    for (const g of all) { const c = big(g, size === "l" ? say(g) : ""); c.append(node("small", "", g.name)); wrap.append(c); }
+    wrap.style.setProperty("--n", size === "m" ? all.length : Math.min(all.length, all.length === 4 ? 2 : 3)); box.append(wrap); return true;
   }
   // Heatmap squares: whole screen pixels, as big as fits. Anything else gets rounded unevenly and the grid looks crooked.
   function fitHeat(plot) {

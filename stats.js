@@ -236,61 +236,49 @@
   // ---------- Quick note after a focus session ----------
   const SUBJ = (e) => e.subject || window.subjects?.parse(e.task || "").subject || "";
   const taskName = (e, names) => { const n = (e.todo && names[e.todo]) || e.task || ""; return (window.subjects ? window.subjects.parse(n).text : n) || "Untitled"; };
-  const noteCard = document.createElement("div");
-  noteCard.className = "note-card"; noteCard.hidden = true;
-  noteCard.innerHTML = `<p class="note-title"></p>
-    <form class="note-form" autocomplete="off"><input type="text" maxlength="200" placeholder="What did you get done?" aria-label="Session note" />
-    <button type="submit" class="btn primary">Save</button><button type="button" class="btn ghost note-skip">Skip</button></form>
-    <div class="note-next" hidden><span>Next up</span><div></div></div>`;
-  document.body.appendChild(noteCard);
+  // It takes the place of the focus line, with the next to-dos under Start
+  const noteCard = $(".note-card"), noteNext = $(".note-next"), noteIn = $("input", noteCard);
   let noteFor = null, noteTimer = 0, noteAt = 0;
   // the break is a good moment to pick what comes after it
   function renderNext(show) {
-    const box = $(".note-next", noteCard), row = $("div", box), exam = show && todaysExams().find((x) => x.today);
+    const exam = show && todaysExams().find((x) => x.today);
     const next = show ? [...(exam ? [exam] : []), ...window.todoStore.next()].slice(0, 3) : [];
-    box.hidden = !next.length; row.textContent = "";
+    noteNext.hidden = !next.length; $$("button", noteNext).forEach((b) => b.remove());
     for (const t of next) {
-      const b = document.createElement("button"), name = t === exam ? t.name : t.text, on = t === exam ? $("#task-input").value === name : window.todoStore.linked === t.id;
-      b.type = "button"; b.textContent = name; b.title = t === exam ? `${name}, ${t.line}` : name; b.setAttribute("aria-pressed", on);
-      b.onclick = () => { if (t === exam) studyFor(t.id); else window.todoStore.link(t.id); renderNext(true); };
-      row.append(b);
+      const b = document.createElement("button"), name = t === exam ? t.name : t.text, sj = t.subject;
+      b.type = "button"; b.append(name); b.title = t === exam ? `${name}, ${t.line}` : name;
+      if (sj) b.style.setProperty("--c", window.subjects.color(sj));
+      b.onclick = () => { keepNote(); if (t === exam) studyFor(t.id); else if (window.todoStore.linked !== t.id) window.todoStore.link(t.id); };
+      noteNext.append(b);
     }
   }
   function askNote(entry, task, lap, early) {
     noteFor = entry;
     const name = window.subjects ? window.subjects.parse(task || "").text : task;
-    $(".note-title", noteCard).textContent = lap
-      ? `Lap logged: ${fmtMins(entry.min)}${name ? " on " + name : ""}. The clock keeps going. What did you get done?`
-      : early ? `${fmtMins(entry.min)}${name ? " on " + name : ""} saved. Want to jot down where you left off?`
-      : `Nice work: ${fmtMins(entry.min)}${name ? " on " + name : ""}. Want to jot down what you got done?`;
-    $("input", noteCard).value = ""; noteAt = Date.now();
+    noteIn.placeholder = `${lap ? "Lap, " : ""}${fmtMins(entry.min)} saved. ${early ? "Where did you leave off?" : "What did you get done?"}`;
+    noteIn.title = name ? `${fmtMins(entry.min)} on ${name}` : "";
+    noteIn.value = ""; noteAt = Date.now();
     renderNext(!lap);
-    noteCard.hidden = false; requestAnimationFrame(() => { placeNote(); noteCard.classList.add("show"); });
-    if (lap) setTimeout(() => $("input", noteCard).focus({ preventScroll: true }), 60);
+    noteCard.hidden = false; document.body.classList.add("noting"); requestAnimationFrame(() => noteCard.classList.add("show"));
+    if (lap) setTimeout(() => noteIn.focus({ preventScroll: true }), 60);
     clearTimeout(noteTimer); noteTimer = setTimeout(hideNote, 120000);
   }
-  // On short windows its usual spot covers Start: sit lower, just under the button, when there's room
-  function placeNote() {
-    if (noteCard.hidden) return;
-    noteCard.style.bottom = "";
-    const usual = parseFloat(getComputedStyle(noteCard).bottom), start = $("#start-btn").getBoundingClientRect().bottom;
-    if (!start) return; // no button: the live clock is showing
-    const room = innerHeight - start - 8 - noteCard.offsetHeight;
-    if (room < usual && room >= 6) noteCard.style.bottom = Math.floor(room) + "px";
-  }
-  window.addEventListener("resize", placeNote);
   window.addEventListener("close-overlays", () => { if (!noteCard.hidden && !document.body.classList.contains("overlay-open")) hideNote(); }); // Escape
-  function hideNote() { if (noteCard.contains(document.activeElement)) document.activeElement.blur(); noteCard.classList.remove("show"); clearTimeout(noteTimer); setTimeout(() => { if (!noteCard.classList.contains("show")) noteCard.hidden = true; }, 250); noteFor = null; }
-  $("form", noteCard).onsubmit = (e) => {
-    e.preventDefault();
-    const v = $("input", noteCard).value.trim();
+  function hideNote() {
+    if (noteCard.contains(document.activeElement)) document.activeElement.blur();
+    noteCard.classList.remove("show"); noteCard.hidden = true; noteNext.hidden = true;
+    document.body.classList.remove("noting"); clearTimeout(noteTimer); noteFor = null;
+  }
+  function keepNote() { // saves what was typed, if anything
+    const v = noteIn.value.trim();
     if (noteFor && v) { noteFor.note = v; save(); window.dispatchEvent(new CustomEvent("session-note", { detail: { t: noteFor.t, note: v } })); window.toast?.("Note saved"); if (isOpen("stats")) renderStats(); }
     hideNote();
-  };
+  }
+  noteCard.onsubmit = (e) => { e.preventDefault(); keepNote(); };
   $(".note-skip", noteCard).onclick = hideNote;
-  $("input", noteCard).addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); hideNote(); } });
+  noteIn.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); hideNote(); } });
   window.addEventListener("timer-state", (e) => {
-    if (!e.detail?.running || document.activeElement === $("input", noteCard)) return;
+    if (!e.detail?.running || document.activeElement === noteIn) return;
     if (e.detail.mode !== "focus" && Date.now() - noteAt < 1500) return; // the break started by itself: leave the card up
     hideNote();
   });
@@ -932,14 +920,27 @@
   };
 
   // ---------- Keyboard help ----------
-  const KEYS = [
-    ["Space", "Start or pause"], ["E", "Change the time"], ["R", "Reset"], ["J", "Lap: log time so far and jot a note"], ["S", "Skip to the next session"], ["1 2 3", "Focus, short break, long break"],
-    ["F", "Fullscreen"], ["L", "Light or dark mode"], ["C", "Live clock or timer"], ["T", "To-do and calendar"], ["W", "Widgets"], ["O", "Plan tomorrow"], ["H", "Stats"], [",", "Settings"],
-    ["Q", "Next quote"], ["M", "Background video sound"], ["?", "Shortcuts"],
-  ];
-  const helpEl = overlay("help", "Keyboard shortcuts");
+  const KEYS = { // key: [the word on it, what it does]
+    " ": ["start or pause", "Start or pause"], 1: ["focus", "Focus"], 2: ["short", "Short break"], 3: ["long", "Long break"],
+    q: ["quote", "Next quote"], w: ["widgets", "Widgets"], e: ["time", "Change the time"], r: ["reset", "Reset"], t: ["to-do", "To-do and calendar"], o: ["plan", "Plan tomorrow"],
+    s: ["skip", "Skip to the next session"], f: ["full", "Fullscreen"], h: ["stats", "Stats"], j: ["lap", "Lap: log the time so far and jot a note"], l: ["light", "Light or dark"],
+    c: ["clock", "Live clock or timer"], m: ["sound", "Background video sound"], ",": ["settings", "Settings"], "?": ["this", "Shortcuts"],
+  };
+  const helpEl = overlay("help", "Shortcuts");
   helpEl.classList.add("help");
-  $(".sheet-body", helpEl).innerHTML = `<ul class="keys">${KEYS.map(([k, d]) => `<li><span>${d}</span><span>${k.split(" ").map((x) => `<kbd>${esc(x)}</kbd>`).join("")}</span></li>`).join("")}</ul>`;
+  const keyCap = (k) => { const d = KEYS[k]; return `<kbd class="${d ? "" : "no"}${k === " " ? " wide" : ""}" data-key="${esc(k)}"${d ? ` title="${esc(d[1])}"` : ' aria-hidden="true"'}>${k === " " ? "Space" : esc(k.toUpperCase())}${d ? `<small>${d[0]}</small>` : ""}</kbd>`; };
+  $(".sheet-body", helpEl).innerHTML = `<div class="kbd-map">${[["1234567890", 0], ["qwertyuiop", .3], ["asdfghjkl", .6], ["zxcvbnm,?", 1.03], [" ", 2.75]].map(([row, by]) => `<div style="--in:${by}">${[...row].map(keyCap).join("")}</div>`).join("")}</div><p class="kbd-say" aria-live="polite">Point at a key, or press it</p>`;
+  const sayKey = (k) => { $(".kbd-say", helpEl).textContent = KEYS[k]?.[1] || "Point at a key, or press it"; };
+  helpEl.addEventListener("pointerover", (e) => { const k = e.target.closest("kbd"); sayKey(k?.dataset.key); });
+  // while this is open a key shows what it does, and only Escape and ? do something
+  document.addEventListener("keydown", (e) => {
+    if (helpEl.hidden || e.ctrlKey || e.metaKey || e.altKey || ["Escape", "Tab", "?", "/", "Enter"].includes(e.key)) return;
+    const k = e.key.toLowerCase(), cap = [...helpEl.querySelectorAll("kbd:not(.no)")].find((x) => x.dataset.key === k);
+    e.preventDefault(); e.stopPropagation(); if (!cap || e.repeat) return;
+    cap.classList.add("down"); thock(false); sayKey(k);
+    const up = (u) => { if (u.type === "keyup" && u.key.toLowerCase() !== k) return; cap.classList.remove("down"); thock(true); removeEventListener("keyup", up, true); removeEventListener("blur", up); };
+    addEventListener("keyup", up, true); addEventListener("blur", up);
+  }, true);
   // Easter egg: the key caps press down like a real keyboard, light up in the theme color,
   // and make a soft linear-switch "thock" (made with Web Audio, no files).
   let kctx = null;
@@ -963,7 +964,7 @@
     } catch {}
   }
   helpEl.addEventListener("pointerdown", (e) => {
-    const k = e.target.closest("kbd"); if (!k) return;
+    const k = e.target.closest("kbd:not(.no)"); if (!k) return;
     e.preventDefault(); k.classList.add("down"); thock(false);
     const up = () => { k.classList.remove("down"); thock(true); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
     addEventListener("pointerup", up); addEventListener("pointercancel", up);
