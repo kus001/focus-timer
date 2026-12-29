@@ -2487,6 +2487,7 @@ body.light .ex-add .ex-date, body.light .dv-form input { color-scheme: light; }
 .todo.editing .todo-tags .empty .ic { width: 13px; height: 13px; margin: 0; display: block; }
 .todo.editing .chip.plain .ic { margin-left: 4px; }
 .todo.editing .chip .r, .todo:not(.editing) .chip.plain .ic { display: none; }
+.todo-tags > .spent { cursor: default; } .todo.editing .spent { display: none !important; }
 .todo-tags > .todo-meta { cursor: default; margin-left: 4px; }
 .todo-meta[hidden], .todo-acts [hidden] { display: none !important; }
 .todo-acts { flex: none; display: flex; align-items: center; }
@@ -2537,13 +2538,12 @@ body.light .ex-add .ex-date, body.light .dv-form input { color-scheme: light; }
 #w-cal .day.today { color: var(--accent); }
 #w-cal .day.sel > span { background: color-mix(in srgb, var(--text) 14%, transparent); font-weight: 600; }
 #w-cal .day.today.sel > span { background: var(--accent); color: var(--on-accent); }
-#w-cal .day-bars { display: flex; justify-content: center; gap: 2px; width: 30px; height: 3px; margin-top: 4px; }
-#w-cal .day-bars u { flex: 0 1 8px; min-width: 2px; border-radius: 2px; background: var(--c, color-mix(in srgb, var(--text) 45%, transparent)); }
-#w-cal .day-bars.full { gap: 1.5px; } #w-cal .day-bars.full u { flex: var(--n) 1 0; }
-#w-cal .day-bars .done { opacity: .38; }
+#w-cal .day-bars { display: flex; justify-content: center; gap: 2px; height: 3px; margin-top: 4px; }
+#w-cal .day-bars u { width: 6px; border-radius: 2px; background: var(--c, color-mix(in srgb, var(--text) 45%, transparent)); }
+#w-cal .day-bars .faint { opacity: .38; }
 #w-cal .week .day { height: 56px; font-size: 15px; }
 #w-cal .week .day > span { width: 32px; height: 32px; }
-#w-cal .week .day-bars { width: 34px; height: 4px; margin-top: 6px; } #w-cal .week .day-bars u { flex-basis: 9px; } #w-cal .week .day-bars.full u { flex-basis: 0; }
+#w-cal .week .day-bars { margin-top: 6px; }
 .cal-day { margin-top: 8px; border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); padding-top: 10px; }
 .day-head { display: flex; align-items: baseline; gap: 10px; padding: 0 4px; font-size: 14px; }
 .day-head strong { flex: 1; min-width: 0; font-weight: 600; }
@@ -2551,7 +2551,7 @@ body.light .ex-add .ex-date, body.light .dv-form input { color-scheme: light; }
 .day-head .day-view-btn { font-size: 12.5px; padding: 0; }
 .day-tasks { margin-top: 2px; }
 .day-tasks .empty { padding: 9px 4px; font-size: 13.5px; text-align: left; opacity: .55; }
-.exam .todo-body { padding: 6px 2px; font-size: 14px; line-height: 18px; overflow-wrap: anywhere; } .exam small { display: block; font-size: 12px; line-height: 16px; opacity: .62; }
+.todo.plain .todo-body { padding: 6px 2px; font-size: 14px; line-height: 18px; overflow-wrap: anywhere; } .todo.plain small { display: block; font-size: 12px; line-height: 16px; opacity: .62; }
 @media (hover: none) and (pointer: coarse) { .cal-nav button { height: 36px; padding: 0 8px; } .cal-nav #cal-prev, .cal-nav #cal-next { width: 36px; } #w-cal .day { height: 46px; } .day-head .day-view-btn { padding: 10px 0; } }
 
 /* what isn't for today: one faint line each, open only when you want it */

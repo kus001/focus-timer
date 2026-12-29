@@ -598,6 +598,8 @@
     body.className = "todo-body"; tags.className = "todo-tags"; acts.className = "todo-acts";
     if (item.rep) { date.classList.add("rep"); if (date.matches(".plain")) dlabel.insertAdjacentHTML("afterbegin", `<span class="r">${REPS[item.rep] || ""}</span>`); } // "Daily" instead of its day
     tags.append(subj, time, date, meta);
+    const spent = inCal && !item.est ? Math.round(window.todoMins?.(item.id, w.selected) || 0) : 0;
+    if (spent) { const m = document.createElement("span"); m.className = "spent set"; m.textContent = fmtMins(spent); time.after(m); }
     for (const x of [subj, time, date]) if (!x.matches(".empty, .plain:not(.rep)")) x.classList.add("set");
     tags.classList.toggle("bare", !$(".set", tags));
     acts.append(focusBtn, del); if (item.done) focusBtn.hidden = true;
@@ -676,20 +678,44 @@
     goDay(w.calView === "week" && monthOf(d) !== monthOf(m) ? m : d); // a week of the month you were looking at
   }));
 
-  // One little bar per to-do, in its subject's color, faded once it's done. On a busy day they squeeze together,
-  // and from six on the ones of a subject join into one longer bar.
+  // Everything on one day: its to-dos, and what was worked on without a to-do there (sessions, timed habits, coding).
+  // One without a day shows on the day it was finished.
+  const CODING = window.coding.subject;
+  const dayOf = (x) => x.date || (x.done ? x.doneOn || "" : "");
+  const focusOn = (s) => Math.max(w.focusLog[s] || 0, window.coding.minutes(s));
+  function dayItems(s, tasks) {
+    const own = new Set(tasks.map((x) => x.id)), all = window.didOn?.(s) || [], code = window.coding.minutes(s);
+    const rest = (w.focusLog[s] || 0) - all.reduce((a, x) => a + (x.habit ? 0 : x.min), 0); // from before sessions were kept one by one
+    const did = all.filter((x) => !own.has(x.todo) && x.min >= 1);
+    if (rest >= 5) did.push({ name: "", subject: "", min: rest });
+    if (code >= 1) did.push({ name: "", subject: CODING, min: code });
+    return did;
+  }
+
+  // Little bars, all the same size, in their subject's color. Ahead and today a finished one fades; on days that are over
+  // it's the other way around: what you did stays bright. A busy day gets one bar per subject.
   const BARS = 5;
-  function dayBars(tasks, due) {
-    const all = [...due.map((x) => ({ c: x.color, n: 1 })), ...tasks.map((x) => ({ c: x.subject ? subjects.color(x.subject) : "", done: x.done, n: 1 }))];
-    let bars = all;
-    if (all.length > BARS) {
-      const by = new Map();
-      for (const x of all) { const k = x.c; const y = by.get(k) || [0, 0]; y[x.done ? 1 : 0]++; by.set(k, y); }
-      bars = [...by].flatMap(([c, [open, done]]) => [open && { c, n: open }, done && { c, n: done, done: true }].filter(Boolean));
+  function dayBars(tasks, due, did, past) {
+    const color = (name) => (name ? subjects.color(name) : "");
+    let bars = [...due.map((x) => ({ c: x.color })), ...tasks.map((x) => ({ c: color(x.subject), faint: past ? !x.done : x.done }))];
+    for (const x of did) {
+      const c = color(x.subject), same = c && bars.filter((y) => y.c === c);
+      if (!same.length) bars.push({ c, faint: !past }); else if (past) for (const y of same) y.faint = false; // that subject has its bar already
     }
-    const box = document.createElement("i"); box.className = "day-bars" + (all.length > BARS ? " full" : "");
-    for (const x of bars) { const u = document.createElement("u"); if (x.c) u.style.setProperty("--c", x.c); u.style.setProperty("--n", x.n); if (x.done) u.className = "done"; box.append(u); }
+    if (bars.length > BARS) {
+      const by = new Map();
+      for (const x of bars) by.set(x.c, by.has(x.c) ? by.get(x.c) && !!x.faint : !!x.faint);
+      bars = [...by].map(([c, faint]) => ({ c, faint })).slice(0, BARS);
+    }
+    const box = document.createElement("i"); box.className = "day-bars";
+    for (const x of bars) { const u = document.createElement("u"); if (x.c) u.style.setProperty("--c", x.c); if (x.faint) u.className = "faint"; box.append(u); }
     return box;
+  }
+  // for the hover: "math 1h 20m", the longest first
+  function bySubject(did) {
+    const by = {};
+    for (const x of did) if (x.subject || x.habit) { const k = x.subject || x.name; (by[k] ??= { m: 0, c: x.subject ? subjects.color(x.subject) : "" }).m += x.min; }
+    return Object.entries(by).sort((a, b) => b[1].m - a[1].m).slice(0, 5).map(([k, x]) => [`${k} ${fmtMins(Math.round(x.m))}`, x.c || "var(--none)"]);
   }
   const dayLetter = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
   function renderCalendar() {
@@ -711,7 +737,7 @@
     }
     const start = week ? new Date(sel) : new Date(first); start.setDate(start.getDate() - start.getDay());
     const byDate = {};
-    for (const x of w.todos) if (x.date) (byDate[x.date] ||= []).push(x);
+    for (const x of w.todos) if (dayOf(x)) (byDate[dayOf(x)] ||= []).push(x);
     const exams = {};
     for (const x of window.exams?.list() || []) (exams[x.date] ||= []).push(x);
     const cells = week ? 7 : Math.ceil((first.getDay() + new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()) / 7) * 7; // no empty last row
@@ -726,15 +752,15 @@
       if (s === w.selected) b.classList.add("sel");
       const num = document.createElement("span"); num.textContent = d.getDate(); b.append(num);
       const tasks = byDate[s] || [], due = exams[s] || [];
-      const mins = Math.max(w.focusLog[s] || 0, window.coding.minutes(s));
+      const mins = focusOn(s), did = s <= t ? dayItems(s, tasks) : [];
       const day = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
       b.setAttribute("aria-label", day);
-      if (tasks.length || due.length) b.append(dayBars(tasks, due));
-      if (tasks.length || mins || due.length) {
+      if (tasks.length || due.length || did.length) b.append(dayBars(tasks, due, did, s < t));
+      if (tasks.length || mins || due.length || did.length) {
         // the bars in words, on hover and for screen readers
         const done = tasks.filter((x) => x.done).length, n = tasks.length;
         const todos = `${n} to-do${n > 1 ? "s" : ""}${done === n ? (n > 1 ? ", all done" : ", done") : done ? `, ${done} done` : ""}`;
-        const say = [...due.map((x) => [x.name, x.color]), n ? [todos] : null, mins ? [`${fmtMins(mins)} focus`] : null].filter(Boolean);
+        const say = [...due.map((x) => [x.name, x.color]), n ? [todos] : null, mins ? [`${fmtMins(Math.round(mins))} focus`] : null, ...bySubject(did)].filter(Boolean);
         b.dataset.tip = `<b>${esc(day)}</b>` + say.map(([text, c]) => `<br>${c ? `<i class="sdot" style="--c:${esc(c)}"></i>` : ""}${esc(text)}`).join("");
         b.setAttribute("aria-label", `${day}: ${say.map((x) => x[0]).join(", ")}`);
       }
@@ -750,21 +776,26 @@
   function renderDay() {
     const s = w.selected, t = todayStr();
     calDay.hidden = !dayOpen && w.layout !== "tabs"; // its own tab has the room to always show it
-    const mins = Math.max(w.focusLog[s] || 0, window.coding.minutes(s));
+    const mins = focusOn(s);
     $(".day-head strong", calDay).textContent = s === t ? "Today" : s === dayAfter() ? "Tomorrow" : parseYmd(s).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-    $(".focus-stat", calDay).textContent = mins ? `${fmtMins(mins)} focused` : "";
+    $(".focus-stat", calDay).textContent = mins ? `${fmtMins(Math.round(mins))} focused` : "";
     calNew.placeholder = s === t ? "Add a to-do" : `Add for ${s === dayAfter() ? "tomorrow" : parseYmd(s).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
     calNew.setAttribute("aria-label", calNew.placeholder);
-    const rows = (window.exams?.list() || []).filter((x) => x.date === s).map((x) => {
-      const li = document.createElement("li"); li.className = "todo exam"; li.style.setProperty("--c", x.color);
-      const name = document.createElement("span"), info = document.createElement("small"), body = document.createElement("div");
-      body.className = "todo-body"; name.textContent = x.name; info.textContent = x.line;
-      body.append(name, info); li.append(body); return li;
-    });
+    const plain = (name, info, color) => { // a row without a circle: an exam, or something you worked on
+      const li = document.createElement("li"), n = document.createElement("span"), i = document.createElement("small"), body = document.createElement("div");
+      li.className = "todo plain"; if (color) li.style.setProperty("--c", color);
+      body.className = "todo-body"; n.textContent = name; i.textContent = info;
+      body.append(n, i); li.append(body); return li;
+    };
+    const rows = (window.exams?.list() || []).filter((x) => x.date === s).map((x) => plain(x.name, x.line, x.color));
     // finished ones go last, a moment after they're ticked
-    const end = (x) => x.done && !gone.has(x.id), tasks = w.todos.filter((x) => x.date === s);
+    const end = (x) => x.done && !gone.has(x.id), tasks = w.todos.filter((x) => dayOf(x) === s);
     rows.push(...[...tasks.filter((x) => !end(x)), ...tasks.filter(end)].map((x) => todoRow(x, t, true)));
-    if (!rows.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = s < t ? "Nothing was planned." : "Nothing planned."; rows.push(li); }
+    if (s <= t) for (const x of dayItems(s, tasks)) {
+      const time = fmtMins(Math.round(x.min)), name = x.name || x.subject || "Focus";
+      rows.push(plain(name, x.name && x.subject ? `${x.subject} \u00b7 ${time}` : time, x.subject ? subjects.color(x.subject) : ""));
+    }
+    if (!rows.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = s < t ? "Nothing on this day." : "Nothing planned."; rows.push(li); }
     const back = keepTyping(calDay);
     drawing = true; $(".day-tasks", calDay).replaceChildren(...rows); drawing = false;
     back();
@@ -903,6 +934,8 @@
   }
   window.addEventListener("task-unlinked", () => renderAll());
   for (const ev of ["exams-changed", "coding-changed"]) window.addEventListener(ev, () => renderCalendar());
+  let didWas = "";
+  window.addEventListener("focus-stats", () => { const k = window.didOn.key(); if (k !== didWas) { didWas = k; afterPress(renderCalendar); } }); // a session was added or changed
   window.todoStore = {
     get todos() { return w.todos; },
     // unfinished ones from days that are over

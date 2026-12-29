@@ -36,6 +36,24 @@
     }
     return sums.get(`${id} ${day}`) || 0;
   };
+  // what was worked on that day, for the calendar in the menu: { name, subject, min, todo, habit }, sessions of the same thing added up
+  let did = null, didOf = "";
+  const didKey = () => `${saves}:${st.log.length}:${st.habitLog.length}`;
+  window.didOn = (day) => {
+    if (!did || didOf !== didKey() || did.log !== st.log) {
+      didOf = didKey(); did = new Map(); did.log = st.log;
+      const names = Object.fromEntries((window.todoStore?.todos || []).map((t) => [t.id, t.text]));
+      for (const e of [...st.log, ...st.habitLog]) {
+        if (!(e.min > 0)) continue;
+        const hab = isHab(e), subject = hab ? "" : SUBJ(e), task = hab ? e.name || "Habit" : taskName(e, names), name = task === "Untitled" ? "" : task, k = ymd(new Date(e.t));
+        if (!did.has(k)) did.set(k, new Map());
+        const g = did.get(k), id = JSON.stringify([hab, e.todo || name.toLowerCase(), subject.toLowerCase()]), x = g.get(id);
+        if (x) x.min += e.min; else g.set(id, { name, subject, min: e.min, todo: e.todo || "", habit: hab });
+      }
+    }
+    return [...(did.get(day)?.values() || [])];
+  };
+  window.didOn.key = didKey;
 
   // Every finished focus session: end time, minutes, task, linked to-do
   function logFocus(e, lap) {
