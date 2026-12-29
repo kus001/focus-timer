@@ -94,6 +94,7 @@
     b.title = `${left} left${done ? `, ${done} done today` : ""}`; b.setAttribute("aria-label", `${b.title}. ${hint}`);
     return b;
   }
+  window.todoRing = todoRing; // also on top of the list in the left menu
   // The last line of the to-do and habits widgets: type and press Enter. Whatever is typed survives the widget being drawn again.
   const drafts = {}, adding = new Set(); // adding: habit widgets whose line is open
   function addLine(id, preview, label, max, add, leave) {

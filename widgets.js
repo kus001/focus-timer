@@ -18,7 +18,6 @@
   const EMPTY = {
     open: false,               // closed on a first visit so the timer sits centered; the menu button opens it
     collapsed: { todo: false, cal: false },
-    filter: "all",
     layout: "tabs",            // the menu shows to-do or calendar, one at a time, or "both" together (settings: To-do menu)
     tab: "todo",
     listH: 0,                  // the to-do list's height once dragged; 0 = as tall as fits
@@ -54,6 +53,7 @@
     if (todo.classList.contains("tab-off")) return void dock.classList.add("flow"); // the calendar tab scrolls as one page
     if (!dock.clientHeight || todo.classList.contains("collapsed")) return;
     ul.style.setProperty("--list-h", w.listH ? w.listH + "px" : "none");
+    if (shown.late || shown.later || shown.done) { $("#list-grip").hidden = true; return void dock.classList.add("flow"); } // a part below the list is open: all of it scrolls together
     const others = [...dock.children].filter((c) => c !== todo && c.offsetHeight);
     const gap = parseFloat(getComputedStyle(dock).rowGap) || 0;
     const room = dock.clientHeight - (todo.offsetHeight - ul.offsetHeight) - others.reduce((sum, c) => sum + c.offsetHeight + gap, 0);
@@ -104,7 +104,7 @@
   const showTab = (k) => { if (w.tab === k) return; w.tab = k; dock.scrollTop = 0; save(); applyDock(); };
   $$("#w-tabs [data-dock]").forEach((b) => (b.onclick = () => showTab(b.dataset.dock)));
   $$("#dock-pick [data-layout]").forEach((b) => (b.onclick = () => { w.layout = b.dataset.layout; dock.scrollTop = 0; save(); applyDock(); renderCalendar(); }));
-  const setDock = (open) => { w.open = open; save(); window.menuGlide(); applyDock(); };
+  const setDock = (open) => { w.open = open; save(); window.menuGlide(); applyDock(); if (!open) setTimeout(() => { if (!w.open) foldAll(); }, 500); };
   const toggleDock = () => setDock(!w.open);
   $("#dock-btn").onclick = toggleDock;
   window.addEventListener("toggle-dock", toggleDock);
@@ -123,25 +123,21 @@
     const tm = dayAfter();
     if (s === t) return "Today";
     if (s === tm) return "Tomorrow";
+    if (dayAfter(parseYmd(s)) === t) return "Yesterday";
     return parseYmd(s).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   };
 
-  function visibleTodos() {
+  // The list is for today only. Tomorrow and later, earlier days and finished ones each wait behind one line (or the ring) until opened.
+  // A to-do without a day is for today; one whose day is over is left over, unless it's being worked on past midnight.
+  const shown = { late: false, later: false, done: false };
+  const gone = new Set(); // just ticked: these stay for a moment, crossed out, then leave together
+  const inList = (x) => !x.done || gone.has(x.id);
+  const isLater = (x) => !!x.date && x.date > todayStr();
+  const todayTodos = () => w.todos.filter((x) => inList(x) && !isLater(x) && !over(x, true));
+  const laterTodos = () => w.todos.filter((x) => inList(x) && isLater(x)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  function over(x, asOpen = false) {
     const t = todayStr();
-    if (tiny.matches) return w.todos.filter((x) => !over(x));
-    return w.todos.filter((x) =>
-      w.filter === "done" ? x.done :
-      over(x) ? showLate && !x.done :
-      w.filter === "open" ? !x.done :
-      w.filter === "today" ? x.date === t || !x.done && x.date && x.date < t :
-      true);
-  }
-  // A to-do belongs to its day. Once that day is over it leaves the lists: finished ones stay under Done,
-  // the rest wait behind "from earlier days". The one being worked on past midnight stays until the timer stops.
-  let showLate = false;
-  function over(x) {
-    const t = todayStr();
-    if (x.done) return !!x.doneOn && x.doneOn < t;
+    if (x.done && !asOpen) return !!x.doneOn && x.doneOn < t;
     return !!x.date && x.date < t && !(window.liveFocus?.().running && x.id === linkedId());
   }
 
@@ -378,30 +374,116 @@
   subjBtn.onclick = () => openSubj(subjBtn, newSubj, (v) => { newSubj = v; paintSubjBtn(); $("#todo-new").focus(); });
   paintSubjBtn();
 
+  const TODO_LISTS = () => [["late", $("#todo-late")], ["later", $("#todo-later")], ["done", $("#todo-done")]];
+  let drawing = false;
   function renderTodos() {
-    const items = visibleTodos();
-    const open = w.todos.filter((x) => !x.done && !over(x)).length;
-    $("#todo-count").textContent = w.todos.length ? `${open} left` : "";
-    $$(".todo-filters [data-f]").forEach((b) => b.classList.toggle("active", b.dataset.f === w.filter));
-    const late = lateTodos().length, lateEl = $("#todo-late");
-    lateEl.hidden = !late || w.filter === "done";
-    if (!late) showLate = false;
-    const lateBtn = $(".late-show", lateEl); lateBtn.setAttribute("aria-expanded", showLate); lateBtn.title = showLate ? "Hide them" : "Show them";
-    $("span", lateBtn).textContent = `${late} from ${late === 1 ? "an earlier day" : "earlier days"}`;
-    list.innerHTML = "";
-    if (!items.length) {
-      list.innerHTML = `<li class="empty">${w.filter === "done" ? "Nothing here." : w.todos.length ? "Nothing for today yet. Add one above." : "No tasks yet. Add one above."}</li>`;
-      return;
+    const t = todayStr(), tm = dayAfter(), today = todayTodos(), later = laterTodos(), late = lateTodos();
+    const done = w.todos.filter((x) => x.done && !gone.has(x.id)).sort((a, b) => ((a.doneOn || "") < (b.doneOn || "") ? 1 : (a.doneOn || "") > (b.doneOn || "") ? -1 : 0));
+    const left = today.filter((x) => !x.done).length, ticked = w.todos.filter((x) => x.done && x.doneOn === t).length; // counted like the widget's ring
+    if (!late.length) shown.late = false;
+    if (!later.length) shown.later = false;
+    if (!done.length) shown.done = false;
+    // a name being typed survives the list being drawn again
+    const typing = document.activeElement?.matches?.("#w-todo .todo-text") ? document.activeElement : null;
+    const keep = typing && { id: typing.closest(".todo").dataset.id, v: typing.value, a: typing.selectionStart, b: typing.selectionEnd };
+    drawing = true;
+
+    const spot = $("#todo-ring"), ringOn = document.activeElement?.parentElement === spot;
+    if (window.todoRing && (left + ticked || done.length)) {
+      const ring = window.todoRing(left, ticked, () => fold("done"), "");
+      ring.disabled = !done.length;
+      ring.setAttribute("aria-label", `${ring.title}${done.length ? `. ${shown.done ? "Hide" : "Show"} finished ones` : ""}`);
+      if (done.length) { ring.title += `. Click to ${shown.done ? "hide" : "see"} finished ones`; ring.setAttribute("aria-expanded", shown.done); }
+      spot.replaceChildren(ring); if (ringOn) ring.focus({ preventScroll: true });
+    } else spot.replaceChildren();
+
+    list.replaceChildren(...today.map((x) => todoRow(x, t)));
+    if (!today.length) list.innerHTML = `<li class="empty">${ticked || +w.doneLog[t] ? "All done for today." : "Nothing for today yet."}</li>`;
+
+    const lateEl = $("#todo-late"); lateEl.hidden = !late.length;
+    $(".fold-btn span", lateEl).textContent = `${late.length} from ${late.length === 1 ? "an earlier day" : "earlier days"}`;
+    $("ul", lateEl).replaceChildren(...(shown.late ? late.map((x) => todoRow(x, t)) : []));
+
+    const next = later.filter((x) => x.date === tm), after = later.filter((x) => x.date !== tm), laterEl = $("#todo-later"), rows = [];
+    laterEl.hidden = !later.length && tiny.matches;
+    laterEl.classList.toggle("none", !later.length); // nothing yet: the line is just "Plan tomorrow"
+    $(".fold-btn span", laterEl).textContent = [next.length && `${next.length} tomorrow`, after.length && `${after.length} later`].filter(Boolean).join(" \u00b7 ");
+    if (shown.later) for (const [name, part] of [["Tomorrow", next], ["Later", after]]) {
+      if (part.length && part.length < later.length) { const h = document.createElement("li"); h.className = "sec"; h.textContent = name; rows.push(h); }
+      rows.push(...part.map((x) => todoRow(x, t)));
     }
-    const t = todayStr();
-    for (const item of items) list.appendChild(todoRow(item, t));
+    $("ul", laterEl).replaceChildren(...rows);
+
+    const doneEl = $("#todo-done"); doneEl.hidden = !shown.done;
+    $(".fold-t", doneEl).textContent = `${done.length} finished`;
+    $("ul", doneEl).replaceChildren(...(shown.done ? done.map((x) => todoRow(x, t)) : []));
+
+    for (const [k, el] of TODO_LISTS()) { el.classList.toggle("open", shown[k]); $(".fold-btn", el)?.setAttribute("aria-expanded", shown[k]); }
+    drawing = false;
+    const back = keep && $$("#w-todo .todo").find((el) => el.dataset.id === keep.id);
+    if (back) { const f = $(".todo-text", back); f.value = keep.v; f.oninput(); f.focus({ preventScroll: true }); f.setSelectionRange(keep.a, keep.b); }
+  }
+  // Opens or closes one of the parts under the list. The line you clicked stays where it is on the screen.
+  function fold(k) {
+    const el = $(`#todo-${k}`), line = k === "done" ? $("#todo-ring") : $(".fold-line", el), y = () => line.getBoundingClientRect().top, was = y();
+    shown[k] = !shown[k]; renderTodos(); markDockScroll();
+    const z = dock.getBoundingClientRect().height / dock.offsetHeight || 1;
+    dock.scrollTop += (y() - was) / z;
+    if (!shown[k]) return;
+    const box = dock.getBoundingClientRect(), r = el.getBoundingClientRect(), down = Math.min(r.bottom - box.bottom, r.top - box.top);
+    if (down > 0) dock.scrollTo({ top: dock.scrollTop + down / z, behavior: "smooth" });
+  }
+  function foldAll() { setEdit(null); if (shown.late || shown.later || shown.done) { shown.late = shown.later = shown.done = false; dock.scrollTop = 0; renderTodos(); markDockScroll(); } }
+  $("#todo-late .fold-btn").onclick = () => fold("late");
+  $("#todo-later .fold-btn").onclick = () => fold("later");
+  addEventListener("DOMContentLoaded", renderTodos); // the ring is drawn by pagewidgets.js, which loads after this
+
+  // Redrawing the list between a press and its click would lose the click
+  let pressed = false;
+  addEventListener("pointerdown", () => { pressed = true; }, true);
+  for (const e of ["pointerup", "pointercancel", "dragend"]) addEventListener(e, () => setTimeout(() => { pressed = false; }, 0), true);
+  const afterPress = (fn) => (pressed ? setTimeout(() => afterPress(fn), 40) : fn());
+
+  // Ticked ones leave together, a moment after the last tick, so nothing moves while several are checked off
+  let goneTimer = 0;
+  function tick(item, on, li) {
+    setDone(item, on);
+    if (on && !li.closest("#todo-done")) gone.add(item.id); else gone.delete(item.id);
+    save(); renderAll();
+    clearTimeout(goneTimer); if (gone.size) goneTimer = setTimeout(() => afterPress(leave), 900);
+  }
+  function leave() {
+    if ($(".dragging", $("#w-todo"))) return void (goneTimer = setTimeout(leave, 400));
+    const rows = $$("#w-todo .todo").filter((el) => gone.has(el.dataset.id) && el.offsetHeight);
+    const end = () => { if (!gone.size) return; gone.clear(); renderTodos(); };
+    if (!rows.length || !w.open) return end();
+    for (const el of rows) {
+      el.style.overflow = "hidden";
+      el.animate([{ height: el.offsetHeight + "px", opacity: 1 }, { height: el.offsetHeight + "px", opacity: 0, offset: .4 }, { height: 0, minHeight: 0, paddingTop: 0, paddingBottom: 0, opacity: 0 }], { duration: 260, easing: "ease", fill: "forwards" });
+    }
+    goneTimer = setTimeout(() => afterPress(end), 260);
   }
 
+  // Click a to-do to change it: its subject, time and day show under the name until you click somewhere else
+  let editId = null, unsaid = false;
+  function setEdit(id) {
+    if (editId === id) return;
+    editId = id;
+    for (const el of $$("#w-todo .todo")) el.classList.toggle("editing", el.dataset.id === id);
+    if (!id && unsaid) afterPress(() => { if (unsaid) { unsaid = false; renderAll(); } });
+  }
+  const outside = (e) => {
+    const id = editId;
+    if (!id || e.target.closest?.(".todo")?.dataset.id === id || e.target.closest?.("#subj-menu, .pick")) return;
+    afterPress(() => { if (editId === id) setEdit(null); }); // the row gets smaller: not before the click has landed
+  };
+  document.addEventListener("pointerdown", outside, true);
+  document.addEventListener("focusin", outside, true);
+
   // Unfinished ones from earlier days: one tap brings them all into today, with a few seconds to take it back
-  const lateTodos = () => w.todos.filter((x) => !x.done && over(x));
-  $("#todo-late .late-show").onclick = () => { showLate = !showLate; renderTodos(); };
+  const lateTodos = () => w.todos.filter((x) => inList(x) && over(x, true));
   $("#todo-late .late-move").onclick = () => {
-    const t = todayStr(), was = lateTodos().map((x) => [x.id, x.date]);
+    const t = todayStr(), was = lateTodos().filter((x) => !x.done).map((x) => [x.id, x.date]);
     if (!was.length) return;
     const all = () => was.map(([id, date]) => [w.todos.find((x) => x.id === id), date]).filter(([x]) => x);
     for (const [x] of all()) x.date = t;
@@ -437,32 +519,38 @@
 
   function todoRow(item, t) {
     const li = document.createElement("li");
-    li.className = "todo" + (item.done ? " done" : "");
+    li.className = "todo" + (item.done ? " done" : "") + (item.id === editId ? " editing" : "");
     li.draggable = true;
+    if (item.subject) li.style.setProperty("--c", subjects.color(item.subject));
     li.dataset.id = item.id;
 
     const cb = document.createElement("input");
     cb.type = "checkbox"; cb.checked = item.done; cb.title = "Mark done";
-    cb.onchange = () => { setDone(item, cb.checked); save(); renderAll(); };
+    cb.setAttribute("aria-label", `Done: ${item.text}`);
+    cb.onchange = () => tick(item, cb.checked, li);
 
     // the name wraps instead of being cut off: a hidden copy of the text (.todo-name::after) sizes the field
     const name = document.createElement("span"), txt = document.createElement("textarea");
     name.className = "todo-name"; name.dataset.v = item.text; name.append(txt);
     txt.className = "todo-text"; txt.rows = 1; txt.value = item.text; txt.maxLength = 140; txt.spellcheck = false; txt.setAttribute("aria-label", "To-do");
     txt.oninput = () => { if (/[\r\n]/.test(txt.value)) txt.value = txt.value.replace(/[\r\n]+/g, " "); name.dataset.v = txt.value; };
-    txt.onchange = () => {
+    txt.onfocus = () => setEdit(item.id);
+    txt.onblur = () => {
+      if (drawing || txt.value === item.text) return;
       const pr = subjects.parse(txt.value.trim()), v = pr.text || pr.subject;
       if (pr.subject) item.subject = pr.subject;
       if (!v) return dropTodos([item]);
       const timed = endTime(v); if (timed.est) item.est = timed.est;
-      item.text = timed.text; save(); renderAll();
+      item.text = timed.text; save();
+      if (editId === item.id) unsaid = true; else afterPress(renderAll); // still being changed: drawn again when that's done
     };
-    txt.onkeydown = (e) => { if (e.key === "Escape") { txt.value = item.text; txt.oninput(); } if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); txt.blur(); } };
+    txt.onkeydown = (e) => { if (e.key === "Escape") { txt.value = item.text; txt.oninput(); } if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); txt.blur(); setEdit(null); } };
 
     const date = document.createElement("label");
-    date.className = "chip" + (item.date && !item.done && item.date < t ? " late" : "") + (item.date ? "" : " empty");
+    const on = item.done && !gone.has(item.id) ? item.doneOn || "" : item.date, soon = (parseYmd(on || t) - parseYmd(t)) / 864e5;
+    date.className = "chip" + (!on ? " empty" : on === t || on === dayAfter() ? " plain" : ""); // plain: the list it's in already says the day
     date.title = item.rep ? repText(item) : "Day";
-    const dlabel = document.createElement("span"); if (item.date) dlabel.textContent = fmtDate(item.date); else dlabel.innerHTML = icon("calendar");
+    const dlabel = document.createElement("span"); if (on) { const d = document.createElement("span"); d.className = "d"; d.textContent = soon > 1 && soon < 7 ? parseYmd(on).toLocaleDateString(undefined, { weekday: "long" }) : fmtDate(on); dlabel.append(d); } else dlabel.innerHTML = icon("calendar");
     if (item.rep) dlabel.insertAdjacentHTML("beforeend", icon("repeat"));
     const dinput = document.createElement("input"); dinput.type = "date"; dinput.value = item.date || "";
     dinput.dataset.clear = "No day";
@@ -496,22 +584,23 @@
     else { time.className = "subj empty"; time.innerHTML = icon("clock"); time.title = "Add a time"; time.setAttribute("aria-label", "Add a time"); }
     time.onclick = () => openTime(time, item);
 
-    // what is set sits beside the name, or under it when there's no room; what isn't waits with the buttons
+    // under the name: what is set. What isn't, and the delete button, only show while the to-do is being changed
     const body = document.createElement("div"), tags = document.createElement("span"), acts = document.createElement("span");
     body.className = "todo-body"; tags.className = "todo-tags"; acts.className = "todo-acts";
-    (item.subject ? tags : acts).append(subj);
-    if (item.est) tags.append(time); else { acts.append(time); if (item.sessions) tags.append(meta); }
-    (item.date ? tags : acts).append(date);
-    acts.append(focusBtn, del);
-    body.append(name); if (tags.childElementCount) body.append(tags);
-    li.append(cb, body, acts);
+    if (item.rep) { date.classList.add("rep"); if (date.matches(".plain")) dlabel.insertAdjacentHTML("afterbegin", `<span class="r">${REPS[item.rep] || ""}</span>`); } // "Daily" instead of its day
+    tags.append(subj, time, date, meta);
+    for (const x of [subj, time, date]) if (!x.matches(".empty, .plain:not(.rep)")) x.classList.add("set");
+    tags.classList.toggle("bare", !$(".set", tags));
+    acts.append(focusBtn, del); if (item.done) focusBtn.hidden = true;
+    body.append(name, tags);
+    li.append(body, acts, cb);
 
     // Drag to reorder
     li.addEventListener("dragstart", (e) => { if (e.target.matches("input, textarea")) return e.preventDefault(); li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
     li.addEventListener("dragend", () => {
       li.classList.remove("dragging");
       // tasks hidden by the filter keep their places; the ones shown are reordered around them
-      const order = $$(".todo", list).map((el) => w.todos.find((x) => x.id === el.dataset.id)).filter(Boolean);
+      const order = $$(".todo", li.parentElement).map((el) => w.todos.find((x) => x.id === el.dataset.id)).filter(Boolean);
       const shown = new Set(order);
       w.todos = w.todos.map((x) => (shown.has(x) ? order.shift() : x));
       save(); renderCalendar();
@@ -519,21 +608,33 @@
     return li;
   }
 
-  list.addEventListener("dragover", (e) => {
-    const dragging = $(".dragging", list);
-    if (!dragging) return;
+  $("#w-todo").addEventListener("dragover", (e) => {
+    const dragging = $(".dragging", $("#w-todo")), ul = dragging?.parentElement;
+    if (!dragging || !ul.contains(e.target)) return;
     e.preventDefault();
-    const after = $$(".todo:not(.dragging)", list).find((el) => e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2);
-    after ? list.insertBefore(dragging, after) : list.appendChild(dragging);
+    const day = (el) => w.todos.find((x) => x.id === el.dataset.id)?.date || "", same = $$(".todo:not(.dragging)", ul).filter((el) => ul === list || day(el) === day(dragging)); // later ones stay sorted by day
+    const after = same.find((el) => { const r = el.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    after ? ul.insertBefore(dragging, after) : same[same.length - 1]?.after(dragging);
   });
 
   function flash(el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
 
   $("#todo-form").onsubmit = (e) => {
     e.preventDefault();
-    addTodo($("#todo-new").value, dateIn.value, newSubj, newRep);
+    const text = $("#todo-new").value, away = dateIn.value > todayStr();
+    if (!text.trim()) return $("#todo-new").focus();
+    addTodo(text, dateIn.value, newSubj, newRep);
     $("#todo-new").value = ""; dateIn.value = newRep = ""; paintDate();
+    if (away && !shown.later) flash($("#todo-later .fold-btn")); // it went behind that line
+    if (!away) list.scrollTop = list.scrollHeight;
   };
+  // the subject and day buttons only show while something is being added
+  {
+    const f = $("#todo-form"), busy = () => f.contains(document.activeElement) || $("#todo-new").value || newSubj || dateIn.value || newRep || $(".open, .picking", f);
+    const look = () => setTimeout(() => f.classList.toggle("on", !!busy()), 200);
+    f.addEventListener("focusin", () => f.classList.add("on"));
+    f.addEventListener("focusout", look); document.addEventListener("pointerup", () => { if (f.classList.contains("on")) look(); });
+  }
   const dateIn = $("#todo-date"); let newRep = "";
   function paintDate() {
     dateIn.classList.toggle("set", !!(dateIn.value || newRep));
@@ -541,7 +642,6 @@
   }
   dateIn.onchange = paintDate;
   dateIn.repeat = repeatOf(() => newRep, (v) => { newRep = v; paintDate(); $("#todo-new").focus(); });
-  $$(".todo-filters [data-f]").forEach((b) => (b.onclick = () => { w.filter = b.dataset.f; save(); renderTodos(); }));
   $("#todo-clear").onclick = () => dropTodos(w.todos.filter((x) => x.done), true);
 
   // ---------- Calendar ----------
@@ -784,7 +884,7 @@
   window.todoStore = {
     get todos() { return w.todos; },
     // unfinished ones from days that are over
-    get late() { return lateTodos().length; },
+    get late() { return lateTodos().filter((x) => !x.done).length; },
     // still to do: dated ones first, soonest on top; the rest keep their order
     next() { const open = w.todos.filter((t) => !t.done && !over(t)); return [...open.filter((t) => t.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), ...open.filter((t) => !t.date)]; },
     get linked() { return linkedId(); },
@@ -891,7 +991,7 @@
   (function greetPlan() {
     const t = todayStr();
     if (w.plannedFor !== t || w.planGreeted === t) return;
-    w.planGreeted = t; w.filter = "today"; save();
+    w.planGreeted = t; save();
     const n = w.todos.filter((x) => !x.done && x.date === t).length, h = window.dayGoal?.get(t);
     setTimeout(() => window.toast?.(`Today's plan: ${n} task${n === 1 ? "" : "s"}${h ? ` \u00b7 ${fmtMins(Math.round(h * 60))} of focus` : ""}`), 1500);
   })();
@@ -901,8 +1001,8 @@
   setInterval(() => { if (todayStr() !== lastDay) { if (w.selected === lastDay) { w.selected = todayStr(); w.calMonth = null; } lastDay = todayStr(); rollRepeats(); renderAll(); } }, 60000);
 
   store.onOtherTab(KEY, () => {
-    const { open, collapsed, filter, listH, selected, calMonth, tab } = w; // each tab keeps its own view
-    w = { ...load(), open, collapsed, filter, listH, selected, calMonth, tab };
+    const { open, collapsed, listH, selected, calMonth, tab } = w; // each tab keeps its own view
+    w = { ...load(), open, collapsed, listH, selected, calMonth, tab };
     rollRepeats(); applyDock(); renderAll();
   });
 
