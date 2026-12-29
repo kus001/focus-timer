@@ -17,7 +17,7 @@
   <meta name="apple-mobile-web-app-title" content="Focus" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="style.css?v=215" />
+  <link rel="stylesheet" href="style.css?v=216" />
 </head>
 <body>
   <!-- Background layers -->
@@ -89,17 +89,26 @@
     <div class="widget dock-tabs" id="w-tabs" role="group" aria-label="To-do or calendar"><button type="button" class="dtab active" data-dock="todo" aria-pressed="true">To-do</button><button type="button" class="dtab" data-dock="cal" aria-pressed="false">Calendar</button></div>
     <section class="widget" id="w-cal">
       <header class="w-head">
-        <button class="w-toggle" data-w="cal"><span data-icon="chevron"></span>Calendar</button>
+        <button class="w-toggle" data-w="cal"><span data-icon="chevron"></span><b>Calendar</b></button>
         <span class="cal-title" id="cal-title"></span>
         <div class="cal-nav">
-          <button id="cal-prev" title="Previous month" data-icon="left"></button>
-          <button id="cal-today" title="Go to today">Today</button>
-          <button id="cal-next" title="Next month" data-icon="right"></button>
+          <button id="cal-today" title="Go to today" hidden>Today</button>
+          <button class="cal-as" data-view="week">Week</button>
+          <button class="cal-as" data-view="month">Month</button>
+          <button id="cal-prev" aria-label="Back" data-icon="left"></button>
+          <button id="cal-next" aria-label="Forward" data-icon="right"></button>
         </div>
       </header>
       <div class="w-body">
         <div class="cal-grid" id="cal-grid"></div>
-        <div class="cal-day" id="cal-day"></div>
+        <div class="cal-day" id="cal-day">
+          <div class="day-head"><strong></strong><span class="focus-stat"></span><button class="fold-act day-view-btn" type="button" title="See this day on a timeline">Day view</button></div>
+          <ul class="day-tasks"></ul>
+          <form class="todo-form" autocomplete="off">
+            <button type="submit" class="add-btn" title="Add" aria-label="Add" data-icon="plus"></button>
+            <input type="text" id="cal-new" title="End it with a time, like math 1h, to track it" maxlength="140" />
+          </form>
+        </div>
       </div>
     </section>
 
@@ -548,20 +557,20 @@
   <div id="toast" class="toast"></div>
 
 
-  <script src="icons.js?v=215"></script>
-  <script src="store.js?v=215"></script>
-  <script src="hackatime.js?v=215"></script>
-  <script src="app.js?v=215"></script>
-  <script src="widgets.js?v=215"></script>
-  <script src="extras.js?v=215"></script>
-  <script src="stats.js?v=215"></script>
-  <script src="pagewidgets.js?v=215"></script>
-  <script src="recap.js?v=215"></script>
-  <script src="gcal.js?v=215"></script>
-  <script src="ghsync.js?v=215"></script>
-  <script src="sync.js?v=215"></script>
-  <script src="weather.js?v=215"></script>
-  <script src="welcome.js?v=215"></script>
-  <script src="pickers.js?v=215"></script>
+  <script src="icons.js?v=216"></script>
+  <script src="store.js?v=216"></script>
+  <script src="hackatime.js?v=216"></script>
+  <script src="app.js?v=216"></script>
+  <script src="widgets.js?v=216"></script>
+  <script src="extras.js?v=216"></script>
+  <script src="stats.js?v=216"></script>
+  <script src="pagewidgets.js?v=216"></script>
+  <script src="recap.js?v=216"></script>
+  <script src="gcal.js?v=216"></script>
+  <script src="ghsync.js?v=216"></script>
+  <script src="sync.js?v=216"></script>
+  <script src="weather.js?v=216"></script>
+  <script src="welcome.js?v=216"></script>
+  <script src="pickers.js?v=216"></script>
 </body>
 </html>

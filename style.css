@@ -286,13 +286,13 @@ body.zen .topbar:hover { opacity: 1; }
 .w-count { font-size: 12px; opacity: .6; }
 .w-body { margin-top: 10px; }
 
-.todo-form, .day-add { display: flex; gap: 6px; align-items: center; }
-.todo-form input[type=text], .day-add input {
+.todo-form { display: flex; gap: 6px; align-items: center; }
+.todo-form input[type=text] {
   flex: 1; min-width: 0; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: var(--text);
   border-radius: 10px; padding: 8px 10px; font-size: 13px; outline: none;
 }
-.todo-form input:focus, .day-add input:focus { border-color: var(--accent); }
-.todo-form input::placeholder, .day-add input::placeholder { color: var(--text); opacity: .45; }
+.todo-form input:focus { border-color: var(--accent); }
+.todo-form input::placeholder { color: var(--text); opacity: .45; }
 .todo-form input[type=date] { width: 34px; padding: 6px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; color: var(--text); color-scheme: dark; cursor: pointer; }
 .add-btn { width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
 
@@ -315,7 +315,7 @@ body.zen .topbar:hover { opacity: 1; }
 .todo { display: flex; align-items: center; gap: 6px; padding: 4px 4px; border-radius: 10px; }
 .todo:hover { background: rgba(255,255,255,.06); }
 .todo.dragging { opacity: .4; }
-.todo input[type=checkbox], .day-tasks input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+.todo input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
 .todo-text { flex: 1; min-width: 0; background: none; border: 0; color: var(--text); font-size: 14px; padding: 4px 2px; border-radius: 6px; outline: none; }
 .todo-text:focus { background: rgba(255,255,255,.08); }
 .todo.done .todo-text { text-decoration: line-through; opacity: .5; }
@@ -332,34 +332,14 @@ body.zen .topbar:hover { opacity: 1; }
 .flash { animation: flash .8s; }
 @keyframes flash { 0%,100% { border-color: rgba(255,255,255,.25); } 30% { border-color: var(--accent); } }
 
-.cal-nav { display: flex; gap: 2px; }
-.cal-nav button { border: 0; background: rgba(255,255,255,.06); border-radius: 8px; padding: 3px 9px; font-size: 13px; }
-.cal-nav button:hover { background: rgba(255,255,255,.15); }
 .cal-title { font-size: 13px; opacity: .6; margin-left: auto; margin-right: 10px; white-space: nowrap; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
 .dow { font-size: 11px; opacity: .45; padding: 2px 0 4px; }
 .day { position: relative; border: 0; background: none; aspect-ratio: 1; border-radius: 9px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .day:hover { background: rgba(255,255,255,.1); }
-/* shorter days in the left menu, so the to-dos under the calendar get the room; taller again for thumbs */
-.dock .day { aspect-ratio: auto; height: 32px; }
-.dock .day .dots { bottom: 2px; }
-@media (hover: none) and (pointer: coarse) { .dock .day { height: 38px; } }
 .day.other { opacity: .3; }
 .day.today { color: var(--accent); font-weight: 700; }
 .day.sel { background: var(--accent); color: var(--on-accent); font-weight: 700; }
-.day .dots { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; justify-content: center; gap: 2px; }
-.day .dots b { width: 4px; height: 4px; border-radius: 50%; }
-.day .dots b.task { background: var(--text); }
-.day .dots b.task.done { opacity: .4; }
-.day .dots b.focus { background: #ff6b6b; }
-.day.sel .dots b.task { background: var(--on-accent); }
-.cal-day { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 10px; }
-.day-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-bottom: 6px; }
-.focus-stat { font-size: 12px; opacity: .7; }
-.day-tasks { max-height: 18vh; margin-bottom: 8px; }
-.dock.flow .day-tasks { max-height: none; }
-.day-tasks li { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 2px; }
-.day-tasks li.done span { text-decoration: line-through; opacity: .5; }
 @media (max-width: 999px) { .dock .widget { background: rgba(15,15,22,.85); } }
 
 :root { --on-accent: #111; --on-text: #111; }
@@ -379,7 +359,7 @@ body.light .clock .bar, body.light .style-ring .track { background: rgba(0,0,0,.
 body.light .sessions span { background: rgba(0,0,0,.15); }
 body.light .style-analog .dial { background: rgba(255,255,255,.4); border-color: rgba(0,0,0,.2); }
 body.light .widget { background: rgba(255,255,255,.55); border-color: rgba(0,0,0,.1); }
-body.light .todo-form input, body.light .day-add input, body.light .cal-nav button { background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.12); }
+body.light .todo-form input { background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.12); }
 body.light .todo:hover, body.light .day:hover { background: rgba(0,0,0,.06); }
 body.light .chip { background: rgba(0,0,0,.08); }
 body.light .todo-form input[type=date] { color-scheme: light; }
@@ -394,14 +374,12 @@ body.light .todo-form input[type=date] { color-scheme: light; }
 .add-btn .ic { width: 16px; height: 16px; stroke-width: 2.2; }
 .mini .ic { width: 13px; height: 13px; }
 .cal-nav button .ic { width: 14px; height: 14px; }
-.cal-nav #cal-today { line-height: normal; padding: 3px 9px; }
 .chip .ic { width: 13px; height: 13px; display: inline-block; vertical-align: -2px; }
 .scene .del .ic { width: 11px; height: 11px; }
 .style-opt .pv .ic { width: 22px; height: 22px; }
 .pv-cards { display: inline-flex; gap: 3px; }
 .pv-cards i { font-style: normal; font-weight: 700; font-size: 14px; background: rgba(0,0,0,.35); border-radius: 4px; padding: 1px 4px; }
 [hidden] { display: none !important; }
-.cal-nav #cal-prev, .cal-nav #cal-next { width: 26px; height: 24px; }
 .style-opt .pv { white-space: nowrap; overflow: hidden; }
 
 /* Duration steppers: centered icons and numbers */
@@ -431,9 +409,8 @@ body.light .todo-form input[type=date] { color-scheme: light; }
 .preset, .style-opt { border-radius: 10px; }
 .style-opt { border-width: 1px; }
 .style-opt.active { box-shadow: inset 0 0 0 1px var(--accent); }
-.todo-form input[type=text], .day-add input, .todo-form input[type=date], .add-btn { border-radius: 8px; border-color: rgba(255,255,255,.1); }
+.todo-form input[type=text], .todo-form input[type=date], .add-btn { border-radius: 8px; border-color: rgba(255,255,255,.1); }
 .day { border-radius: 7px; }
-.cal-nav button { border-radius: 6px; }
 .chip { border-radius: 5px; }
 /* light themes keep the same refinements */
 body.light .widget { background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.06); }
@@ -1323,11 +1300,6 @@ body.light { --dd-bg: color-mix(in srgb, var(--accent) 6%, #fbfaf8); --dd-hover:
 .dv-muted { opacity: .45; }
 body.light .dv-hour { border-top-color: rgba(0,0,0,.08); }
 body.light .dv-detail { background: color-mix(in srgb, var(--c) 10%, #fff); }
-.day-head { display: flex; align-items: center; gap: 8px; }
-.day-head .focus-stat { margin-left: auto; }
-.day-view-btn { display: inline-flex; align-items: center; gap: 5px; width: auto !important; height: 24px !important; padding: 0 8px !important; font-size: 11.5px; opacity: .75 !important; background: rgba(127,127,127,.12) !important; color: inherit; cursor: pointer; }
-.day-view-btn:hover { opacity: 1 !important; }
-.day-view-btn .ic { width: 14px; height: 14px; }
 .dv-hour { left: 0; }
 .dv-hour::after { content: ""; position: absolute; left: 56px; right: 0; top: -1px; border-top: 1px solid rgba(255,255,255,.07); }
 body.light .dv-hour::after { border-top-color: rgba(0,0,0,.08); }
@@ -2027,7 +1999,6 @@ body.light .dock-tabs .tab-glass.refract .warp { filter: url(#glass-dock-light);
 .dock.tabbed .w-toggle { display: none; }
 .dock.tabbed .w-head-r { flex: 1; justify-content: space-between; }
 .dock.tabbed .cal-title { margin-left: 0; font-size: 14px; font-weight: 600; opacity: 1; }
-.dock.tabbed .day { height: 40px; }
 /* its setting: a small picture of each layout */
 .dock-pick button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 7px 12px 5px; }
 .dock-pick svg { width: 32px; height: 35px; }
@@ -2350,8 +2321,8 @@ body.pw-stacked.pw-has-focus #goal { display: none; }
 @media (max-height: 500px) and (pointer: coarse) { .center { gap: 12px; padding-bottom: 16px; } }
 
 /* ---- A pasted link or a very long word breaks instead of running out of its box ---- */
-#quote-text, .day-tasks li, .notes li, .dv-detail, .note-title, .toast, .pl-row .name { overflow-wrap: break-word; }
-.day-tasks li span, .dv-detail dd, .dv-d-head b { min-width: 0; overflow-wrap: anywhere; }
+#quote-text, .notes li, .dv-detail, .note-title, .toast, .pl-row .name { overflow-wrap: break-word; }
+.dv-detail dd, .dv-d-head b { min-width: 0; overflow-wrap: anywhere; }
 
 /* the header takes two or three rows here: solid behind all of them, fading only below */
 @media (max-width: 600px) {
@@ -2474,8 +2445,7 @@ body.light .ex-add .ex-date, body.light .dv-form input { color-scheme: light; }
 .pw-share { margin-top: auto; }
 .pw-share + .pw-bar { margin: 6px 0 0; }
 .pw-picks { display: grid; gap: 2px; margin-top: 6px; }
-.task-opt .sdot, .day-tasks .sdot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.day-tasks .exam small { margin-left: auto; font-size: 12px; opacity: .55; white-space: nowrap; }
+.task-opt .sdot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
 /* ---- Add a session by hand ---- */
 .dv-add-btn { display: inline-flex; align-items: center; gap: 6px; }
@@ -2522,10 +2492,11 @@ body.light .ex-add .ex-date, body.light .dv-form input { color-scheme: light; }
 .todo-acts { flex: none; display: flex; align-items: center; }
 .todo > input[type=checkbox] { position: relative; appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border: 1.5px solid color-mix(in srgb, var(--text) 38%, transparent); border-radius: 50%; background: none; transition: background .15s, border-color .15s; }
 .todo > input[type=checkbox]::before { content: ""; position: absolute; inset: -11px -8px; }
-.todo > input[type=checkbox]::after { content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 4px; height: 8px; border: solid var(--bg-tick, #14161a); border-width: 0 2px 2px 0; rotate: 42deg; opacity: 0; }
+.todo > input[type=checkbox]::after { content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 4px; height: 8px; border: solid var(--on-accent); border-width: 0 2px 2px 0; rotate: 42deg; opacity: 0; }
 .todo > input[type=checkbox]:hover { border-color: var(--c, var(--accent)); }
 .todo > input[type=checkbox]:checked { background: var(--c, var(--accent)); border-color: var(--c, var(--accent)); }
 .todo > input[type=checkbox]:checked::after { opacity: 1; }
+.todo[style*="--c"] > input[type=checkbox]::after { border-color: #14161a; } /* the subject colors are all light */
 .todo > input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .todo.done .todo-text { opacity: .55; }
 @media (hover: none) { .todo:not(.editing) .mini:not(.on) { display: none; } .todo.editing .mini { width: 32px; height: 32px; opacity: .8; } .todo.editing .todo-tags > :not(.todo-meta) { min-height: 32px; padding: 0 11px; } .todo { min-height: 46px; } }
@@ -2538,15 +2509,50 @@ body.light .ex-add .ex-date, body.light .dv-form input { color-scheme: light; }
 #todo-ring .pw-ring:disabled { cursor: default; }
 #w-todo .w-body { margin-top: 8px; }
 
-#w-todo .todo-form { gap: 6px; height: 38px; padding: 0 4px; margin-top: 2px; }
-#w-todo .todo-form .add-btn { width: 16px; height: 34px; margin: 0 2px 0 -5px; padding: 0; border-radius: 6px; background: none; color: inherit; opacity: .5; display: grid; place-items: center; }
-#w-todo .todo-form .add-btn .ic { width: 15px; height: 15px; }
-#w-todo .todo-form:has(#todo-new:not(:placeholder-shown)) .add-btn { color: var(--accent); opacity: 1; }
-#w-todo .todo-form input[type=text] { height: 34px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 14px; }
-#w-todo .todo-form :is(.subj-btn, input[type=date]) { height: 28px; min-width: 28px; border-radius: 7px; }
-#w-todo .todo-form .subj-btn { padding: 0 7px; }
-#w-todo .todo-form input[type=date] { width: 28px; padding: 4px; }
-#w-todo .todo-form:not(.on) :is(.subj-btn, input[type=date]) { display: none; }
+#dock .todo-form { gap: 6px; height: 38px; padding: 0 4px; margin-top: 2px; }
+#dock .todo-form .add-btn { width: 16px; height: 34px; margin: 0 2px 0 -5px; padding: 0; border-radius: 6px; background: none; color: inherit; opacity: .5; display: grid; place-items: center; }
+#dock .todo-form .add-btn .ic { width: 15px; height: 15px; }
+#dock .todo-form:has(input[type=text]:not(:placeholder-shown)) .add-btn { color: var(--accent); opacity: 1; }
+#dock .todo-form input[type=text] { height: 34px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 14px; }
+#dock .todo-form :is(.subj-btn, input[type=date]) { height: 28px; min-width: 28px; border-radius: 7px; }
+#dock .todo-form .subj-btn { padding: 0 7px; }
+#dock .todo-form input[type=date] { width: 28px; padding: 4px; }
+#dock .todo-form:not(.on) :is(.subj-btn, input[type=date]) { display: none; }
+
+/* ---- Calendar in the left menu: a month or a week with a little bar per to-do, and the day you click like the to-do list ---- */
+.dock:not(.tabbed) #w-cal:not(.collapsed) .w-toggle b, #w-cal.collapsed .w-head > :not(.w-toggle) { display: none; } /* the month's name takes its place */
+.w-toggle b { font-weight: inherit; }
+#w-cal .cal-title { margin: 0 auto 0 0; font-size: 14px; font-weight: 600; opacity: 1; }
+.cal-nav { display: flex; align-items: center; margin-right: -5px; }
+.cal-nav button { height: 26px; padding: 0 5px; border: 0; border-radius: 7px; background: none; color: inherit; font-size: 12.5px; line-height: normal; opacity: .5; transition: opacity .15s, background .15s; }
+.cal-nav button:hover { opacity: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.cal-nav .cal-as.active { opacity: 1; font-weight: 600; background: none; }
+.cal-nav #cal-prev, .cal-nav #cal-next { width: 26px; padding: 0; }
+.cal-nav #cal-prev { margin-left: 3px; }
+#w-cal .cal-grid { gap: 0; }
+#w-cal .day { aspect-ratio: auto; height: 42px; padding: 0; background: none; display: flex; flex-direction: column; align-items: center; color: inherit; font-size: 13.5px; }
+#w-cal .day > span { width: 27px; height: 27px; margin-top: 2px; border-radius: 50%; display: grid; place-items: center; }
+#w-cal .day:hover > span { background: color-mix(in srgb, var(--text) 9%, transparent); }
+#w-cal .day.past:not(.sel) > span { opacity: .62; }
+#w-cal .day.today { color: var(--accent); }
+#w-cal .day.sel > span { background: color-mix(in srgb, var(--text) 14%, transparent); font-weight: 600; }
+#w-cal .day.today.sel > span { background: var(--accent); color: var(--on-accent); }
+#w-cal .day-bars { display: flex; justify-content: center; gap: 2px; width: 30px; height: 3px; margin-top: 4px; }
+#w-cal .day-bars u { flex: 0 1 8px; min-width: 2px; border-radius: 2px; background: var(--c, color-mix(in srgb, var(--text) 45%, transparent)); }
+#w-cal .day-bars.full { gap: 1.5px; } #w-cal .day-bars.full u { flex: var(--n) 1 0; }
+#w-cal .day-bars .done { opacity: .38; }
+#w-cal .week .day { height: 56px; font-size: 15px; }
+#w-cal .week .day > span { width: 32px; height: 32px; }
+#w-cal .week .day-bars { width: 34px; height: 4px; margin-top: 6px; } #w-cal .week .day-bars u { flex-basis: 9px; } #w-cal .week .day-bars.full u { flex-basis: 0; }
+.cal-day { margin-top: 8px; border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); padding-top: 10px; }
+.day-head { display: flex; align-items: baseline; gap: 10px; padding: 0 4px; font-size: 14px; }
+.day-head strong { flex: 1; min-width: 0; font-weight: 600; }
+.focus-stat { font-size: 12.5px; opacity: .6; white-space: nowrap; }
+.day-head .day-view-btn { font-size: 12.5px; padding: 0; }
+.day-tasks { margin-top: 2px; }
+.day-tasks .empty { padding: 9px 4px; font-size: 13.5px; text-align: left; opacity: .55; }
+.exam .todo-body { padding: 6px 2px; font-size: 14px; line-height: 18px; overflow-wrap: anywhere; } .exam small { display: block; font-size: 12px; line-height: 16px; opacity: .62; }
+@media (hover: none) and (pointer: coarse) { .cal-nav button { height: 36px; padding: 0 8px; } .cal-nav #cal-prev, .cal-nav #cal-next { width: 36px; } #w-cal .day { height: 46px; } .day-head .day-view-btn { padding: 10px 0; } }
 
 /* what isn't for today: one faint line each, open only when you want it */
 .todo-fold { border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); padding: 4px 4px 0; margin-top: 4px; }

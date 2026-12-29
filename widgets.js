@@ -20,6 +20,7 @@
     collapsed: { todo: false, cal: false },
     layout: "tabs",            // the menu shows to-do or calendar, one at a time, or "both" together (settings: To-do menu)
     tab: "todo",
+    calView: "month",          // the calendar shows a month or just a week
     listH: 0,                  // the to-do list's height once dragged; 0 = as tall as fits
     todos: [],
     focusLog: {},              // { "2026-12-06": minutes }
@@ -33,6 +34,7 @@
     d.focusLog = Object.fromEntries(Object.entries(d.focusLog).filter(([k, m]) => store.isDay(k) && m > 0).map(([k, m]) => [k, +m]));
     if (d.tab !== "cal") d.tab = "todo";
     if (d.layout !== "both") d.layout = "tabs";
+    if (d.calView !== "week") d.calView = "month";
     delete d.tabs; // before v207, when together was the default
     d.listH = d.listH > 0 ? Math.max(LIST_MIN, d.listH) : 0;
     const taken = new Set();
@@ -376,6 +378,16 @@
 
   const TODO_LISTS = () => [["late", $("#todo-late")], ["later", $("#todo-later")], ["done", $("#todo-done")]];
   let drawing = false;
+  // a name being typed survives its list being drawn again
+  function keepTyping(box) {
+    const f = document.activeElement;
+    if (!f?.matches?.(".todo-text") || !box.contains(f)) return () => {};
+    const id = f.closest(".todo").dataset.id, v = f.value, a = f.selectionStart, b = f.selectionEnd;
+    return () => {
+      const li = $$(".todo", box).find((el) => el.dataset.id === id); if (!li) return;
+      const n = $(".todo-text", li); n.value = v; n.oninput(); n.focus({ preventScroll: true }); n.setSelectionRange(a, b);
+    };
+  }
   function renderTodos() {
     const t = todayStr(), tm = dayAfter(), today = todayTodos(), later = laterTodos(), late = lateTodos();
     const done = w.todos.filter((x) => x.done && !gone.has(x.id)).sort((a, b) => ((a.doneOn || "") < (b.doneOn || "") ? 1 : (a.doneOn || "") > (b.doneOn || "") ? -1 : 0));
@@ -383,9 +395,7 @@
     if (!late.length) shown.late = false;
     if (!later.length) shown.later = false;
     if (!done.length) shown.done = false;
-    // a name being typed survives the list being drawn again
-    const typing = document.activeElement?.matches?.("#w-todo .todo-text") ? document.activeElement : null;
-    const keep = typing && { id: typing.closest(".todo").dataset.id, v: typing.value, a: typing.selectionStart, b: typing.selectionEnd };
+    const back = keepTyping($("#w-todo"));
     drawing = true;
 
     const spot = $("#todo-ring"), ringOn = document.activeElement?.parentElement === spot;
@@ -420,8 +430,7 @@
 
     for (const [k, el] of TODO_LISTS()) { el.classList.toggle("open", shown[k]); $(".fold-btn", el)?.setAttribute("aria-expanded", shown[k]); }
     drawing = false;
-    const back = keep && $$("#w-todo .todo").find((el) => el.dataset.id === keep.id);
-    if (back) { const f = $(".todo-text", back); f.value = keep.v; f.oninput(); f.focus({ preventScroll: true }); f.setSelectionRange(keep.a, keep.b); }
+    back();
   }
   // Opens or closes one of the parts under the list. The line you clicked stays where it is on the screen.
   function fold(k) {
@@ -436,7 +445,7 @@
   function foldAll() { setEdit(null); if (shown.late || shown.later || shown.done) { shown.late = shown.later = shown.done = false; dock.scrollTop = 0; renderTodos(); markDockScroll(); } }
   $("#todo-late .fold-btn").onclick = () => fold("late");
   $("#todo-later .fold-btn").onclick = () => fold("later");
-  addEventListener("DOMContentLoaded", renderTodos); // the ring is drawn by pagewidgets.js, which loads after this
+  addEventListener("DOMContentLoaded", () => { renderTodos(); renderCalendar(); }); // the ring and the exams come from files that load after this
 
   // Redrawing the list between a press and its click would lose the click
   let pressed = false;
@@ -453,9 +462,9 @@
     clearTimeout(goneTimer); if (gone.size) goneTimer = setTimeout(() => afterPress(leave), 900);
   }
   function leave() {
-    if ($(".dragging", $("#w-todo"))) return void (goneTimer = setTimeout(leave, 400));
+    if ($(".dragging", dock)) return void (goneTimer = setTimeout(leave, 400));
     const rows = $$("#w-todo .todo").filter((el) => gone.has(el.dataset.id) && el.offsetHeight);
-    const end = () => { if (!gone.size) return; gone.clear(); renderTodos(); };
+    const end = () => { if (!gone.size) return; gone.clear(); renderTodos(); renderDay(); };
     if (!rows.length || !w.open) return end();
     for (const el of rows) {
       el.style.overflow = "hidden";
@@ -465,16 +474,16 @@
   }
 
   // Click a to-do to change it: its subject, time and day show under the name until you click somewhere else
-  let editId = null, unsaid = false;
-  function setEdit(id) {
-    if (editId === id) return;
-    editId = id;
-    for (const el of $$("#w-todo .todo")) el.classList.toggle("editing", el.dataset.id === id);
+  let editId = null, editCal = false, unsaid = false;
+  function setEdit(id, inCal = false) {
+    if (editId === id && editCal === inCal) return;
+    editId = id; editCal = inCal;
+    for (const el of $$(".todo", dock)) el.classList.toggle("editing", !!id && el.dataset.id === id && !!el.closest("#w-cal") === inCal);
     if (!id && unsaid) afterPress(() => { if (unsaid) { unsaid = false; renderAll(); } });
   }
   const outside = (e) => {
     const id = editId;
-    if (!id || e.target.closest?.(".todo")?.dataset.id === id || e.target.closest?.("#subj-menu, .pick")) return;
+    if (!id || e.target.closest?.(".todo.editing") || e.target.closest?.("#subj-menu, .pick")) return;
     afterPress(() => { if (editId === id) setEdit(null); }); // the row gets smaller: not before the click has landed
   };
   document.addEventListener("pointerdown", outside, true);
@@ -517,9 +526,9 @@
     } });
   }
 
-  function todoRow(item, t) {
+  function todoRow(item, t, inCal = false) {
     const li = document.createElement("li");
-    li.className = "todo" + (item.done ? " done" : "") + (item.id === editId ? " editing" : "");
+    li.className = "todo" + (item.done ? " done" : "") + (item.id === editId && editCal === inCal ? " editing" : "");
     li.draggable = true;
     if (item.subject) li.style.setProperty("--c", subjects.color(item.subject));
     li.dataset.id = item.id;
@@ -534,7 +543,7 @@
     name.className = "todo-name"; name.dataset.v = item.text; name.append(txt);
     txt.className = "todo-text"; txt.rows = 1; txt.value = item.text; txt.maxLength = 140; txt.spellcheck = false; txt.setAttribute("aria-label", "To-do");
     txt.oninput = () => { if (/[\r\n]/.test(txt.value)) txt.value = txt.value.replace(/[\r\n]+/g, " "); name.dataset.v = txt.value; };
-    txt.onfocus = () => setEdit(item.id);
+    txt.onfocus = () => setEdit(item.id, inCal);
     txt.onblur = () => {
       if (drawing || txt.value === item.text) return;
       const pr = subjects.parse(txt.value.trim()), v = pr.text || pr.subject;
@@ -547,8 +556,8 @@
     txt.onkeydown = (e) => { if (e.key === "Escape") { txt.value = item.text; txt.oninput(); } if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); txt.blur(); setEdit(null); } };
 
     const date = document.createElement("label");
-    const on = item.done && !gone.has(item.id) ? item.doneOn || "" : item.date, soon = (parseYmd(on || t) - parseYmd(t)) / 864e5;
-    date.className = "chip" + (!on ? " empty" : on === t || on === dayAfter() ? " plain" : ""); // plain: the list it's in already says the day
+    const on = !inCal && item.done && !gone.has(item.id) ? item.doneOn || "" : item.date, soon = (parseYmd(on || t) - parseYmd(t)) / 864e5;
+    date.className = "chip" + (!on ? " empty" : inCal || on === t || on === dayAfter() ? " plain" : ""); // plain: the list it's in already says the day
     date.title = item.rep ? repText(item) : "Day";
     const dlabel = document.createElement("span"); if (on) { const d = document.createElement("span"); d.className = "d"; d.textContent = soon > 1 && soon < 7 ? parseYmd(on).toLocaleDateString(undefined, { weekday: "long" }) : fmtDate(on); dlabel.append(d); } else dlabel.innerHTML = icon("calendar");
     if (item.rep) dlabel.insertAdjacentHTML("beforeend", icon("repeat"));
@@ -608,8 +617,8 @@
     return li;
   }
 
-  $("#w-todo").addEventListener("dragover", (e) => {
-    const dragging = $(".dragging", $("#w-todo")), ul = dragging?.parentElement;
+  dock.addEventListener("dragover", (e) => {
+    const dragging = $(".dragging", dock), ul = dragging?.parentElement;
     if (!dragging || !ul.contains(e.target)) return;
     e.preventDefault();
     const day = (el) => w.todos.find((x) => x.id === el.dataset.id)?.date || "", same = $$(".todo:not(.dragging)", ul).filter((el) => ul === list || day(el) === day(dragging)); // later ones stay sorted by day
@@ -649,19 +658,49 @@
     if (w.calMonth) { const [y, m] = w.calMonth.split("-").map(Number); return new Date(y, m - 1, 1); }
     const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1);
   }
-  function setMonth(d) { w.calMonth = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; save(); renderCalendar(); }
-
-  $("#cal-prev").onclick = () => { const d = monthDate(); setMonth(new Date(d.getFullYear(), d.getMonth() - 1, 1)); };
-  $("#cal-next").onclick = () => { const d = monthDate(); setMonth(new Date(d.getFullYear(), d.getMonth() + 1, 1)); };
+  const monthOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  // picks a day, and the month it's in
+  function goDay(d) { w.selected = ymd(d); w.calMonth = monthOf(d); save(); renderCalendar(); }
+  function step(n) {
+    if (w.calView === "week") { const d = parseYmd(w.selected); return goDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * n)); }
+    const d = monthDate(); w.calMonth = monthOf(new Date(d.getFullYear(), d.getMonth() + n, 1)); save(); renderCalendar();
+  }
+  $("#cal-prev").onclick = () => step(-1);
+  $("#cal-next").onclick = () => step(1);
   let dayOpen = false; // a day's own to-dos show once you click it, and hide when you click it again
-  $("#cal-today").onclick = () => { dayOpen = false; w.selected = todayStr(); setMonth(new Date()); };
+  $("#cal-today").onclick = () => { dayOpen = false; goDay(new Date()); };
+  $$(".cal-as").forEach((b) => (b.onclick = () => {
+    if (w.calView === b.dataset.view) return;
+    w.calView = b.dataset.view;
+    const m = monthDate(), d = parseYmd(w.selected);
+    goDay(w.calView === "week" && monthOf(d) !== monthOf(m) ? m : d); // a week of the month you were looking at
+  }));
 
+  // One little bar per to-do, in its subject's color, faded once it's done. On a busy day they squeeze together,
+  // and from six on the ones of a subject join into one longer bar.
+  const BARS = 5;
+  function dayBars(tasks, due) {
+    const all = [...due.map((x) => ({ c: x.color, n: 1 })), ...tasks.map((x) => ({ c: x.subject ? subjects.color(x.subject) : "", done: x.done, n: 1 }))];
+    let bars = all;
+    if (all.length > BARS) {
+      const by = new Map();
+      for (const x of all) { const k = x.c; const y = by.get(k) || [0, 0]; y[x.done ? 1 : 0]++; by.set(k, y); }
+      bars = [...by].flatMap(([c, [open, done]]) => [open && { c, n: open }, done && { c, n: done, done: true }].filter(Boolean));
+    }
+    const box = document.createElement("i"); box.className = "day-bars" + (all.length > BARS ? " full" : "");
+    for (const x of bars) { const u = document.createElement("u"); if (x.c) u.style.setProperty("--c", x.c); u.style.setProperty("--n", x.n); if (x.done) u.className = "done"; box.append(u); }
+    return box;
+  }
   const dayLetter = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
   function renderCalendar() {
-    const first = monthDate();
+    const t = todayStr(), week = w.calView === "week", sel = parseYmd(w.selected), first = week ? new Date(sel.getFullYear(), sel.getMonth(), 1) : monthDate();
     // the year only when it isn't this one, so it fits beside the arrows
     $("#cal-title").textContent = first.toLocaleDateString(undefined, first.getFullYear() === new Date().getFullYear() ? { month: "long" } : { month: "short", year: "numeric" });
-    const grid = $("#cal-grid");
+    for (const b of $$(".cal-as")) { const on = b.dataset.view === w.calView; b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); }
+    $("#cal-prev").title = `Previous ${w.calView}`; $("#cal-next").title = `Next ${w.calView}`;
+    $("#cal-today").hidden = w.selected === t && monthOf(first) === monthOf(new Date());
+    const grid = $("#cal-grid"), focused = grid.contains(document.activeElement) && document.activeElement.dataset.d;
+    grid.classList.toggle("week", week);
     grid.innerHTML = "";
     // weekday headers, starting Sunday
     const base = new Date(2023, 0, 1); // a Sunday
@@ -670,89 +709,72 @@
       h.textContent = dayLetter.format(new Date(base.getFullYear(), 0, 1 + i));
       grid.appendChild(h);
     }
-    const start = new Date(first); start.setDate(1 - first.getDay());
-    const t = todayStr();
+    const start = week ? new Date(sel) : new Date(first); start.setDate(start.getDate() - start.getDay());
     const byDate = {};
     for (const x of w.todos) if (x.date) (byDate[x.date] ||= []).push(x);
     const exams = {};
     for (const x of window.exams?.list() || []) (exams[x.date] ||= []).push(x);
-    const cells = Math.ceil((first.getDay() + new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()) / 7) * 7; // no empty last row
+    const cells = week ? 7 : Math.ceil((first.getDay() + new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()) / 7) * 7; // no empty last row
     for (let i = 0; i < cells; i++) {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       const s = ymd(d);
       const b = document.createElement("button");
-      b.className = "day";
-      if (d.getMonth() !== first.getMonth()) b.classList.add("other");
-      if (s === t) b.classList.add("today");
+      b.className = "day"; b.dataset.d = s;
+      if (!week && d.getMonth() !== first.getMonth()) b.classList.add("other");
+      if (s < t) b.classList.add("past");
+      if (s === t) { b.classList.add("today"); b.setAttribute("aria-current", "date"); }
       if (s === w.selected) b.classList.add("sel");
-      b.textContent = d.getDate();
-      const tasks = byDate[s] || [];
+      const num = document.createElement("span"); num.textContent = d.getDate(); b.append(num);
+      const tasks = byDate[s] || [], due = exams[s] || [];
       const mins = Math.max(w.focusLog[s] || 0, window.coding.minutes(s));
-      const due = exams[s] || [];
+      const day = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      b.setAttribute("aria-label", day);
+      if (tasks.length || due.length) b.append(dayBars(tasks, due));
       if (tasks.length || mins || due.length) {
-        const dots = document.createElement("i"); dots.className = "dots";
-        for (const x of due) { const e = document.createElement("b"); e.style.background = x.color; dots.append(e); }
-        if (tasks.some((x) => !x.done)) dots.insertAdjacentHTML("beforeend", "<b class='task'></b>");
-        else if (tasks.length) dots.insertAdjacentHTML("beforeend", "<b class='task done'></b>");
-        if (mins) dots.insertAdjacentHTML("beforeend", "<b class='focus'></b>");
-        b.appendChild(dots);
-      }
-      if (tasks.length || mins || due.length) {
-        // the dots in words, on hover and for screen readers
+        // the bars in words, on hover and for screen readers
         const done = tasks.filter((x) => x.done).length, n = tasks.length;
         const todos = `${n} to-do${n > 1 ? "s" : ""}${done === n ? (n > 1 ? ", all done" : ", done") : done ? `, ${done} done` : ""}`;
-        const day = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-        const say = [...due.map((x) => [x.name, x.color]), n ? [todos, done === n ? "var(--done)" : "currentColor"] : null, mins ? [`${fmtMins(mins)} focus`, "#ff6b6b"] : null].filter(Boolean);
-        b.dataset.tip = `<b>${esc(day)}</b>` + say.map(([text, c]) => `<br><i class="sdot" style="--c:${esc(c)}"></i>${esc(text)}`).join("");
+        const say = [...due.map((x) => [x.name, x.color]), n ? [todos] : null, mins ? [`${fmtMins(mins)} focus`] : null].filter(Boolean);
+        b.dataset.tip = `<b>${esc(day)}</b>` + say.map(([text, c]) => `<br>${c ? `<i class="sdot" style="--c:${esc(c)}"></i>` : ""}${esc(text)}`).join("");
         b.setAttribute("aria-label", `${day}: ${say.map((x) => x[0]).join(", ")}`);
       }
-      b.onclick = () => { dayOpen = !(dayOpen && w.selected === s); w.selected = s; save(); renderCalendar(); };
+      b.onclick = () => { dayOpen = !(dayOpen && w.selected === s); goDay(d); };
       grid.appendChild(b);
     }
+    if (focused) ($(`[data-d="${focused}"]`, grid) || $(".sel", grid))?.focus({ preventScroll: true });
     renderDay();
   }
 
+  // The day you clicked: its exams and to-dos, the same rows as in the to-do list
+  const calDay = $("#cal-day"), calNew = $("#cal-new");
   function renderDay() {
-    const s = w.selected;
-    const box = $("#cal-day");
-    box.hidden = !dayOpen && w.layout !== "tabs"; // its own tab has the room to always show it
-    const d = parseYmd(s);
+    const s = w.selected, t = todayStr();
+    calDay.hidden = !dayOpen && w.layout !== "tabs"; // its own tab has the room to always show it
     const mins = Math.max(w.focusLog[s] || 0, window.coding.minutes(s));
-    const tasks = w.todos.filter((x) => x.date === s);
-    const label = s === todayStr() ? "Today" : d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-    box.innerHTML = `
-      <div class="day-head"><strong></strong><span class="focus-stat"></span><button class="mini day-view-btn" type="button" title="See this day on a timeline">${icon("chart")}<span>Day view</span></button></div>
-      <ul class="day-tasks"></ul>
-      <form class="day-add" autocomplete="off"><input type="text" placeholder="Add a task for this day…" maxlength="140" /><button class="add-btn" title="Add">${icon("plus")}</button></form>`;
-    $(".day-head strong", box).textContent = label;
-    $(".focus-stat", box).textContent = mins ? `${fmtMins(mins)} focused` : "";
-    $(".day-view-btn", box).onclick = () => window.openDayView?.(s);
-    const ul = $(".day-tasks", box);
-    const exams = (window.exams?.list() || []).filter((x) => x.date === s);
-    for (const x of exams) {
-      const li = document.createElement("li"); li.className = "exam";
-      const dot = document.createElement("i"); dot.className = "sdot"; dot.style.background = x.color;
-      const name = document.createElement("span"); name.textContent = x.name;
-      const info = document.createElement("small"); info.textContent = x.line;
-      li.append(dot, name, info); ul.append(li);
-    }
-    if (!tasks.length && !exams.length) ul.innerHTML = `<li class="empty">No tasks on this day.</li>`;
-    for (const x of tasks) {
-      const li = document.createElement("li");
-      li.className = x.done ? "done" : "";
-      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.done;
-      cb.onchange = () => { setDone(x, cb.checked); save(); renderAll(); };
-      const span = document.createElement("span"); span.textContent = x.text;
-      li.append(cb, span); ul.appendChild(li);
-    }
-    $(".day-add", box).onsubmit = (e) => {
-      e.preventDefault();
-      const inp = $("input", e.target);
-      if (!inp.value.trim()) return;
-      addTodo(inp.value, s);
-      $(".day-add input", box).focus(); // the box was drawn again: ready for the next one
-    };
+    $(".day-head strong", calDay).textContent = s === t ? "Today" : s === dayAfter() ? "Tomorrow" : parseYmd(s).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    $(".focus-stat", calDay).textContent = mins ? `${fmtMins(mins)} focused` : "";
+    calNew.placeholder = s === t ? "Add a to-do" : `Add for ${s === dayAfter() ? "tomorrow" : parseYmd(s).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+    calNew.setAttribute("aria-label", calNew.placeholder);
+    const rows = (window.exams?.list() || []).filter((x) => x.date === s).map((x) => {
+      const li = document.createElement("li"); li.className = "todo exam"; li.style.setProperty("--c", x.color);
+      const name = document.createElement("span"), info = document.createElement("small"), body = document.createElement("div");
+      body.className = "todo-body"; name.textContent = x.name; info.textContent = x.line;
+      body.append(name, info); li.append(body); return li;
+    });
+    // finished ones go last, a moment after they're ticked
+    const end = (x) => x.done && !gone.has(x.id), tasks = w.todos.filter((x) => x.date === s);
+    rows.push(...[...tasks.filter((x) => !end(x)), ...tasks.filter(end)].map((x) => todoRow(x, t, true)));
+    if (!rows.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = s < t ? "Nothing was planned." : "Nothing planned."; rows.push(li); }
+    const back = keepTyping(calDay);
+    drawing = true; $(".day-tasks", calDay).replaceChildren(...rows); drawing = false;
+    back();
   }
+  $(".day-view-btn", calDay).onclick = () => window.openDayView?.(w.selected);
+  $("form", calDay).onsubmit = (e) => {
+    e.preventDefault();
+    if (calNew.value.trim()) { addTodo(calNew.value, w.selected); calNew.value = ""; }
+    calNew.focus();
+  };
 
   const fmtMins = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + "m" : ""}`.trim() : `${m}m`);
 
