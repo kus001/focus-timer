@@ -174,6 +174,11 @@ const Snd=(()=>{let A,out,live=[],noise;
  return{stop(){live.forEach(o=>{try{o.stop()}catch{}});live=[];if(out){out.o.disconnect();out=null}},
   start(v,from){this.stop();A??=new(window.AudioContext||window.webkitAudioContext)();A.resume();out=setup(A);const t0=A.currentTime+.08;for(const[t,n,x]of all(v))if(t>=from-.02)play1(A,out,t0+Math.max(0,t-from),n,x,live);return 80+((A.outputLatency||0)*1000)},
   async render(v){const c=new OfflineAudioContext(2,44100*(v.end+1),44100),b=setup(c);for(const[t,n,x]of all(v))play1(c,b,t+.001,n,x,[]);const r=await c.startRendering();return[...r.getChannelData(0)]}}})();
+// your own copy of the song: it stays in this browser and is never uploaded. It answers like YouTube's player does
+const Own={db:()=>new Promise((y,n)=>{const r=indexedDB.open('newyear',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)}),
+ async put(f){const d=await this.db();await new Promise((y,n)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(f,'song');t.oncomplete=y;t.onerror=()=>n(t.error)});d.close();localStorage.setItem('newyear:file',f.name||'song')},
+ async get(){const d=await this.db(),f=await new Promise((y,n)=>{const r=d.transaction('f').objectStore('f').get('song');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});d.close();if(!f)throw 0;return f},
+ player:f=>new Promise((y,n)=>{const a=new Audio(),u=URL.createObjectURL(f);a.preload='auto';a.onerror=()=>{URL.revokeObjectURL(u);n(a.error)};a.onloadedmetadata=()=>y({own:true,length:a.duration,getPlayerState:()=>a.paused||a.ended||a.seeking||a.readyState<3?2:1,getCurrentTime:()=>a.currentTime,setVolume:v=>{a.volume=v/100},unMute(){a.muted=false},seekTo:t=>{a.currentTime=t},playVideo(){a.play().catch(()=>{})},pauseVideo(){a.pause()},destroy(){a.pause();a.removeAttribute('src');URL.revokeObjectURL(u)}});a.src=u})};
 const $=s=>document.querySelector(s),cv=$('#cv'),off=document.createElement('canvas'),SONG=document.body.dataset.song==='1';let cur=0,t=0,t0=0,on=false,snd=true,blur=7,slow=0,src=SONG?'song':'beat',last=0;
 const D=cv.getContext('2d',{alpha:false}),O=off.getContext('2d',{alpha:false});
 function size(c=cv){const r=c.getBoundingClientRect(),k=Math.min(devicePixelRatio||1,2400/r.width,2);const w=Math.max(2,Math.round(r.width*k)),h=Math.max(2,Math.round(r.height*k));if(c.width!==w||c.height!==h){c.width=w;c.height=h}}
@@ -201,11 +206,14 @@ addEventListener('resize',()=>{thumbs();if(!on)draw();else size()});
 
 // the real song, straight from YouTube. The picture follows the song's own clock
 const Song=SONG&&(()=>{const WONT='YouTube won’t play that one here. Paste another link to the song.';let p,ready=false,failed=false,lastV=-1,offs=[],ft;const mm=s=>`${Math.floor(s/60)}:${(s%60).toFixed(2).padStart(5,'0')}`,id=()=>localStorage.getItem('newyear:video')||'x7bvO24s-C0';
- const o={hit:+localStorage.getItem('newyear:hit')||197.65,finding:false};
+ const HK=()=>p?.own?'newyear:hit-file':'newyear:hit',saved=()=>+localStorage.getItem(HK())||+localStorage.getItem('newyear:hit')||197.65;const o={hit:saved(),finding:false};
  const show=m=>{$('#at').textContent=mm(o.hit);$('#note').textContent=m??(ready?'':'Loading the song…')};
- const set=h=>{o.hit=cl(h,HIT+.3,590);localStorage.setItem('newyear:hit',o.hit.toFixed(3));show('')};
- const make=()=>{p=new YT.Player('yt',{width:'100%',height:'100%',videoId:id(),playerVars:{controls:1,playsinline:1,rel:0,iv_load_policy:3,fs:0,disablekb:1,origin:location.origin},events:{onReady:()=>{ready=true;show('')},onError:()=>{failed=WONT;if(on)stop();show(failed)}}})};
- window.onYouTubeIframeAPIReady=make;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{failed='YouTube didn’t load. Check your connection or ad blocker.';show(failed)};document.head.append(s);
+ const set=h=>{o.hit=cl(h,HIT+.3,590);localStorage.setItem(HK(),o.hit.toFixed(3));show('')};
+ const make=()=>{if(p?.own)return;p=new YT.Player('yt',{width:'100%',height:'100%',videoId:id(),playerVars:{controls:1,playsinline:1,rel:0,iv_load_policy:3,fs:0,disablekb:1,origin:location.origin},events:{onReady:()=>{ready=true;show('')},onError:()=>{failed=WONT;if(on)stop();show(failed)}}})};
+ const tube=()=>{if(window.YT?.Player)return make();window.onYouTubeIframeAPIReady=make;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{failed='YouTube didn’t load. Check your connection or ad blocker.';show(failed)};document.head.append(s)};
+ const box=()=>{const n=localStorage.getItem('newyear:file');document.body.classList.toggle('own',!!p?.own);$('#file').textContent=p?.own?'Use YouTube instead':'Use my own song file';$('#fname').textContent=p?.own?n:''};
+ const own=f=>Own.player(f).then(a=>{if(on)stop();o.finding=false;p?.destroy?.();p=a;ready=true;failed=false;offs=[];o.hit=saved();if(o.hit>a.length)o.hit=Math.max(HIT+.3,a.length-12);box();show('')});
+ if(localStorage.getItem('newyear:file'))Own.get().then(own).catch(()=>{localStorage.removeItem('newyear:file');tube()});else tube();
  // YouTube only says where it is a few times a second: keep the freshest answers and count on from there
  const now=()=>{if(!ready||p.getPlayerState?.()!==1)return null;const v=p.getCurrentTime(),n=performance.now()/1000;if(v!==lastV){if(Math.abs(v-lastV)>2)offs=[];lastV=v;offs.push(n-v);if(offs.length>10)offs.shift()}return offs.length>1?n-Math.min(...offs):null};
  const go=at=>{clearInterval(ft);offs=[];lastV=-1;p.setVolume(100);p.unMute();p.seekTo(Math.max(0,at),true);p.playVideo()};
@@ -216,6 +224,6 @@ const Song=SONG&&(()=>{const WONT='YouTube won’t play that one here. Paste ano
   mark(){const h=now()??p.getCurrentTime();o.finding=false;$('#find').textContent='Find the moment';set(h);play()},
   nudge(d){set(o.hit+d);play()},
   link(u){const m=u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);if(!m)return show('That doesn’t look like a YouTube link.');localStorage.setItem('newyear:video',m[1]);failed=false;show('');p?.cueVideoById(m[1])}});
- $('#find').onclick=()=>o.find();$('#early').onclick=()=>o.nudge(-.05);$('#late').onclick=()=>o.nudge(.05);$('#bar0').onclick=()=>o.nudge(-4*B);$('#bar1').onclick=()=>o.nudge(4*B);$('#link').onchange=e=>{o.link(e.target.value);e.target.value=''};show();return o})()||null;
+ $('#find').onclick=()=>o.find();$('#early').onclick=()=>o.nudge(-.05);$('#late').onclick=()=>o.nudge(.05);$('#bar0').onclick=()=>o.nudge(-4*B);$('#bar1').onclick=()=>o.nudge(4*B);$('#link').onchange=e=>{o.link(e.target.value);e.target.value=''};$('#file').onclick=()=>{if(p?.own){localStorage.removeItem('newyear:file');location.reload()}else $('#pick').click()};$('#pick').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await own(f)}catch{return show('That file won’t play here. Try an MP3.')}try{await Own.put(f);box()}catch{show('It plays now, but this browser couldn’t keep it for the timer.')}};show();return o})()||null;
 if(!SONG)$('#snd').onclick=e=>{snd=!snd;e.target.textContent=snd?'Sound on':'Sound off';if(!snd)Snd.stop();else if(on)play(t)};
 document.fonts.load('600 100px geist').then(()=>Promise.all(['500','700','800'].map(w=>document.fonts.load(w+' 100px geist')))).finally(()=>{for(const k in DW)delete DW[k];fitted=false;thumbs();pick(0)});

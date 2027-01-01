@@ -124,6 +124,11 @@ const Snd=(()=>{let A,out,live=[],noise;
  const all=v=>{const a=v.land+HOLD;return v.fx.concat([0,1,2,3].map(i=>[a+.16+i*.07,'tick',.2+i*.25]),[[a,'swish',.4],[a+.6,'kick'],[a+.6,'stab',0]])};
  return{ready(){A??=new(window.AudioContext||window.webkitAudioContext)();A.resume()},stop(){live.forEach(o=>{try{o.stop()}catch{}});live=[];if(out){out.o.disconnect();out=null}},
   start(v,from){this.stop();A??=new(window.AudioContext||window.webkitAudioContext)();A.resume();out=setup(A);const t0=A.currentTime+.08;for(const[t,n,x]of all(v))if(t>=from-.02)play1(A,out,t0+Math.max(0,t-from),n,x,live);return 80+((A.outputLatency||0)*1000)}}})();
+// your own copy of the song: it stays in this browser and is never uploaded. It answers like YouTube's player does
+const Own={db:()=>new Promise((y,n)=>{const r=indexedDB.open('newyear',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)}),
+ async put(f){const d=await this.db();await new Promise((y,n)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(f,'song');t.oncomplete=y;t.onerror=()=>n(t.error)});d.close();localStorage.setItem('newyear:file',f.name||'song')},
+ async get(){const d=await this.db(),f=await new Promise((y,n)=>{const r=d.transaction('f').objectStore('f').get('song');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});d.close();if(!f)throw 0;return f},
+ player:f=>new Promise((y,n)=>{const a=new Audio(),u=URL.createObjectURL(f);a.preload='auto';a.onerror=()=>{URL.revokeObjectURL(u);n(a.error)};a.onloadedmetadata=()=>y({own:true,length:a.duration,getPlayerState:()=>a.paused||a.ended||a.seeking||a.readyState<3?2:1,getCurrentTime:()=>a.currentTime,setVolume:v=>{a.volume=v/100},unMute(){a.muted=false},seekTo:t=>{a.currentTime=t},playVideo(){a.play().catch(()=>{})},pauseVideo(){a.pause()},destroy(){a.pause();a.removeAttribute('src');URL.revokeObjectURL(u)}});a.src=u})};
 // ---------- On the timer ----------
 const KEY='focus-timer:newyear';
 if(!YEAR.real||YEAR.days<10)return; // nothing much to look back on yet
@@ -141,19 +146,20 @@ const cover=()=>{size();scene(D,()=>{fill(C.bg);const fit=Math.min(1,VW/480);T('
 
 // the song follows YouTube's own clock, and the picture follows the song
 const Song=(()=>{let p,ready=false,dead=false,lastV=-1,offs=[],ft;
- const make=()=>{if(!gone&&!dead)p=new YT.Player('ny-yt',{width:'100%',height:'100%',videoId:localStorage.getItem('newyear:video')||'x7bvO24s-C0',playerVars:{controls:1,playsinline:1,rel:0,iv_load_policy:3,fs:0,disablekb:1,origin:location.origin},events:{onReady:()=>{ready=true;if(mode==='wait'&&!dead)o.start()},onError:()=>{dead=true}}})};
- const o={hit:+localStorage.getItem('newyear:hit')||197.65,load(){if(window.YT?.Player)return make();const was=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{was?.();make()};
+ const make=()=>{if(!gone&&!dead)p=new YT.Player('ny-yt',{width:'100%',height:'100%',videoId:localStorage.getItem('newyear:video')||'x7bvO24s-C0',playerVars:{controls:0,playsinline:1,rel:0,iv_load_policy:3,fs:0,disablekb:1,origin:location.origin},events:{onReady:()=>{ready=true;if(mode==='wait'&&!dead)o.start()},onError:()=>{dead=true}}})};
+ const o={hit:+localStorage.getItem('newyear:hit')||197.65,load(){if(localStorage.getItem('newyear:file'))Own.get().then(Own.player).then(a=>{if(gone||dead)return a.destroy();p=a;ready=true;o.hit=Math.min(+localStorage.getItem('newyear:hit-file')||o.hit,a.length-3);if(mode==='wait')o.start()}).catch(()=>o.tube());else o.tube()},
+  tube(){if(window.YT?.Player)return make();const was=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{was?.();make()};
    if(!document.getElementById('yt-api')){const s=document.createElement('script');s.id='yt-api';s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{dead=true;s.remove()};document.head.append(s)}},
-  get dead(){return dead},get ready(){return ready},
+  get dead(){return dead},get ready(){return ready},get own(){return!!p?.own},
   start(){p.setVolume(100);p.unMute();p.seekTo(Math.max(0,o.hit-HIT-.4),true);p.playVideo()},
   // YouTube only says where it is a few times a second: keep the freshest answers and count on from there
   now(){if(!ready||p.getPlayerState?.()!==1)return null;const v=p.getCurrentTime(),n=performance.now()/1000;if(v!==lastV){if(Math.abs(v-lastV)>2)offs=[];lastV=v;offs.push(n-v);if(offs.length>10)offs.shift()}return offs.length>1?n-Math.min(...offs):null},
   fade(ms,done){clearInterval(ft);let v=100;ft=setInterval(()=>{v-=4;if(v>0)return p?.setVolume?.(v);clearInterval(ft);done()},ms/25)},
   kill(){dead=true;clearInterval(ft);try{p?.destroy?.()}catch{}song.remove()}};return o})();
 
-function play(){if(mode!=='cover')return;mode='wait';since=performance.now();localStorage.setItem(KEY,'2027');box.classList.add('going');window.hushVideo?.(true);Snd.ready();if(Song.ready&&!Song.dead){song.classList.add('show');Song.start()}requestAnimationFrame(tick)}
+function play(){if(mode!=='cover')return;mode='wait';since=performance.now();localStorage.setItem(KEY,'2027');box.classList.add('going');window.hushVideo?.(true);Snd.ready();if(Song.ready&&!Song.dead){song.classList.toggle('show',!Song.own);Song.start()}requestAnimationFrame(tick)}
 function tick(now){if(mode!=='wait'&&mode!=='on')return;
- if(mode==='wait'){const s=Song.dead?null:Song.now(),at=s==null?-99:s-(Song.hit-HIT);if(Song.ready&&!Song.dead)song.classList.add('show');
+ if(mode==='wait'){const s=Song.dead?null:Song.now(),at=s==null?-99:s-(Song.hit-HIT);if(Song.ready&&!Song.dead)song.classList.toggle('show',!Song.own);
   if(at>-1.5){mode='on';src='song';t=at;last=now;document.body.classList.add('ny-on')}
   else if(Song.dead||now-since>6000){Song.kill();mode='on';src='beat';t=0;last=now;t0=now+Snd.start(MIXED,0);document.body.classList.add('ny-on')} // no song (blocked, offline or an ad first): the beat made here
   return requestAnimationFrame(tick)}
