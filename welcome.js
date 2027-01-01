@@ -2,6 +2,12 @@
 (() => {
   "use strict";
   const setup = window.newcomer;
+  // New Year 2027: a short animation the first time the timer is opened in January (newyear27.js). #newyear plays it again.
+  const now = new Date(), again = location.hash === "#newyear";
+  if ((again || (!setup && now.getFullYear() === 2027 && now.getMonth() === 0 && !localStorage.getItem("focus-timer:newyear") && !window.liveFocus().on))
+    && !matchMedia("(max-width: 600px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)").matches) {
+    document.head.append(Object.assign(document.createElement("script"), { src: "newyear27.js" + new URL(document.currentScript.src).search }));
+  }
   if (!setup) return;
   const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.onchange(); };
 

@@ -3149,3 +3149,24 @@ button.st-row { cursor: pointer; }
   .st-heat i { border-radius: 1.5px; }
   .goals .wg > button { opacity: .5; }
 }
+
+/* ---------- New Year 2027 (newyear27.js) ---------- */
+.ny { position: fixed; inset: 0; z-index: 62; opacity: 0; transition: opacity .3s ease; font: 500 17px/1.4 Geist, system-ui, sans-serif; color: #f4f4f2; }
+.ny.show { opacity: 1; }
+.ny:focus { outline: 0; }
+.ny.out { opacity: 0; pointer-events: none; }
+.ny canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+.ny.going canvas { cursor: default; }
+.ny button { position: absolute; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ny button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.ny-play { left: 50%; top: 79%; transform: translateX(-50%); padding: 6px 2px; border-bottom: 2px solid #ff2d2d !important; transition: opacity .2s; }
+.ny.going .ny-play { opacity: 0; pointer-events: none; }
+.ny .ny-skip { right: 18px; top: 12px; padding: 8px; font-size: 26px; line-height: 1; opacity: .5; transition: opacity .2s; }
+.ny .ny-skip:hover { opacity: 1; }
+.ny.going .ny-skip { opacity: .25; }
+/* YouTube wants its player in sight while it plays */
+.ny-song { position: fixed; right: 18px; bottom: 18px; z-index: 63; width: 267px; height: 200px; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.ny-song.show { opacity: 1; pointer-events: auto; }
+.ny-song.out { transition: opacity 3.2s linear; opacity: 0; pointer-events: none; }
+.ny-song iframe { display: block; width: 100%; height: 100%; border: 0; }
+body.ny-on .bg { visibility: hidden; }

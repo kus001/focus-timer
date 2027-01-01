@@ -580,6 +580,9 @@
     $("#sound-btn").innerHTML = icon(state.bg.muted ? "muted" : "sound");
   }
 
+  // the New Year animation brings its own song: a background video with sound waits
+  window.hushVideo = (on) => { if (on) ytPlayer?.mute?.(); else applyMute(); };
+
   function setYouTube(id, start = 0, title = null, apply = true) {
     state.bg = { ...state.bg, type: "youtube", id, start, url: "" };
     if (!state.scenes.some((s) => s.type === "youtube" && s.id === id)) {
